@@ -130,7 +130,9 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
                 <h2 id={`${secao.ancora}-titulo`} className="mb-4 text-lg leading-6 font-semibold tracking-[-0.2px]">
                   {secao.nome}
                 </h2>
-                <ul className="grid gap-4 sm:grid-cols-2">
+                {/* grid-cols-1 = minmax(0, 1fr): sem ele a coluna implícita cresce até a
+                    largura da descrição (truncate não quebra linha) e estoura a tela. */}
+                <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   {secao.produtos.map((produto, indiceProduto) => (
                     <li key={produto.id}>
                       <CardProduto

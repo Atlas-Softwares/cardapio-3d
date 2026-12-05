@@ -90,6 +90,15 @@ describe("CardapioView — busca e filtro", () => {
     }
   });
 
+  it("cada lista de cards tem coluna minmax(0, 1fr) (grid-cols-1) e não estoura a tela", () => {
+    renderCantina();
+    // O jsdom não calcula layout: a classe é o que impede a descrição de uma linha
+    // de alargar a coluna (achado A1 do teste no navegador 3).
+    const listas = screen.getAllByRole("region").map((secao) => within(secao).getByRole("list"));
+    expect(listas.length).toBeGreaterThan(0);
+    for (const lista of listas) expect(lista).toHaveClass("grid", "grid-cols-1", "sm:grid-cols-2");
+  });
+
   it("a primeira categoria começa ativa (aria-current) e só ela", () => {
     renderCantina();
     const nav = screen.getByRole("navigation", { name: "Categorias" });
