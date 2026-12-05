@@ -113,7 +113,7 @@ Severidade: 🔴 alta · 🟠 média · 🟡 baixa.
 - **Achado (teste no navegador 2, 05/12):** sem `LOGIN_IP_HEADER`, todo login cai no contador do IP `desconhecido` (30 tentativas a cada 15 min). Em produção, 30 senhas erradas de qualquer pessoa travam o login de **todos** os restaurantes.
 - **Como testar:** `next start` sem `LOGIN_IP_HEADER`; errar a senha 30 vezes em contas diferentes; a 31ª tentativa, mesmo com a senha certa de outro restaurante, é recusada.
 - **Back-end deve:**
-  - Exigir `LOGIN_IP_HEADER` em produção (ex.: `x-forwarded-for` na Vercel, `cf-connecting-ip` no Cloudflare) e falhar o boot ou registrar alerta se faltar.
+  - Exigir `LOGIN_IP_HEADER` em produção (na Vercel, `x-real-ip`: o `x-forwarded-for` pode trazer vários IPs e cair no contador `desconhecido`; no Cloudflare, `cf-connecting-ip`) e falhar o boot ou registrar alerta se faltar.
   - Sem IP confiável, não aplicar o limite global de IP (manter só o limite por e-mail).
 
 ## 11. 🟠 Plataforma, senha provisória e QR das mesas (deploy)
@@ -124,6 +124,54 @@ Severidade: 🔴 alta · 🟠 média · 🟡 baixa.
   - Restringir o cabeçalho `Host` no ingress/CDN aos domínios do produto.
   - Aplicar e conferir a migration 0004 num Postgres de homologação antes da produção.
 - ✅ **Reemissão (`fix/reemitir-convite`):** repetir o convite para o mesmo e-mail gera nova senha provisória só se a conta ainda não ativou a senha; renova 72 h, revoga as sessões e conta no limite de convites.
+
+## 12. 🟠 Arquivos no Vercel Blob e envio direto (produção)
+
+Implantado em `feat/producao` (`08a7d8a`) e mudado para **store privado** em `fix/blob-privado` (`06bfc94`), ambos em `develop`/`main`. Arquivos: `src/server/armazenamento/blob.ts`, `fluxo.ts`, `temporarios.ts`, `src/app/api/uploads/route.ts`, `src/features/admin/services/envio-direto.ts` e `src/app/arquivos/[...chave]/route.ts`.
+
+- **Como está:**
+  - **Store privado:** `put`/`get` e envio direto com `access: "private"`.
+  - Nenhum endereço do Blob chega ao navegador. A rota `/arquivos/...` confere se o arquivo está publicado ou se quem pede é admin do restaurante, lê o Blob com o token do servidor e entrega **em fluxo**. Não há mais o redirecionamento 307.
+  - A CSP só libera `https://vercel.com/api/blob` (envio).
+  - ✅ O risco de URL vazada (blob público baixável sem conferência) **deixou de existir** com o store privado.
+- **Token de envio** (`POST /api/uploads`):
+  - Só é emitido para admin logado do restaurante e só para `temporarios/<slug>/<uuid>.<ext>`.
+  - Tipo e tamanho ficam fixos pela extensão (15 MB para modelos, 5 MB para imagens), sem sobrescrever, com validade de **10 min**.
+  - Pedido de outro site (`Sec-Fetch-Site`) é recusado. Sem `onUploadCompleted`.
+- **Temporários:**
+  - Ao salvar, o servidor baixa o temporário só pelo caminho do próprio restaurante (nunca por URL vinda do cliente), confere o tamanho e repete a mesma validação de bytes do envio pelo servidor (GLB, USDZ, imagem reencodada pelo sharp).
+  - Depois apaga os já usados. O resto expira pelo **TTL de 1 dia**.
+- **Riscos que sobram:**
+  1. **Nada é apagado de verdade.** A interface `Armazenamento` não tem remoção. Excluir um produto, trocar a foto ou o GLB ou despublicar deixa os arquivos definitivos no Blob para sempre. Com o store privado eles não ficam acessíveis, mas continuam guardados, e o custo só cresce. **Em correção:** `fix/limpeza-arquivos` (Claude REFORÇO).
+  2. **Temporários até 1 dia:** um admin pode subir arquivos que nunca salva (até 15 MB cada, sem limite de quantidade) enquanto o token valer. Eles ocupam espaço até o TTL.
+  3. **Sem antivírus:** o envio direto passa pela mesma validação estrutural do servidor, mas nenhum arquivo é examinado por antivírus.
+  4. **A confirmar em produção:** a resposta das funções da Vercel tem limite de **4,5 MB**, e um GLB pode ter até 15 MB. A entrega em fluxo pela rota `/arquivos` pode não passar desse limite. Teste: publicar um prato com GLB acima de 4,5 MB e abrir "Girar em 3D" no site da Vercel. Se falhar, os modelos grandes precisam de URL assinada de curta duração, emitida só depois da conferência.
+- **Como testar:**
+  - Remoção: exclua um produto com GLB e, com o token, liste o store (`list`): a chave continua lá.
+  - Acesso: copie uma URL `/arquivos/...` de uma prévia não publicada, saia da conta e abra-a. Deve dar 404.
+- **Back-end deve:**
+  - Remover (`del`) os blobs definitivos ao excluir um produto ou trocar arquivos, ou fazer uma limpeza periódica das chaves sem referência no banco (`fix/limpeza-arquivos`).
+  - Limitar envios por admin e por janela de tempo (quantidade e bytes).
+  - Confirmar o limite de 4,5 MB com um GLB grande em produção.
+  - Opcional: antivírus nos arquivos aceitos.
+
+## 13. 🟡 Estatísticas com contagem inflada
+
+Implantado em `feat/estatisticas` (`develop`). Arquivos: `src/app/api/eventos/route.ts` e `src/server/repositorios/estatisticas.ts`.
+
+- **Como está:**
+  - `POST /api/eventos` é anônimo. Aceita corpo de até 256 bytes, com tipos fixos e só para prato publicado, e responde sempre 204.
+  - Cada evento soma 1 num contador por restaurante, prato, dia e tipo, com **teto diário de 2.000** por prato e tipo (DECISÃO).
+- **Risco:**
+  - Qualquer pessoa pode inflar os números com um script.
+  - A conferência de origem usa `Sec-Fetch-Site`, que só o navegador envia: um `curl` sem esse cabeçalho passa.
+  - Não há limite por IP nem por visitante. Com o teto, o estrago fica em até 2.000 por prato e tipo por dia, mas um concorrente ou bot pode encher todos os pratos até o teto e tornar as estatísticas inúteis.
+  - O banco não cresce sem controle: no máximo uma linha por prato, tipo e dia.
+- **Como testar:** com `curl -X POST <site>/api/eventos -H "content-type: text/plain" -d '{"restaurante":"demo","produto":"abacate-demonstrativo","tipo":"abrir-ar"}'` repetido, o número do painel sobe a cada chamada até 2.000 no dia.
+- **Back-end deve:**
+  - Limitar eventos por IP (`LOGIN_IP_HEADER`) e janela.
+  - Opcionalmente, exigir um token curto emitido com a página do produto e descartar bots conhecidos.
+  - Mostrar no painel que os números são **estimativas**.
 
 ## Itens do front (para a onda de segurança)
 
