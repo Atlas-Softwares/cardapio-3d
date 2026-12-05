@@ -39,7 +39,11 @@ function ConteudoPainel({ EditorModelo3D, restaurantes }: Omit<PropsPainel, "bas
   return <>
     <header className={classesPainel.cabecalho}><div className={`${classesPainel.largura} ${classesPainel.topo}`}>
       <div><p className="mb-1 text-sm text-white/90">Painel do restaurante</p><h1 className={classesPainel.titulo}>{dados.restaurante.nome}</h1></div>
-      <form action={sairDoPainel}><button className={classesPainel.secundario}>Sair</button></form>
+      <div className={classesPainel.acoes}>
+        <Link href={`/painel/qr-mesas?restaurante=${encodeURIComponent(dados.restaurante.slug)}`} prefetch={false}
+          className={classesPainel.secundario}>QR das mesas</Link>
+        <form action={sairDoPainel}><button className={classesPainel.secundario}>Sair</button></form>
+      </div>
     </div></header>
     <div className={`${classesPainel.largura} py-4 sm:py-8 lg:py-11`}>
       {restaurantes && restaurantes.length > 1 && <nav className={classesPainel.acoes} aria-label="Restaurantes administrados">
