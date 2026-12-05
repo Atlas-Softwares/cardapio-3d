@@ -99,6 +99,11 @@ describe("telas do painel", () => {
     expect(await screen.findByRole("heading", { name: "Mesa Verde" })).toBeInTheDocument();
   });
 
+  it("leva à página imprimível do QR das mesas do restaurante ativo", () => {
+    render(<PainelView base={base} />);
+    expect(screen.getByRole("link", { name: "QR das mesas" })).toHaveAttribute("href", "/painel/qr-mesas?restaurante=demo");
+  });
+
   it("usa o editor de modelo 3D real no formulário do produto quando nenhum é informado", () => {
     const view = render(<PainelView base={base} />);
     fireEvent.click(screen.getByRole("button", { name: "Produtos" }));
