@@ -7,7 +7,7 @@ import { formatarPreco } from "@/features/cardapio/models/preco";
 import type { DimensoesFisicas, Modelo3D } from "@/shared/types/modelo-3d";
 import { criarIdLocal, slugDoNome, type ProdutoPainel } from "../models/painel";
 import { usePainel } from "../view-models/painel-store";
-import css from "./painel.module.css";
+import { classesPainel } from "./classes-painel";
 
 /** Contrato do editor encaixado na seção de modelo 3D. */
 export type PropsEditorModeloPainel = {
@@ -89,37 +89,37 @@ function FormularioProduto({ produto, categorias, concluir, EditorModelo3D }: Pr
     }
   }
 
-  return <section className={css.section} aria-labelledby="produto-form">
-    <h2 ref={titulo} tabIndex={-1} id="produto-form">{produto ? "Editar produto" : "Novo produto"}</h2>
-    <form className={css.fields} onSubmit={salvar}>
-      <label>Nome do produto
-        <input required value={nome} maxLength={100} onChange={(evento) => setNome(evento.target.value)} />
+  return <section className={classesPainel.secao} aria-labelledby="produto-form">
+    <h2 className={classesPainel.subtitulo} ref={titulo} tabIndex={-1} id="produto-form">{produto ? "Editar produto" : "Novo produto"}</h2>
+    <form className={classesPainel.formulario} onSubmit={salvar}>
+      <label className={classesPainel.rotulo}>Nome do produto
+        <input className={classesPainel.campo} required value={nome} maxLength={100} onChange={(evento) => setNome(evento.target.value)} />
       </label>
-      <label>Descrição
-        <textarea required name="descricao" rows={3} maxLength={1000} defaultValue={produto?.descricao} />
+      <label className={classesPainel.rotulo}>Descrição
+        <textarea className={classesPainel.campo} required name="descricao" rows={3} maxLength={1000} defaultValue={produto?.descricao} />
       </label>
-      <label>Preço (R$)
-        <input required name="preco" type="number" min="0" step="0.01"
+      <label className={classesPainel.rotulo}>Preço (R$)
+        <input className={classesPainel.campo} required name="preco" type="number" min="0" step="0.01"
           defaultValue={produto && (produto.precoCentavos / 100).toFixed(2)} />
       </label>
-      <label>Categoria
-        <select name="categoria" required defaultValue={categoriaInicial}>
+      <label className={classesPainel.rotulo}>Categoria
+        <select className={classesPainel.campo} name="categoria" required defaultValue={categoriaInicial}>
           <option value="" disabled>Selecione uma categoria</option>
           {categorias.map((categoria) => <option key={categoria.id} value={categoria.slug}>{categoria.nome}</option>)}
         </select>
       </label>
-      <label>Foto de capa
-        <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" required={!foto?.url} onChange={(evento) => {
+      <label className={classesPainel.rotulo}>Foto de capa
+        <input className={classesPainel.arquivo} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" required={!foto?.url} onChange={(evento) => {
           const arquivo = evento.target.files?.[0];
           if (arquivo) setFoto({ url: carregarImagem(arquivo), descricao: nome || "Foto de capa", ilustrativa: false });
         }} />
       </label>
-      {foto?.url && <Image className={css.thumbnail} unoptimized src={foto.url} alt={foto.descricao || "Foto de capa"}
+      {foto?.url && <Image className={classesPainel.miniatura} unoptimized src={foto.url} alt={foto.descricao || "Foto de capa"}
         width={112} height={84} />}
       <fieldset>
         <legend>Medidas físicas</legend>
-        <div className={css.measures}>{camposMedida.map(([eixo, rotulo]) =>
-          <label key={eixo}>{rotulo}<input type="number" required min="0.01" step="any" value={dimensoes[eixo] || ""}
+        <div className="mt-1 grid grid-cols-1 gap-3 min-[38rem]:grid-cols-3">{camposMedida.map(([eixo, rotulo]) =>
+          <label className={classesPainel.rotulo} key={eixo}>{rotulo}<input className={classesPainel.campo} type="number" required min="0.01" step="any" value={dimensoes[eixo] || ""}
             onChange={(evento) => setDimensoes({ ...dimensoes, [eixo]: Number(evento.target.value) })} /></label>)}</div>
       </fieldset>
       <section aria-labelledby="produto-modelo">
@@ -129,11 +129,11 @@ function FormularioProduto({ produto, categorias, concluir, EditorModelo3D }: Pr
             dimensoes={dimensoes} valor={modelo} onChange={setModelo} />}
         </div>
       </section>
-      <div className={css.actions}>
-        <button className={css.button} disabled={salvando}>{salvando ? "Salvando…" : "Salvar produto"}</button>
-        <button type="button" className={css.secondary} disabled={salvando} onClick={concluir}>Fechar formulário</button>
+      <div className={classesPainel.acoes}>
+        <button className={classesPainel.botao} disabled={salvando}>{salvando ? "Salvando…" : "Salvar produto"}</button>
+        <button type="button" className={classesPainel.secundario} disabled={salvando} onClick={concluir}>Fechar formulário</button>
       </div>
-      {erro && <p role="alert" className={css.error}>{erro}</p>}
+      {erro && <p role="alert" className={classesPainel.erro}>{erro}</p>}
     </form>
   </section>;
 }
@@ -152,23 +152,23 @@ export function ProdutosView({ EditorModelo3D }: PropsProdutos) {
     setAdicionando(false);
   }
 
-  return <div className={css.grid}>
-    <section className={css.section} aria-labelledby="produtos-lista">
-      <h2 id="produtos-lista">Produtos</h2>
-      <button className={css.button} disabled={dados.categorias.length === 0}
+  return <div className={classesPainel.colunas}>
+    <section className={classesPainel.secao} aria-labelledby="produtos-lista">
+      <h2 className={classesPainel.subtitulo} id="produtos-lista">Produtos</h2>
+      <button className={classesPainel.botao} disabled={dados.categorias.length === 0}
         onClick={() => { setSelecionado(undefined); setAdicionando(true); setMensagem(undefined); }}>Novo produto</button>
       {dados.categorias.length === 0 && <p>Crie uma categoria antes de cadastrar produtos.</p>}
       {dados.produtos.length === 0 && <p>Nenhum produto cadastrado.</p>}
-      <ul className={css.rows}>{dados.produtos.map((item) =>
-        <li key={item.id} className={css.row}>
+      <ul className={classesPainel.lista}>{dados.produtos.map((item) =>
+        <li key={item.id} className={classesPainel.linha}>
           <div><strong>{item.nome}</strong><p>{formatarPreco(item.precoCentavos)}</p></div>
-          <div className={css.actions}>
-            <button className={css.secondary} aria-label={`Editar ${item.nome}`} onClick={() => {
+          <div className={classesPainel.acoes}>
+            <button className={classesPainel.secundario} aria-label={`Editar ${item.nome}`} onClick={() => {
               setAdicionando(false);
               setSelecionado(item.id);
               setMensagem(undefined);
             }}>Editar</button>
-            <button className={css.danger} aria-label={`Excluir ${item.nome}`} onClick={() => {
+            <button className={classesPainel.excluir} aria-label={`Excluir ${item.nome}`} onClick={() => {
               const erro = editar({ tipo: "excluir-produto", id: item.id });
               setMensagem({ texto: erro ?? "Produto excluído.", erro: Boolean(erro) });
               if (!erro && selecionado === item.id) fechar();

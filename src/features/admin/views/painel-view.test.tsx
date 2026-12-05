@@ -25,6 +25,33 @@ function EditorTeste({ dimensoes, valor, restauranteSlug, onChange }: PropsEdito
 }
 
 describe("telas do painel", () => {
+  it("renderiza classes de estilo no login e nos controles das três seções", async () => {
+    const login = render(<EntrarView />);
+    for (const elemento of [
+      screen.getByRole("main"), screen.getByRole("heading", { name: "Entrar no painel" }),
+      screen.getByLabelText("E-mail"), screen.getByLabelText("Senha"), screen.getByRole("button", { name: "Entrar" }),
+    ]) {
+      expect(elemento).toHaveAttribute("class", expect.stringMatching(/\S/));
+    }
+    login.unmount();
+
+    const base = await obterDadosPainel(usuario, "demo");
+    render(<PainelView usuario={usuario} base={base} EditorModelo3D={EditorTeste} />);
+    for (const elemento of [
+      screen.getByRole("main"), screen.getByRole("navigation", { name: "Seções do painel" }),
+      screen.getByRole("button", { name: "Identidade" }), screen.getByLabelText("Nome do restaurante"),
+      screen.getByRole("button", { name: "Salvar identidade" }),
+    ]) {
+      expect(elemento).toHaveAttribute("class", expect.stringMatching(/\S/));
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Categorias" }));
+    expect(screen.getByLabelText("Nome da categoria")).toHaveAttribute("class", expect.stringMatching(/\S/));
+    fireEvent.click(screen.getByRole("button", { name: "Produtos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Novo produto" }));
+    expect(screen.getByLabelText("Foto de capa")).toHaveAttribute("class", expect.stringMatching(/\S/));
+    expect(screen.getByLabelText("Categoria")).toHaveAttribute("class", expect.stringMatching(/\S/));
+  });
+
   it("mostra os campos e o erro de autenticação", async () => {
     render(<EntrarView />);
     fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: "admin@demo.example" } });

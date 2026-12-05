@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { ordenarCategorias } from "@/features/cardapio/models/categoria";
 import { usePainel } from "../view-models/painel-store";
 import type { EdicaoPainel } from "../services/edicoes-painel";
-import css from "./painel.module.css";
+import { classesPainel } from "./classes-painel";
 
 /** Edita, remove e reposiciona categorias na ordem em que aparecem. */
 export function CategoriasView() {
@@ -30,21 +30,21 @@ export function CategoriasView() {
     }
   }
 
-  return <div className={css.grid}>
-    <section className={css.section} aria-labelledby="categorias-lista">
-      <h2 id="categorias-lista">Categorias</h2>
+  return <div className={classesPainel.colunas}>
+    <section className={classesPainel.secao} aria-labelledby="categorias-lista">
+      <h2 className={classesPainel.subtitulo} id="categorias-lista">Categorias</h2>
       {categorias.length === 0 ? <p>Adicione uma categoria para organizar os produtos.</p> :
-        <ol className={css.rows}>{categorias.map((categoria, indice) =>
-          <li className={css.row} key={categoria.id}>
+        <ol className={classesPainel.lista}>{categorias.map((categoria, indice) =>
+          <li className={classesPainel.linha} key={categoria.id}>
             <strong>{categoria.nome}</strong>
-            <div className={css.actions}>
-              <button className={css.secondary} aria-label={`Editar ${categoria.nome}`}
+            <div className={classesPainel.acoes}>
+              <button className={classesPainel.secundario} aria-label={`Editar ${categoria.nome}`}
                 onClick={() => { setNome(categoria.nome); setId(categoria.id); setMensagem(undefined); }}>Editar</button>
-              <button className={css.secondary} aria-label={`Subir ${categoria.nome}`} disabled={indice === 0}
+              <button className={classesPainel.secundario} aria-label={`Subir ${categoria.nome}`} disabled={indice === 0}
                 onClick={() => executar({ tipo: "ordenar-categoria", id: categoria.id, sentido: -1 }, "Ordem atualizada.")}>Subir</button>
-              <button className={css.secondary} aria-label={`Descer ${categoria.nome}`} disabled={indice === categorias.length - 1}
+              <button className={classesPainel.secundario} aria-label={`Descer ${categoria.nome}`} disabled={indice === categorias.length - 1}
                 onClick={() => executar({ tipo: "ordenar-categoria", id: categoria.id, sentido: 1 }, "Ordem atualizada.")}>Descer</button>
-              <button className={css.danger} aria-label={`Excluir ${categoria.nome}`} onClick={() => {
+              <button className={classesPainel.excluir} aria-label={`Excluir ${categoria.nome}`} onClick={() => {
                 if (executar({ tipo: "excluir-categoria", id: categoria.id }, "Categoria excluída.") && id === categoria.id) {
                   setId(undefined);
                   setNome("");
@@ -53,20 +53,20 @@ export function CategoriasView() {
             </div>
           </li>)}</ol>}
     </section>
-    <section className={css.section} aria-labelledby="categoria-form">
-      <h2 id="categoria-form">{id ? "Editar categoria" : "Nova categoria"}</h2>
-      <form className={css.fields} onSubmit={salvar}>
-        <label>Nome da categoria<input autoComplete="off" required maxLength={80} value={nome}
+    <section className={classesPainel.secao} aria-labelledby="categoria-form">
+      <h2 className={classesPainel.subtitulo} id="categoria-form">{id ? "Editar categoria" : "Nova categoria"}</h2>
+      <form className={classesPainel.formulario} onSubmit={salvar}>
+        <label className={classesPainel.rotulo}>Nome da categoria<input className={classesPainel.campo} autoComplete="off" required maxLength={80} value={nome}
           onChange={(evento) => setNome(evento.target.value)} /></label>
-        <div className={css.actions}>
-          <button className={css.button}>Salvar categoria</button>
-          {id && <button className={css.secondary} type="button" onClick={() => {
+        <div className={classesPainel.acoes}>
+          <button className={classesPainel.botao}>Salvar categoria</button>
+          {id && <button className={classesPainel.secundario} type="button" onClick={() => {
             setId(undefined);
             setNome("");
             setMensagem(undefined);
           }}>Cancelar</button>}
         </div>
-        {mensagem && <p className={mensagem.erro ? css.error : css.message} role={mensagem.erro ? "alert" : "status"}>{mensagem.texto}</p>}
+        {mensagem && <p className={mensagem.erro ? classesPainel.erro : classesPainel.mensagem} role={mensagem.erro ? "alert" : "status"}>{mensagem.texto}</p>}
       </form>
     </section>
   </div>;
