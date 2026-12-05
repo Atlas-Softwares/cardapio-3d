@@ -21,8 +21,8 @@ type CabecalhosOrigem = Pick<Headers, "get">;
 /**
  * Descobre a origem pública do site (ex.: `https://cardapio.com.br`) para o QR.
  * DECISÃO: `NEXT_PUBLIC_SITE_URL` (se for uma URL http/https válida) vale mais que o
- * pedido, porque o QR impresso precisa do domínio definitivo; sem ela, usa o host
- * do próprio pedido (`x-forwarded-host`/`host`) e o protocolo de `x-forwarded-proto`.
+ * pedido, porque o QR impresso precisa do domínio definitivo. Em produção, o
+ * fallback usa HTTPS e o cabeçalho Host. Nos demais ambientes, aceita o proxy local.
  */
 export function origemDoSite(cabecalhos: CabecalhosOrigem, siteConfigurado = process.env.NEXT_PUBLIC_SITE_URL): string {
   if (siteConfigurado) {
@@ -33,9 +33,13 @@ export function origemDoSite(cabecalhos: CabecalhosOrigem, siteConfigurado = pro
       // Valor inválido: cai para o host do pedido.
     }
   }
-  const host = (cabecalhos.get("x-forwarded-host") ?? cabecalhos.get("host") ?? "").split(",")[0].trim();
+  // DECISÃO: sem URL configurada em produção, usa HTTPS e apenas o Host.
+  const producao = process.env.NODE_ENV === "production";
+  const hostDoPedido = cabecalhos.get("host") ?? "";
+  const host = producao ? hostDoPedido.trim() :
+    (cabecalhos.get("x-forwarded-host") ?? hostDoPedido).split(",")[0].trim();
   if (!HOST_VALIDO.test(host)) return "http://localhost:3000";
-  const protocolo = cabecalhos.get("x-forwarded-proto")?.split(",")[0].trim() === "https" ? "https" : "http";
+  const protocolo = producao || cabecalhos.get("x-forwarded-proto")?.split(",")[0].trim() === "https" ? "https" : "http";
   return `${protocolo}://${host}`;
 }
 

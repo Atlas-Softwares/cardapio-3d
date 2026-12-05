@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { lerCopias, origemDoSite, urlDoCardapio } from "./qr-mesas";
 
 /** Cabeçalhos de pedido a partir de um objeto simples. */
@@ -15,6 +15,8 @@ describe("lerCopias", () => {
 });
 
 describe("origemDoSite", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it("prefere a URL configurada do site", () => {
     expect(origemDoSite(cab({ host: "outro.test" }), "https://cardapio.example/qualquer")).toBe("https://cardapio.example");
   });
@@ -31,6 +33,13 @@ describe("origemDoSite", () => {
 
   it("recusa host malformado", () => {
     expect(origemDoSite(cab({ host: "mal/host@x" }), "")).toBe("http://localhost:3000");
+  });
+
+  it("ignora host e protocolo encaminhados em produção e prioriza o domínio configurado", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const pedido = cab({ host: "loja.test", "x-forwarded-host": "outro.test", "x-forwarded-proto": "http" });
+    expect(origemDoSite(pedido, "https://cardapio.test")).toBe("https://cardapio.test");
+    expect(origemDoSite(pedido, "")).toBe("https://loja.test");
   });
 });
 
