@@ -10,6 +10,8 @@ type AvisoVisualizadorProps = {
   titulo: string;
   /** Explicação do que o cliente pode fazer. */
   texto: string;
+  /** Id opcional, para outro elemento apontar para o aviso (aria-describedby). */
+  id?: string;
 };
 
 /** Classes de cada tipo, só com tokens de status. */
@@ -22,10 +24,10 @@ const CLASSES = {
  * Aviso com o papel certo para leitores de tela: "alert" para erro (interrompe)
  * e "status" para informação (educado, espera a leitura atual terminar).
  */
-export function AvisoVisualizador({ tipo, titulo, texto }: AvisoVisualizadorProps) {
+export function AvisoVisualizador({ tipo, titulo, texto, id }: AvisoVisualizadorProps) {
   const Icone = tipo === "erro" ? CircleAlert : Info;
   return (
-    <div role={tipo === "erro" ? "alert" : "status"} className={`flex gap-3 rounded-cartao p-4 ${CLASSES[tipo].caixa}`}>
+    <div id={id} role={tipo === "erro" ? "alert" : "status"} className={`flex gap-3 rounded-cartao p-4 ${CLASSES[tipo].caixa}`}>
       <Icone aria-hidden="true" className={`mt-0.5 size-5 shrink-0 ${CLASSES[tipo].icone}`} />
       <div className="flex flex-col gap-1">
         <p className="font-semibold">{titulo}</p>

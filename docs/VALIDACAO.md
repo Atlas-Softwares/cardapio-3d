@@ -18,6 +18,7 @@ Registro separado por tipo de teste (exigência do `docs/ESCOPO.md`, item 9).
 | 05/12/2026 | HTTP (curl em `next start`) | `/cantina-da-praca` e produto 200; GLB da cantina servido da pasta dela; `/painel` sem sessão e com cookie forjado → 307 para `/painel/entrar`. | ✅ |
 | 05/12/2026 | Chromium 152 (portal Maestri), 390 px e 1280 px | Roteiro completo abaixo: cardápio, 3D, painel, isolamento. | ✅ com 4 bugs (corrigidos/em correção, ver abaixo) |
 | 05/12/2026 | Chromium (portal Maestri), 390 px | Roteiro 2 abaixo: CSP, 404 reais, back-end e painel reais (login, bloqueio, identidade, upload de foto e GLB, escala, exclusão, logout, isolamento), contraste do tema "Brasa". | ✅ (1 bug achado e corrigido em `4db8d53`) |
+| 05/12/2026 | Chromium (portal Maestri), 390 px | Roteiro 3 abaixo: novo design do cardápio nas 3 marcas e do produto (Girar em 3D, progresso, dica, "Ver na minha mesa", folha "Como funciona", aviso sem AR), plataforma (criar, publicar, convidar, senha temporária e troca obrigatória), QR das mesas e CSP. | ✅ com 3 achados e 1 observação, corrigidos em `fix/achados-navegador-3` e conferidos no build `e12cebf` |
 
 ### Roteiro de 05/12/2026 (`345a2c4`, Claude Code #2)
 
@@ -87,7 +88,7 @@ Com a janela do Maestri escondida, os cliques e envios foram feitos por `evaluat
 - A foto é um PNG 800×600 gerado em canvas.
 
 As violações de CSP foram lidas com `ReportingObserver` (`buffered: true`). O único relato, um `script-src eval` sem arquivo de origem, vem do `evaluate` do Maestri: os chunks não usam `eval`.
-Prints: `C:Userscicercardapio-wtalidacao-navegador-2*.png` (relatório completo em `TESTES-NO-NAVEGADOR-2.md`, na mesma pasta).
+Prints: `C:/Users/cicer/cardapio-wt/validacao-navegador-2/*.png` (relatório completo em `TESTES-NO-NAVEGADOR-2.md`, na mesma pasta).
 **Nada aqui valida câmera, AR, ancoragem ou escala real.**
 
 | # | O que | Resultado | Print |
@@ -112,6 +113,62 @@ Prints: `C:Userscicercardapio-wtalidacao-navegador-2*.png` (relatório completo
   - Os títulos do painel usam `font-serif` e caem em Georgia/Times.
   - "Modelo 3D" aparece duplicado no formulário de produto.
   - O título da aba do 404 de restaurante diferia do de produto (corrigido em `feat/design-cardapio`).
+
+### Roteiro 3 de 05/12/2026 (`a4471e0`, Claude Code #2)
+
+- **Ambiente:** `CARDAPIO_BANCO_LOCAL=1 npx next start -p 3000` (build do maestro) no repo principal, portal do Maestri em 390×844. É um navegador de desktop: tem barra de rolagem de cerca de 15 px e não tem AR.
+- **Método:** os cliques e envios foram feitos por `evaluate`. O único relato de CSP é o `script-src eval` do próprio `evaluate` do Maestri, que aparece uma vez por chamada.
+- **Prints:** `C:/Users/cicer/cardapio-wt/validacao-navegador-3/*.png`. O relatório completo está em `TESTES-NO-NAVEGADOR-3.md`, na mesma pasta.
+
+**Nada aqui valida câmera, AR, ancoragem ou escala real.**
+
+| # | O que | Resultado | Print |
+|---|---|---|---|
+| 1a | Cardápio nas 3 marcas comparado ao Figma (8:2, 9:425, 9:780) | **FALHA** (A1): a lista estoura a largura (documento de 1151 px em 390). Com a correção aplicada no navegador, bate com o Figma: cabeçalho de 64 px, busca, chips de 44 px, card de 120 px e selo | 01–04 |
+| 1b | Diálogo do QR de avaliação | OK: modal com o foco nele, link `writereview` com `rel="noopener noreferrer"`, Esc devolve o foco ao botão "Avalie no Google" | 05 |
+| 1c | Estado vazio (tela 8) | OK: "Nenhum prato com “feijoada”" + "Ver cardápio completo" | 06 |
+| 1d | Categoria ativa e chips | OK ao abrir e ao tocar num chip (o título para a 136 px do topo). **A2**: no fim da página, a última categoria não fica ativa | 07 |
+| 2a | Produto: estrutura da tela 2 e "Girar em 3D" | OK. **A3**: ao tocar, o botão some e o foco cai no `<body>` | 08 |
+| 2b | Progresso e dica de gesto | OK: "Preparando o prato em 3D… 0% → 88% → 98%" e depois "Arraste para girar · pince para aproximar" | 09, 10 |
+| 2c | Barra "Ver na minha mesa" | OK: fixa no rodapé, botão de 52 px | 08 |
+| 2d | Folha "Como funciona" (primeira vez) | OK: 3 passos, progresso e "Agora não"; fecha sozinha no desktop sem AR (previsto) e não marca como vista. **A3**: o foco cai no `<body>` ao fechar | 11 |
+| 2e | Aviso de AR indisponível | OK. **O1**: dizia "Este celular…" também no desktop | 10 |
+| 3a | `/plataforma`: criar restaurante | OK: nasce em preparação, com 404 no público | 12 |
+| 3b | Publicar, despublicar e publicar de novo | OK: 200, 404 e 200, com o status anunciado | — |
+| 3c | Convidar admin | OK: a senha temporária aparece uma vez, com o aviso de canal seguro | 13 |
+| 3d | Entrar com a senha temporária | OK: toda rota (`/painel`, `/painel/qr-mesas`, `/plataforma`) leva a `/painel/trocar-senha` | 14 |
+| 3e | Troca obrigatória | OK: senha curta e senhas diferentes são recusadas com mensagem; a válida leva a `/painel`; a temporária deixa de valer | — |
+| 3f | Painel do novo restaurante | OK: isolado, sem categorias nem produtos | 15 |
+| 4a | `/painel/qr-mesas`: 1, 2 e 4 por folha | OK: 1, 2 e 4 cartões, com o chip ativo certo | 16 |
+| 4b | Link do QR | OK: o SVG é idêntico ao QR de `http://localhost:3000/demo` gerado com `qrcode` e as mesmas opções | — |
+| 4c | Impressão | Aproximado: as regras `@media print` aplicadas na tela em A4 (794×1123) fazem os 3 modos caberem numa página, com a interface escondida. O diálogo de impressão real não foi aberto | 17 |
+| 5 | CSP, cabeçalhos e console | OK: sem violações da aplicação e console vazio. O título do 404 é igual para restaurante e produto | — |
+
+**Achados:**
+
+| Achado | Severidade | Onde | Status |
+|---|---|---|---|
+| A1: a lista de cards estoura a largura no celular (a coluna implícita do grid cresce com a descrição `truncate`) | Alta | `cardapio-interativo.tsx` | Corrigido com `grid-cols-1` e teste da classe, em `fix/achados-navegador-3` (`f3a0eb0`). **Conferido** no `e12cebf`: sem rolagem horizontal nas 3 marcas (documento = largura útil; card de 343 px) |
+| A2: a última categoria não fica ativa no fim da página | Baixa | `use-categoria-ativa.ts` | Corrigido: no fim da rolagem, a última fica ativa; com testes (`eec2417`). **Conferido** no `e12cebf`: na cantina, "Bebidas" fica ativa no fim (título a 500 px do topo), e "Teste de escala" volta a ser a ativa no topo |
+| A3: o foco cai no `<body>` quando "Girar em 3D" ou "Tentar de novo" somem, e quando a folha fecha sem AR | Média | `visualizador-3d.tsx`, `use-ver-na-mesa.ts` | Corrigido: o palco é um grupo focável (`tabIndex -1`) que recebe o foco e é descrito pelo aviso de AR; com testes (`840a5b1`). **Conferido** no `e12cebf`: depois de "Girar em 3D" e depois que a folha fecha no desktop, `activeElement` é o palco ("<prato> em 3D"), com a descrição "Este aparelho não abre a câmera em 3D…" |
+| O1: "Este celular não abre a câmera em 3D" também aparece no desktop | Texto | `visualizador-3d.tsx` | Corrigido para "Este aparelho…" (`1ab850d`); `docs/DESIGN.md` e o protótipo atualizados em `3e985ea`. **Conferido** no `e12cebf` |
+
+**Conferência no build `e12cebf` (inclui `feat/design-painel`), com `admin@demo.test` em 1280 e 390 px.** Prints de 20 a 29 na mesma pasta.
+
+| # | O que | Resultado | Print |
+|---|---|---|---|
+| P1 | Barra lateral (1280) com Produtos, Categorias, Aparência do cardápio, Ver cardápio público, QR das mesas e Sair. Em 390 vira uma faixa rolável no topo; os 5 itens existem, mas só os 3 primeiros cabem na tela | OK. A seção atual usa `aria-pressed` | 23, 27 |
+| P2 | Situação de cada produto ("Falta testar no celular", "Só com foto") e o resumo "2 faltam testar" | OK | 23, 27 |
+| P3 | Editar com 4 etapas: o indicador marca as feitas com ✓; o foco vai para o título da etapa; em 390 o indicador quebra em 3 linhas, sem estourar a largura | OK. A etapa 4 não é clicável (DECISÃO: o teste no celular ainda mora na etapa 3, até `feat/design-editor-3d`) | 24, 25, 28 |
+| P4 | Diálogo de excluir: `<dialog>` modal com o foco em "Cancelar"; "Cancelar" e o evento `cancel` (Esc) fecham sem excluir e devolvem o foco ao botão "Excluir …"; cabe em 390 | OK. A tecla Esc sintética do Maestri não dispara o `cancel` nativo, então o evento foi disparado direto | 26, 29 |
+| P5 | Console e CSP no painel e no editor 3D (com "Girar em 3D") | OK | — |
+
+**Observações do painel (não bloqueiam):**
+- Em 390 px, a faixa de seções mostra a barra de rolagem horizontal no desktop. No celular a barra é sobreposta; dá para escondê-la com `[scrollbar-width:none]`, como nos chips do cardápio.
+- A etapa 3 (Modelo 3D) ainda usa o editor antigo: botões retangulares ("Trocar arquivo GLB", "Remover modelo", "Selecionar USDZ opcional") e um divisor com espaço vazio no topo do cartão. Deve mudar com `feat/design-editor-3d`.
+- Se o navegador não der foco ao botão no clique (o Safari no Mac não dá), o foco não tem para onde voltar ao fechar o diálogo de excluir.
+
+**Dados de teste no banco local:** o restaurante `teste-navegador-3` (publicado) e o admin `admin@teste-navegador-3.test`.
 
 ## Testes físicos realizados
 

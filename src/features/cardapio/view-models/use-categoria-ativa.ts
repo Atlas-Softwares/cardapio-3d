@@ -15,15 +15,31 @@ export const DESLOCAMENTO_CATEGORIA_ATIVA = 140;
 /**
  * Escolhe a âncora ativa: a última seção cujo topo já passou da linha de leitura.
  * Antes da primeira seção chegar lá, a primeira é a ativa (como no Figma).
+ * No fim da página, a última é a ativa: uma última seção curta nunca chega à
+ * linha de leitura (achado A2 do teste no navegador 3).
  * Função pura para testar sem rolagem de verdade.
  */
-export function escolherAtiva(topos: readonly { ancora: string; topo: number }[], deslocamento: number): string | null {
+export function escolherAtiva(
+  topos: readonly { ancora: string; topo: number }[],
+  deslocamento: number,
+  noFim = false,
+): string | null {
   if (topos.length === 0) return null;
+  if (noFim) return topos[topos.length - 1].ancora;
   let ativa = topos[0].ancora;
   for (const { ancora, topo } of topos) {
     if (topo - deslocamento <= 1) ativa = ancora;
   }
   return ativa;
+}
+
+/**
+ * Diz se a janela rolou até o fim da página. Página sem rolagem (ou ainda no topo)
+ * não conta, para a primeira categoria seguir ativa ao abrir.
+ */
+export function chegouAoFim(): boolean {
+  const { scrollY, innerHeight } = window;
+  return scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
 }
 
 /**
@@ -46,7 +62,7 @@ export function useCategoriaAtiva(ancoras: readonly string[]): string | null {
         const secao = document.getElementById(ancora);
         return secao ? [{ ancora, topo: secao.getBoundingClientRect().top }] : [];
       });
-      setMedida(escolherAtiva(topos, DESLOCAMENTO_CATEGORIA_ATIVA));
+      setMedida(escolherAtiva(topos, DESLOCAMENTO_CATEGORIA_ATIVA, chegouAoFim()));
     };
     /** Agenda uma medição para o próximo quadro, sem acumular. */
     const agendar = () => {

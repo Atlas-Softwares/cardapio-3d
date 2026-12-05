@@ -28,7 +28,10 @@ type RestauranteLayoutProps = {
  * (e caem em notFound() se não existirem).
  */
 export async function generateStaticParams() {
-  return (await listarRestaurantes()).map((r) => ({ restaurante: r.slug }));
+  const restaurantes = (await listarRestaurantes()).map((r) => ({ restaurante: r.slug }));
+  // DECISÃO: banco sem restaurante publicado não pode quebrar o build (Cache Components exige
+  // ao menos um parâmetro). "-" nunca é um slug válido e responde 404.
+  return restaurantes.length ? restaurantes : [{ restaurante: "-" }];
 }
 
 /** Título, descrição e prévia de compartilhamento do restaurante. */

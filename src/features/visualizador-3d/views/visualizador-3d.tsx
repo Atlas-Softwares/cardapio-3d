@@ -5,6 +5,7 @@
 // "Como funciona" na primeira vez e avisos quando o AR não abre ou o 3D não carrega.
 import { Camera, Hand, RefreshCw, Rotate3d } from "lucide-react";
 import Image from "next/image";
+import { useId, useRef } from "react";
 
 import type { Modelo3D } from "@/shared/types/modelo-3d";
 
@@ -70,6 +71,11 @@ function Visualizador({
     arPermitido,
   );
   const situacao = situacaoVerNaMesa(arPermitido, carga, ar);
+  // Palco do 3D: recebe o foco quando o botão tocado some ("Girar em 3D", "Tentar de
+  // novo" ou a folha que fecha sem o "Ver na minha mesa"), para o foco não cair no <body>.
+  const palcoRef = useRef<HTMLDivElement>(null);
+  // Liga o aviso de AR ao palco (aria-describedby), para ser lido quando o foco chega lá.
+  const idAvisoAr = useId();
   const { gatilhoRef, aoTocarVerNaMesa, folhaRef, aoAbrirCamera, fecharFolha, aoClicarNaFolha, aoCancelarFolha, aoTeclarNaFolha } =
     useVerNaMesa({
     situacao,
@@ -77,7 +83,14 @@ function Visualizador({
     carregado: carga === "pronto",
     carregar,
     abrirAr,
+    palcoRef,
   });
+
+  /** Começa (ou refaz) a carga do 3D e leva o foco ao palco, já que o botão tocado some. */
+  function carregarComFoco() {
+    carregar();
+    palcoRef.current?.focus();
+  }
   const dica = useDicaGesto(carga === "pronto");
   const temGlb = modelo.glbUrl.trim() !== "";
   const montaVisualizador = carga === "carregando" || carga === "pronto";
@@ -102,9 +115,15 @@ function Visualizador({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Palco: fundo sutil da marca, cantos de cartão. O toque no modelo dispensa a dica. */}
+      {/* Palco: fundo sutil da marca, cantos de cartão. O toque no modelo dispensa a dica.
+          Focável só por código (tabIndex -1), como destino do foco quando o botão some. */}
       <div
-        className="relative aspect-[4/3] overflow-hidden rounded-cartao bg-marca-superficie-2"
+        ref={palcoRef}
+        role="group"
+        aria-label={`${nome} em 3D`}
+        aria-describedby={avisoAr ? idAvisoAr : undefined}
+        tabIndex={-1}
+        className="relative aspect-[4/3] overflow-hidden rounded-cartao bg-marca-superficie-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"
         onPointerDown={dica.visivel ? dica.dispensar : undefined}
       >
         {montaVisualizador && (
@@ -139,7 +158,7 @@ function Visualizador({
         {carga === "capa" && temGlb && (
           <button
             type="button"
-            onClick={carregar}
+            onClick={carregarComFoco}
             className={`${classePilula} min-h-toque cursor-pointer border border-marca-borda-campo font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco`}
           >
             <Rotate3d aria-hidden="true" className="size-5" />
@@ -168,7 +187,7 @@ function Visualizador({
             titulo="Não foi possível carregar o 3D"
             texto="Pode ser a internet. A foto e as medidas continuam aqui."
           />
-          <button type="button" onClick={carregar} className={classeSecundario}>
+          <button type="button" onClick={carregarComFoco} className={classeSecundario}>
             <RefreshCw aria-hidden="true" className="size-5" />
             Tentar de novo
           </button>
@@ -177,14 +196,16 @@ function Visualizador({
       {avisoAr &&
         (ar === "ar-falhou" ? (
           <AvisoVisualizador
+            id={idAvisoAr}
             tipo="info"
             titulo="Não foi possível abrir a câmera"
             texto="Gire o prato aqui com o dedo. Você pode tentar de novo depois."
           />
         ) : (
           <AvisoVisualizador
+            id={idAvisoAr}
             tipo="info"
-            titulo="Este celular não abre a câmera em 3D"
+            titulo="Este aparelho não abre a câmera em 3D"
             texto="Tudo bem: gire o prato aqui com o dedo e veja o tamanho real abaixo."
           />
         ))}

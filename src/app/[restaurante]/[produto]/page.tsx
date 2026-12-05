@@ -8,6 +8,9 @@ import { metadadosProduto } from "@/features/cardapio/view-models/metadados-view
 import { montarDetalheProduto } from "@/features/cardapio/view-models/produto-view-model";
 import { ProdutoView } from "@/features/cardapio/views/produto-view";
 
+/** Slug fora do formato de produto, usado quando o restaurante ainda não tem produtos. */
+const SLUG_SEM_PRODUTOS = "-";
+
 /** Parâmetros da rota /[restaurante]/[produto]. */
 type ParamsProduto = Promise<{ restaurante: string; produto: string }>;
 
@@ -22,7 +25,11 @@ type ProdutoPageProps = {
  * vindo do layout). Produto de outro restaurante nunca entra na lista.
  */
 export async function generateStaticParams({ params }: { params: { restaurante: string } }) {
-  return (await listarProdutos(params.restaurante)).map((p) => ({ produto: p.slug }));
+  const produtos = (await listarProdutos(params.restaurante)).map((p) => ({ produto: p.slug }));
+  // DECISÃO: com Cache Components a lista não pode vir vazia (erro de build), e um restaurante
+  // publicado ainda sem produtos é normal. Entra um slug que nunca é válido ("-"): a página
+  // dele dá 404, e os produtos criados depois são renderizados na primeira visita.
+  return produtos.length ? produtos : [{ produto: SLUG_SEM_PRODUTOS }];
 }
 
 /** Título, descrição e prévia de compartilhamento do produto. */
