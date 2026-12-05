@@ -49,6 +49,29 @@ describe("estrutura do USDZ", () => {
     expect(() => validarUploadUsdz(zipArmazenado("prato.usda", "texturas/cor.png").bytes)).not.toThrow();
   });
 
+  it("aceita até 1.024 entradas e rejeita excesso", () => {
+    const nomes = Array.from({ length: 1024 }, (_, indice) => `texturas/image-${indice}.png`);
+    expect(() => validarUploadUsdz(zipArmazenado(...nomes).bytes)).not.toThrow();
+    expect(() => validarUploadUsdz(zipArmazenado(...nomes, "prato.usda").bytes)).toThrow("1.024");
+  });
+
+  it("limita a soma descompactada mesmo quando o arquivo em si tem menos de 15 MB", () => {
+    const pacote = zipArmazenado("prato.usda", "outra.usda");
+    const preenchimento = 9_000_000;
+    const bytes = new Uint8Array(pacote.bytes.length + preenchimento);
+    bytes.set(pacote.bytes.subarray(0, pacote.inicio));
+    bytes.set(pacote.bytes.subarray(pacote.inicio), pacote.inicio + preenchimento);
+    const dados = new DataView(bytes.buffer);
+    dados.setUint32(pacote.fim + preenchimento + 16, pacote.inicio + preenchimento, true);
+    for (const [local, central] of [[0, pacote.inicio], [41, pacote.inicio + 56]]) {
+      dados.setUint32(local + 18, 8_000_000, true);
+      dados.setUint32(local + 22, 8_000_000, true);
+      dados.setUint32(central + preenchimento + 20, 8_000_000, true);
+      dados.setUint32(central + preenchimento + 24, 8_000_000, true);
+    }
+    expect(() => validarUploadUsdz(bytes)).toThrow(/descompactado excede 15 MB/);
+  });
+
   it.each(["../prato.usda", "/prato.usda", "pasta:prato.usda", "pasta\\prato.usda", "pasta/./prato.usda"])(
     "rejeita o caminho %s",
     (nome) => expect(() => validarUploadUsdz(zipArmazenado(nome).bytes)).toThrow(/Caminho/),
