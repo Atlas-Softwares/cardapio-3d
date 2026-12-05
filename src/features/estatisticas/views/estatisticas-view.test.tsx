@@ -54,14 +54,21 @@ describe("EstatisticasView", () => {
     expect(within(cafe).getByText("—")).toBeInTheDocument();
   });
 
-  it("troca para 30 dias e mostra o estado vazio", async () => {
-    acoes.consultarEstatisticas.mockResolvedValueOnce(pratos).mockResolvedValueOnce([]);
+  it("sem prato cadastrado, pede o cadastro", async () => {
+    acoes.consultarEstatisticas.mockResolvedValue([]);
+    render(<EstatisticasView restaurante="demo" />);
+    expect(await screen.findByText("Cadastre pratos para ver as estatísticas.")).toBeInTheDocument();
+  });
+
+  it("troca para 30 dias e mostra o estado vazio quando nenhum prato teve uso", async () => {
+    acoes.consultarEstatisticas.mockResolvedValueOnce(pratos).mockResolvedValueOnce([prato("Abacate", {}), prato("Burger", {})]);
     render(<EstatisticasView restaurante="demo" />);
     await screen.findByRole("region", { name: "Totais dos últimos 7 dias" });
     fireEvent.click(screen.getByRole("button", { name: "Últimos 30 dias" }));
     expect(await screen.findByText("Ainda não há dados nesse período.")).toBeInTheDocument();
     expect(acoes.consultarEstatisticas).toHaveBeenLastCalledWith("demo", 30);
     expect(screen.getByRole("button", { name: "Últimos 30 dias" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("region", { name: "Por prato" })).toBeNull();
   });
 
   it("no erro, avisa e tenta de novo", async () => {

@@ -100,13 +100,18 @@ describe("registrarEvento", () => {
     expect(await (await obterBanco()).select().from(estatisticasDiarias)).toHaveLength(0);
   });
 
+  it("conta no dia de Brasília: 23h de 05/12 ainda é 05/12", async () => {
+    await registrarEvento({ restaurante: "casa-a", produto: "prato", tipo: "ver-produto" }, new Date("2026-12-06T02:00:00Z"));
+    expect(await total(prato, "ver-produto", "2026-12-05")).toBe(1);
+  });
+
   it("para no teto diário por prato e tipo e recomeça no dia seguinte", async () => {
     await (await obterBanco()).insert(estatisticasDiarias).values({
       restauranteId: casaA, produtoId: prato, dia: "2026-12-05", tipo: "ver-produto", total: 2_000,
     });
     await registrarEvento({ restaurante: "casa-a", produto: "prato", tipo: "ver-produto" }, agora);
     expect(await total(prato, "ver-produto")).toBe(2_000);
-    await registrarEvento({ restaurante: "casa-a", produto: "prato", tipo: "ver-produto" }, new Date("2026-12-06T00:00:01Z"));
+    await registrarEvento({ restaurante: "casa-a", produto: "prato", tipo: "ver-produto" }, new Date("2026-12-06T03:00:01Z"));
     expect(await total(prato, "ver-produto", "2026-12-06")).toBe(1);
   });
 });
@@ -117,7 +122,7 @@ describe("listarEstatisticas", () => {
     await (await obterBanco()).insert(estatisticasDiarias).values({ restauranteId: casaA, produtoId, dia, tipo, total: valor });
   }
 
-  it("soma a janela pedida, incluindo hoje, com zero nos tipos sem registro", async () => {
+  it("soma a janela pedida, incluindo hoje, e lista todos os pratos com zero quando ninguém os viu", async () => {
     await gravar(prato, "2026-12-05", "ver-produto", 10);
     await gravar(prato, "2026-11-29", "ver-produto", 5);
     await gravar(prato, "2026-11-28", "ver-produto", 100);
@@ -125,18 +130,22 @@ describe("listarEstatisticas", () => {
     await gravar(prato, "2026-12-01", "abrir-ar", 2);
     await gravar(suco, "2026-11-10", "ar-falhou", 1);
 
-    expect(await listarEstatisticas("casa-a", 7, agora)).toEqual([{
+    const sete = await listarEstatisticas("casa-a", 7, agora);
+    expect(sete).toHaveLength(4);
+    expect(sete.find((linha) => linha.produtoId === prato)).toEqual({
       produtoId: prato, nome: "Prato", visualizacoes: 15, aberturas3d: 4, toquesAr: 2, arIndisponivel: 0, arFalhou: 0,
-    }]);
+    });
+    expect(sete.find((linha) => linha.produtoId === suco)).toMatchObject({ visualizacoes: 0, aberturas3d: 0, arFalhou: 0 });
     const trinta = await listarEstatisticas("casa-a", 30, agora);
-    expect(trinta).toHaveLength(2);
     expect(trinta.find((linha) => linha.produtoId === prato)?.visualizacoes).toBe(115);
     expect(trinta.find((linha) => linha.produtoId === suco)).toMatchObject({ visualizacoes: 0, arFalhou: 1 });
   });
 
   it("mostra só o restaurante administrado pela sessão", async () => {
     await registrarEvento({ restaurante: "casa-b", produto: "prato", tipo: "ver-produto" }, agora);
-    expect(await listarEstatisticas("casa-a", 7, agora)).toEqual([]);
+    const linhas = await listarEstatisticas("casa-a", 7, agora);
+    expect(linhas.map(({ nome }) => nome).sort()).toEqual(["Abacate", "Escondido", "Prato", "Rascunho"]);
+    expect(linhas.every(({ visualizacoes }) => visualizacoes === 0)).toBe(true);
     sessao.negar = true;
     await expect(listarEstatisticas("casa-b", 7, agora)).rejects.toThrow("Acesso administrativo negado.");
   });
@@ -147,7 +156,7 @@ describe("consultarEstatisticas", () => {
     for (const [restaurante, periodo] of [["Casa", 7], ["casa-a", 14], ["a".repeat(81), 7], [1, 7]] as const) {
       await expect(consultarEstatisticas(restaurante as string, periodo as 7)).rejects.toThrow("Consulta de estatísticas inválida.");
     }
-    await expect(consultarEstatisticas("casa-a", 30)).resolves.toEqual([]);
+    await expect(consultarEstatisticas("casa-a", 30)).resolves.toHaveLength(4);
   });
 });
 

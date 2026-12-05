@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diaEmUtc, TIPOS_EVENTO, validarEvento } from "./evento";
+import { diaNoBrasil, TIPOS_EVENTO, validarEvento } from "./evento";
 
 describe("validarEvento", () => {
   it("aceita cada tipo fixo com slugs canônicos", () => {
@@ -25,12 +25,13 @@ describe("validarEvento", () => {
   });
 });
 
-describe("diaEmUtc", () => {
-  it("usa o dia de calendário em UTC, inclusive na virada do mês", () => {
-    const agora = new Date("2026-12-01T02:30:00Z");
-    expect(diaEmUtc(agora)).toBe("2026-12-01");
-    expect(diaEmUtc(agora, 1)).toBe("2026-11-30");
-    expect(diaEmUtc(agora, 29)).toBe("2026-11-02");
-    expect(agora.toISOString()).toBe("2026-12-01T02:30:00.000Z");
+describe("diaNoBrasil", () => {
+  it("usa o dia de calendário de Brasília: o jantar das 23h30 fica no mesmo dia", () => {
+    const jantar = new Date("2026-12-01T02:30:00Z"); // 30/11, 23h30 em Brasília
+    expect(diaNoBrasil(jantar)).toBe("2026-11-30");
+    expect(diaNoBrasil(new Date("2026-12-01T03:00:00Z"))).toBe("2026-12-01");
+    expect(diaNoBrasil(jantar, 1)).toBe("2026-11-29");
+    expect(diaNoBrasil(new Date("2026-12-01T12:00:00Z"), 30)).toBe("2026-11-01");
+    expect(jantar.toISOString()).toBe("2026-12-01T02:30:00.000Z");
   });
 });
