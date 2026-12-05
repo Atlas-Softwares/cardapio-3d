@@ -6,6 +6,9 @@ import ProdutoPage, {
   generateStaticParams as paramsProduto,
 } from "./[produto]/page";
 import RestauranteLayout, { generateMetadata as metadataRestaurante, generateStaticParams } from "./layout";
+import CarregandoProduto from "./[produto]/loading";
+import CarregandoCardapio from "./loading";
+import ProdutoNaoEncontrado from "./not-found";
 import CardapioPage from "./page";
 
 // notFound() do Next interrompe a renderização lançando um erro; aqui o mock
@@ -14,6 +17,8 @@ vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
+  // Usado pela tela de produto não encontrado para voltar ao cardápio.
+  useParams: () => ({ restaurante: "demo" }),
 }));
 
 /** Params no formato do Next 16 (Promise). */
@@ -113,5 +118,21 @@ describe("página /[restaurante]/[produto]", () => {
       title: "Pão de queijo (porção) — Restaurante Demonstração",
     });
     expect(await metadataProduto({ params: params({ restaurante: "demo", produto: "pudim" }) })).toEqual({});
+  });
+});
+
+describe("loading e not-found de /[restaurante]", () => {
+  it("loading do cardápio e do produto mostram esqueletos", () => {
+    const { unmount } = render(<CarregandoCardapio />);
+    expect(screen.getByRole("status")).toHaveTextContent("Carregando o cardápio…");
+    unmount();
+    render(<CarregandoProduto />);
+    expect(screen.getByRole("status")).toHaveTextContent("Carregando o produto…");
+  });
+
+  it("produto não encontrado oferece a volta ao cardápio do restaurante", () => {
+    render(<ProdutoNaoEncontrado />);
+    expect(screen.getByRole("heading", { name: "Produto não encontrado" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Voltar ao cardápio" })).toHaveAttribute("href", "/demo");
   });
 });
