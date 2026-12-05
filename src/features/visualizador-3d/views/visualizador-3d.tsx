@@ -79,8 +79,9 @@ function Visualizador({ modelo, nome }: PropsVisualizador3D) {
           />
         )}
       </div>
+      {/* min-h-11: alvo de toque de 44 px no celular (achado do teste no navegador). */}
       {carga === "capa" && temGlb && (
-        <button type="button" onClick={carregar} className={classeBotao}>Ver em 3D</button>
+        <button type="button" onClick={carregar} className={`min-h-11 ${classeBotao}`}>Ver em 3D</button>
       )}
       {carga === "carregando" && (
         <div className="flex items-center gap-3">

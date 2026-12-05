@@ -70,3 +70,8 @@ it("cria outro visualizador para repetir a carga depois de um erro", async () =>
   ));
   expect(screen.getByRole("progressbar")).toHaveValue(0);
 });
+
+it("botão 'Ver em 3D' tem alvo de toque de 44 px (min-h-11)", () => {
+  render(<Visualizador3D modelo={modelo} nome={nome} />);
+  expect(screen.getByRole("button", { name: "Ver em 3D" })).toHaveClass("min-h-11");
+});
