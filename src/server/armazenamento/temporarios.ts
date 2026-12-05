@@ -1,7 +1,8 @@
 import "server-only";
-import { BlobNotFoundError, del, head } from "@vercel/blob";
+import { BlobNotFoundError, del, get } from "@vercel/blob";
 import { ehTemporario, interpretarTemporario, LIMITES_ENVIO, type ArquivoPainel } from "../../features/admin/models/envio";
 import type { EdicaoPainel } from "../../features/admin/models/painel";
+import { lerFluxo } from "./fluxo";
 
 /** Mensagem única para referência inválida, ausente ou grande demais. */
 const RECUSADO = "Envie o arquivo de novo: o envio anterior não foi encontrado ou é inválido.";
@@ -15,18 +16,16 @@ async function baixar(slug: string, valor: ArquivoPainel | undefined, caminhos: 
   if (!partes || partes.slug !== slug) throw new Error(RECUSADO);
   if (!token) throw new Error("O envio direto de arquivos não está configurado.");
   caminhos.push(valor.temporario);
-  let info;
+  const limite = LIMITES_ENVIO[partes.extensao];
+  let resultado;
   try {
-    info = await head(valor.temporario, { token });
+    resultado = await get(valor.temporario, { access: "private", token, useCache: false });
   } catch (erro) {
     if (erro instanceof BlobNotFoundError) throw new Error(RECUSADO);
     throw erro;
   }
-  if (info.size > LIMITES_ENVIO[partes.extensao]) throw new Error(RECUSADO);
-  const resposta = await fetch(info.url, { cache: "no-store" });
-  if (!resposta.ok) throw new Error(RECUSADO);
-  const bytes = await resposta.arrayBuffer();
-  if (bytes.byteLength > LIMITES_ENVIO[partes.extensao]) throw new Error(RECUSADO);
+  if (!resultado || resultado.statusCode !== 200 || resultado.blob.size > limite) throw new Error(RECUSADO);
+  const bytes = await lerFluxo(resultado.stream, limite).catch(() => { throw new Error(RECUSADO); });
   return new File([bytes], valor.nome.slice(0, 200), { type: valor.tipo.slice(0, 100) });
 }
 

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { and, eq, isNull, notExists, sql } from "drizzle-orm";
 import { CATEGORIAS_DEMO, PRODUTOS_DEMO, RESTAURANTES_DEMO } from "../../src/features/cardapio/services/dados-demo";
-import { diaEmUtc, type TipoEvento } from "../../src/features/estatisticas/models/evento";
+import { diaNoBrasil, type TipoEvento } from "../../src/features/estatisticas/models/evento";
 import { gerarHashSenha } from "../../src/server/auth/senha";
 import { obterBanco } from "../../src/server/db/cliente";
 import { categorias, estatisticasDiarias, membros, modelos3d, produtos, restaurantes, usuarios } from "../../src/server/db/schema";
@@ -34,9 +34,11 @@ async function semearEstatisticasDemo() {
   const registros = pratos.flatMap(({ produtoId, restauranteId, slug }) => {
     const amostras: [TipoEvento, number][] = slug === "abacate-demonstrativo"
       ? [["ver-produto", 45], ["abrir-3d", 18], ["abrir-ar", 7], ["ar-indisponivel", 3], ["ar-falhou", 1]]
-      : slug === "suco-de-laranja" ? [["ver-produto", 21]] : [];
+      : slug === "suco-de-laranja" ? [["ver-produto", 21]]
+      // Poucas visitas e muito AR: inverte a ordem para conferir a ordenação do painel.
+      : slug === "prato-referencia-28cm" ? [["ver-produto", 12], ["abrir-3d", 10], ["abrir-ar", 9]] : [];
     return [1, 5, 12, 24].flatMap((diasAtras, indice) => amostras.map(([tipo, total]) => ({
-      produtoId, restauranteId, tipo, dia: diaEmUtc(agora, diasAtras), total: total + indice,
+      produtoId, restauranteId, tipo, dia: diaNoBrasil(agora, diasAtras), total: total + indice,
     })));
   });
   if (registros.length) await banco.insert(estatisticasDiarias).values(registros).onConflictDoNothing();

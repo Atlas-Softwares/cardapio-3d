@@ -70,6 +70,7 @@ export function useEstatisticas(restaurante: string) {
 
   const dados = resultado?.chave === chave ? resultado : undefined;
   const pratos = dados?.pratos;
+  const totais = pratos && somarPratos(pratos);
   return {
     periodo,
     setPeriodo,
@@ -78,7 +79,9 @@ export function useEstatisticas(restaurante: string) {
     carregando: !dados,
     erro: !!dados && !pratos,
     pratos: pratos && ordenarPratos(pratos, ordem),
-    totais: pratos && somarPratos(pratos),
+    totais,
+    /** Há pratos, mas nenhum evento no período. */
+    semDados: !!pratos?.length && !!totais && Object.values(totais).every((valor) => valor === 0),
     tentarNovamente: () => setTentativa((atual) => atual + 1),
   };
 }

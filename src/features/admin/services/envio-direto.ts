@@ -11,7 +11,7 @@ async function enviarArquivo(slug: string, arquivo: File): Promise<ArquivoTempor
   if (!extensao) throw new Error("Formato de arquivo não aceito.");
   const caminho = caminhoTemporario(slug, crypto.randomUUID(), extensao);
   const enviado = await upload(caminho, arquivo, {
-    access: "public",
+    access: "private",
     handleUploadUrl: "/api/uploads",
     clientPayload: slug,
     contentType: TIPOS_ENVIO[extensao],

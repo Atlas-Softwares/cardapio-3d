@@ -23,9 +23,15 @@ function slugValido(valor: unknown, maximo: number): valor is string {
   return typeof valor === "string" && valor.length <= maximo && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(valor);
 }
 
-/** DECISÃO: os períodos usam dias de calendário em UTC, inclusive o dia atual. */
-export function diaEmUtc(agora: Date, diasAtras = 0) {
-  const dia = new Date(agora);
+/** Diferença fixa do horário de Brasília (sem horário de verão desde 2019). */
+const FUSO_BRASILIA_MS = -3 * 60 * 60 * 1000;
+
+/**
+ * Dia de calendário no horário de Brasília, inclusive o dia atual.
+ * DECISÃO: em UTC, o movimento do jantar depois das 21h cairia no dia seguinte.
+ */
+export function diaNoBrasil(agora: Date, diasAtras = 0) {
+  const dia = new Date(agora.getTime() + FUSO_BRASILIA_MS);
   dia.setUTCDate(dia.getUTCDate() - diasAtras);
   return dia.toISOString().slice(0, 10);
 }
