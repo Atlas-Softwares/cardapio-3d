@@ -9,10 +9,12 @@ import type { CardProdutoViewModel } from "../view-models/cardapio-view-model";
 type CardProdutoProps = {
   /** Dados prontos do produto. */
   produto: CardProdutoViewModel;
+  /** Carrega a foto já (cards visíveis ao abrir a página); os demais ficam lazy. */
+  prioritario?: boolean;
 };
 
 /** Card inteiro clicável: foto, nome, preço e o selo "Ver em 3D" quando há AR. */
-export function CardProduto({ produto }: CardProdutoProps) {
+export function CardProduto({ produto, prioritario = false }: CardProdutoProps) {
   return (
     <Link
       href={produto.href}
@@ -24,6 +26,9 @@ export function CardProduto({ produto }: CardProdutoProps) {
           alt={produto.foto.descricao}
           width={400}
           height={300}
+          loading={prioritario ? "eager" : "lazy"}
+          // A foto ocupa w-32 (128 px) no celular e sm:w-40 (160 px) a partir de 640 px.
+          sizes="(min-width: 640px) 160px, 128px"
           className="h-full w-full object-cover"
         />
       </div>
