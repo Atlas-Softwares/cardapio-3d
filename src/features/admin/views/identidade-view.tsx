@@ -7,7 +7,7 @@ import { validarLinkAvaliacao } from "@/features/cardapio/models/avaliacao";
 import { normalizarCor, TEMA_PADRAO, variaveisDoTema, type TemaRestaurante } from "@/features/cardapio/models/restaurante";
 import { contrasteDoTema } from "../view-models/apresentacao";
 import { usePainel } from "../view-models/painel-store";
-import css from "./painel.module.css";
+import { classesPainel } from "./classes-painel";
 
 const cores: Record<keyof TemaRestaurante, string> = {
   primaria: "Primária", secundaria: "Secundária", fundo: "Fundo", texto: "Texto",
@@ -26,8 +26,9 @@ function MatrizQr({ link }: { /** Link HTTPS do Google. */ link: string }) {
     }
   }, [link]);
   if (!qr) return <p role="alert">Link longo demais para gerar o QR Code.</p>;
-  return <a href={link} aria-label="Abrir link de avaliação no Google" target="_blank" rel="noreferrer">
-    <svg className={css.qr} role="img" aria-label="QR Code de avaliação" shapeRendering="crispEdges"
+  return <a href={link} aria-label="Abrir link de avaliação no Google" target="_blank" rel="noreferrer"
+    className="mt-3 inline-flex min-h-11 min-w-11 rounded-sm">
+    <svg className="block w-full max-w-36" role="img" aria-label="QR Code de avaliação" shapeRendering="crispEdges"
       viewBox={`-4 -4 ${qr.size + 8} ${qr.size + 8}`}>
       <rect x="-4" y="-4" width={qr.size + 8} height={qr.size + 8} fill="white" />
       <path d={qr.trechos} fill="black" />
@@ -51,51 +52,54 @@ export function IdentidadeView() {
     setResultado({ erro: editar({ tipo: "identidade", valor: rascunho }) });
   }
 
-  return <div className={css.grid}>
-    <section className={css.section} aria-labelledby="identidade-titulo">
-      <h2 id="identidade-titulo">Identidade</h2>
-      <form className={css.fields} onSubmit={salvar}>
-        <label>Nome do restaurante
-          <input required maxLength={100} value={rascunho.nome}
+  return <div className={classesPainel.colunas}>
+    <section className={classesPainel.secao} aria-labelledby="identidade-titulo">
+      <h2 className={classesPainel.subtitulo} id="identidade-titulo">Identidade</h2>
+      <form className={classesPainel.formulario} onSubmit={salvar}>
+        <label className={classesPainel.rotulo}>Nome do restaurante
+          <input className={classesPainel.campo} required maxLength={100} value={rascunho.nome}
             onChange={(evento) => setRascunho({ ...rascunho, nome: evento.target.value })} />
         </label>
-        <label>Logo
-          <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={(evento) => {
+        <label className={classesPainel.rotulo}>Logo
+          <input className={classesPainel.arquivo} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={(evento) => {
             const arquivo = evento.target.files?.[0];
             if (arquivo) setRascunho({ ...rascunho, logo: carregarImagem(arquivo) });
           }} />
         </label>
         <fieldset>
           <legend>Cores do tema</legend>
-          <div className={css.colors}>{(Object.keys(cores) as (keyof TemaRestaurante)[]).map((cor) =>
-            <label key={cor}>{cores[cor]}<input type="color" value={normalizarCor(rascunho.tema[cor], TEMA_PADRAO[cor])}
+          <div className="mt-1 grid grid-cols-2 gap-3 min-[38rem]:grid-cols-4">{(Object.keys(cores) as (keyof TemaRestaurante)[]).map((cor) =>
+            <label className={classesPainel.rotulo} key={cor}>{cores[cor]}<input className={`${classesPainel.campo} cursor-pointer p-1!`} type="color" value={normalizarCor(rascunho.tema[cor], TEMA_PADRAO[cor])}
               onChange={(evento) => setRascunho({ ...rascunho, tema: { ...rascunho.tema, [cor]: evento.target.value } })} /></label>
           )}</div>
         </fieldset>
-        <label>Link de avaliação do Google
-          <input type="url" maxLength={1000} value={linkDigitado}
+        <label className={classesPainel.rotulo}>Link de avaliação do Google
+          <input className={classesPainel.campo} type="url" maxLength={1000} value={linkDigitado}
             aria-invalid={Boolean(linkDigitado && !link)} aria-describedby="link-google-ajuda"
             onChange={(evento) => setRascunho({ ...rascunho, avaliacaoGoogleUrl: evento.target.value })} />
         </label>
-        <p id="link-google-ajuda" className={linkDigitado && !link ? css.error : css.message}>
+        <p id="link-google-ajuda" className={linkDigitado && !link ? classesPainel.erro : classesPainel.mensagem}>
           {linkDigitado && !link ? "Use um endereço HTTPS do Google." : "O link é opcional."}
         </p>
-        <button className={css.button}>Salvar identidade</button>
+        <button className={classesPainel.botao}>Salvar identidade</button>
         {resultado && (resultado.erro
-          ? <p role="alert" className={css.error}>{resultado.erro}</p>
+          ? <p role="alert" className={classesPainel.erro}>{resultado.erro}</p>
           : <p role="status">Identidade salva neste painel.</p>)}
       </form>
     </section>
-    <section className={css.section} aria-labelledby="previa-titulo">
-      <h2 id="previa-titulo">Prévia do cardápio</h2>
-      <div className={css.preview} style={variaveisDoTema(rascunho.tema) as CSSProperties}>
-        <div className={css.previewHead}>
-          {rascunho.logo && <Image className={css.thumbnail} unoptimized src={rascunho.logo} alt="Logo na prévia" width={46} height={46} />}
+    <section className={classesPainel.secao} aria-labelledby="previa-titulo">
+      <h2 className={classesPainel.subtitulo} id="previa-titulo">Prévia do cardápio</h2>
+      <div className="overflow-hidden rounded-md border border-marca-texto/20 bg-marca-fundo text-marca-texto" style={variaveisDoTema(rascunho.tema) as CSSProperties}>
+        <div className="flex items-center gap-3 p-4 wrap-anywhere bg-marca-primaria text-(--marca-sobre-primaria)">
+          {rascunho.logo && <Image className={classesPainel.miniatura} unoptimized src={rascunho.logo} alt="Logo na prévia" width={46} height={46} />}
           <b>{rascunho.nome || "Nome do restaurante"}</b>
         </div>
-        <div className={css.previewBody}><strong>Cardápio</strong><p>Conheça os pratos da casa.</p></div>
+        <div className="p-4">
+          <strong className="mb-1 inline-block bg-marca-secundaria px-2 py-1 text-(--marca-sobre-secundaria)">Cardápio</strong>
+          <p>Conheça os pratos da casa.</p>
+        </div>
       </div>
-      {contraste < 4.5 && <p role="status" className={css.error}>Contraste baixo entre texto e fundo. Use pelo menos 4,5:1.</p>}
+      {contraste < 4.5 && <p role="status" className={classesPainel.erro}>Contraste baixo entre texto e fundo. Use pelo menos 4,5:1.</p>}
       {link && link === linkQr && <MatrizQr link={link} />}
     </section>
   </div>;

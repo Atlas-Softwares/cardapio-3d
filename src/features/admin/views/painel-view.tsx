@@ -8,7 +8,7 @@ import { CategoriasView } from "./categorias-view";
 import { IdentidadeView } from "./identidade-view";
 import { ProdutosView, type PropsEditorModeloPainel } from "./produtos-view";
 import { EditorModelo3D as EditorModelo3DPadrao } from "@/features/admin-modelo-3d/views/editor-modelo-3d";
-import css from "./painel.module.css";
+import { classesPainel } from "./classes-painel";
 
 const secoes = ["Identidade", "Categorias", "Produtos"] as const;
 
@@ -24,7 +24,7 @@ type PropsPainel = {
 
 /** Monta o painel com o store de um único restaurante. */
 export function PainelView({ usuario, base, EditorModelo3D = EditorModelo3DPadrao }: PropsPainel) {
-  return <main className={css.page}>
+  return <main className={classesPainel.pagina}>
     <PainelProvider usuario={usuario} base={base}>
       <ConteudoPainel EditorModelo3D={EditorModelo3D} />
     </PainelProvider>
@@ -36,16 +36,17 @@ function ConteudoPainel({ EditorModelo3D }: { /** Editor da seção de produtos.
   const [secao, setSecao] = useState<(typeof secoes)[number]>("Identidade");
   const { dados, somenteNestaSessao } = usePainel();
   return <>
-    <header className={css.header}><div className={`${css.frame} ${css.top}`}>
-      <div><p className={css.subtitle}>Painel do restaurante</p><h1 className={css.title}>{dados.restaurante.nome}</h1></div>
-      <form action={sairDoPainel}><button className={css.secondary}>Sair</button></form>
+    <header className={classesPainel.cabecalho}><div className={`${classesPainel.largura} ${classesPainel.topo}`}>
+      <div><p className="mb-1 text-sm text-white/90">Painel do restaurante</p><h1 className={classesPainel.titulo}>{dados.restaurante.nome}</h1></div>
+      <form action={sairDoPainel}><button className={classesPainel.secundario}>Sair</button></form>
     </div></header>
-    <div className={`${css.frame} ${css.workspace}`}>
-      <nav className={css.nav} aria-label="Seções do painel">
+    <div className={`${classesPainel.largura} py-4 sm:py-8 lg:py-11`}>
+      <nav className="mb-5 flex flex-wrap gap-2 border-b border-marca-texto/20" aria-label="Seções do painel">
         {secoes.map((item) => <button type="button" key={item} aria-pressed={item === secao}
+          className="min-h-11 min-w-11 cursor-pointer border-b-[3px] border-transparent px-3 font-semibold aria-pressed:border-marca-primaria aria-pressed:text-marca-primaria"
           onClick={() => setSecao(item)}>{item}</button>)}
       </nav>
-      <p className={css.help}>Edições deste painel ficam no navegador. Arquivos novos duram até fechar ou recarregar o painel.</p>
+      <p className="mb-4 text-sm text-marca-texto/85">Edições deste painel ficam no navegador. Arquivos novos duram até fechar ou recarregar o painel.</p>
       {somenteNestaSessao && <p role="alert">O navegador bloqueou o armazenamento. Esta edição dura apenas nesta sessão.</p>}
       {secao === "Identidade" && <IdentidadeView />}
       {secao === "Categorias" && <CategoriasView />}
