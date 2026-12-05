@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq, gte, lt, lte, sql } from "drizzle-orm";
-import { diaEmUtc, type EventoCardapio, type TipoEvento } from "../../features/estatisticas/models/evento";
+import { diaNoBrasil, type EventoCardapio, type TipoEvento } from "../../features/estatisticas/models/evento";
 import type { EstatisticasPrato, PeriodoEstatisticas } from "../../features/estatisticas/models/estatisticas";
 import { exigirAdminDe } from "../auth/sessao";
 import { obterBanco } from "../db/cliente";
@@ -16,7 +16,7 @@ export async function registrarEvento(evento: EventoCardapio, agora = new Date()
     banco.select({
       restauranteId: produtos.restauranteId,
       produtoId: produtos.id,
-      dia: sql<string>`cast(${diaEmUtc(agora)} as date)`.as("dia"),
+      dia: sql<string>`cast(${diaNoBrasil(agora)} as date)`.as("dia"),
       tipo: sql<TipoEvento>`cast(${evento.tipo} as tipo_evento_estatistica)`.as("tipo"),
       total: sql<number>`1`.as("total"),
     }).from(produtos)
@@ -36,7 +36,10 @@ function somarTipo(tipo: TipoEvento) {
   return sql<number>`coalesce(sum(${eventos.total}) filter (where ${eventos.tipo} = ${tipo}), 0)`.mapWith(Number);
 }
 
-/** Lê a janela solicitada somente para um restaurante administrado pela sessão. */
+/**
+ * Lê a janela solicitada somente para um restaurante administrado pela sessão.
+ * Todos os pratos do cadastro entram, com zero quando ninguém os viu no período.
+ */
 export async function listarEstatisticas(restaurante: string, periodo: PeriodoEstatisticas, agora = new Date()): Promise<EstatisticasPrato[]> {
   const { restauranteId } = await exigirAdminDe(restaurante);
   return (await obterBanco()).select({
@@ -47,9 +50,9 @@ export async function listarEstatisticas(restaurante: string, periodo: PeriodoEs
     toquesAr: somarTipo("abrir-ar"),
     arIndisponivel: somarTipo("ar-indisponivel"),
     arFalhou: somarTipo("ar-falhou"),
-  }).from(eventos)
-    .innerJoin(produtos, and(eq(produtos.id, eventos.produtoId), eq(produtos.restauranteId, eventos.restauranteId)))
-    .where(and(eq(eventos.restauranteId, restauranteId),
-      gte(eventos.dia, diaEmUtc(agora, periodo - 1)), lte(eventos.dia, diaEmUtc(agora))))
+  }).from(produtos)
+    .leftJoin(eventos, and(eq(eventos.produtoId, produtos.id), eq(eventos.restauranteId, produtos.restauranteId),
+      gte(eventos.dia, diaNoBrasil(agora, periodo - 1)), lte(eventos.dia, diaNoBrasil(agora))))
+    .where(eq(produtos.restauranteId, restauranteId))
     .groupBy(produtos.id, produtos.nome);
 }
