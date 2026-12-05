@@ -1,9 +1,10 @@
-// Página inicial provisória: será trocada pelo cardápio do restaurante de demonstração.
-export default function HomePage() {
-  return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-3 p-6">
-      <h1 className="text-2xl font-semibold">Cardápio 3D</h1>
-      <p>Cardápio digital white-label com visualização dos pratos em realidade aumentada.</p>
-    </main>
-  );
+// Página inicial: lista os restaurantes de demonstração (prova do white-label).
+import { listarRestaurantes } from "@/features/cardapio/services/cardapio-service";
+import { montarListaRestaurantes } from "@/features/cardapio/view-models/lista-restaurantes-view-model";
+import { ListaRestaurantesView } from "@/features/cardapio/views/lista-restaurantes-view";
+
+/** Busca os restaurantes e mostra a lista com a identidade de cada um. */
+export default async function HomePage() {
+  const restaurantes = await listarRestaurantes();
+  return <ListaRestaurantesView restaurantes={montarListaRestaurantes(restaurantes)} />;
 }
