@@ -1,4 +1,5 @@
 import "server-only";
+import { zipArmazenado } from "../../test/zip-armazenado";
 import { describe, expect, it } from "vitest";
 import { validarUploadGlb, validarUploadUsdz } from "./validar-upload";
 
@@ -40,5 +41,76 @@ describe("validação de upload", () => {
 
   it("recusa assinatura ZIP isolada sem diretório válido", () => {
     expect(() => validarUploadUsdz(Uint8Array.of(0x50, 0x4b, 0x03, 0x04))).toThrow(/ZIP/);
+  });
+});
+
+describe("estrutura do USDZ", () => {
+  it("aceita entradas armazenadas distintas", () => {
+    expect(() => validarUploadUsdz(zipArmazenado("prato.usda", "texturas/cor.png").bytes)).not.toThrow();
+  });
+
+  it.each(["../prato.usda", "/prato.usda", "pasta:prato.usda", "pasta\\prato.usda", "pasta/./prato.usda"])(
+    "rejeita o caminho %s",
+    (nome) => expect(() => validarUploadUsdz(zipArmazenado(nome).bytes)).toThrow(/Caminho/),
+  );
+
+  it("rejeita nomes duplicados", () => {
+    expect(() => validarUploadUsdz(zipArmazenado("prato.usda", "prato.usda").bytes)).toThrow(/Caminho/);
+  });
+
+  it.each([
+    [4, 1], [6, 1], [8, 0], [10, 0], [12, 0], [16, 1], [20, 1],
+  ])("rejeita campo inválido no diretório final (offset %i)", (offset, valor) => {
+    const { bytes, dados, fim } = zipArmazenado("prato.usda");
+    dados.setUint16(fim + offset, valor, true);
+    expect(() => validarUploadUsdz(bytes)).toThrow(/Diretório/);
+  });
+
+  it.each([
+    [8, 1], [10, 8], [20, 2], [30, 255], [34, 1], [42, 65535],
+  ])("rejeita campo inválido na entrada central (offset %i)", (offset, valor) => {
+    const { bytes, dados, inicio } = zipArmazenado("prato.usda");
+    dados.setUint16(inicio + offset, valor, true);
+    expect(() => validarUploadUsdz(bytes)).toThrow(/Cabeçalho/);
+  });
+
+  it.each([
+    [6, 1], [8, 8], [18, 2], [22, 2], [26, 1],
+  ])("rejeita divergência no cabeçalho local (offset %i)", (offset, valor) => {
+    const { bytes, dados } = zipArmazenado("prato.usda");
+    dados.setUint16(offset, valor, true);
+    expect(() => validarUploadUsdz(bytes)).toThrow(/Cabeçalho/);
+  });
+
+  it("rejeita assinatura central inválida e entrada truncada", () => {
+    const assinatura = zipArmazenado("prato.usda");
+    assinatura.dados.setUint32(assinatura.inicio, 0, true);
+    expect(() => validarUploadUsdz(assinatura.bytes)).toThrow(/Entrada/);
+    const truncado = zipArmazenado("prato.usda");
+    truncado.dados.setUint16(truncado.fim + 8, 2, true);
+    truncado.dados.setUint16(truncado.fim + 10, 2, true);
+    expect(() => validarUploadUsdz(truncado.bytes)).toThrow(/Entrada/);
+  });
+
+  it("rejeita nome divergente, link simbólico e dados além do diretório", () => {
+    const divergente = zipArmazenado("prato.usda");
+    divergente.bytes[30] = 88;
+    expect(() => validarUploadUsdz(divergente.bytes)).toThrow(/Caminho/);
+    const link = zipArmazenado("prato.usda");
+    link.dados.setUint32(link.inicio + 38, 0xa0000000, true);
+    expect(() => validarUploadUsdz(link.bytes)).toThrow(/Caminho/);
+    const dados = zipArmazenado("prato.usda");
+    dados.dados.setUint16(28, 100, true);
+    expect(() => validarUploadUsdz(dados.bytes)).toThrow(/conteúdo/);
+  });
+
+  it("rejeita entradas locais sobrepostas e contagem incompleta", () => {
+    const sobreposto = zipArmazenado("prato.usda", "outra.usda");
+    sobreposto.dados.setUint16(28, 2, true);
+    expect(() => validarUploadUsdz(sobreposto.bytes)).toThrow(/limites/);
+    const incompleto = zipArmazenado("prato.usda", "outra.usda");
+    incompleto.dados.setUint16(incompleto.fim + 8, 1, true);
+    incompleto.dados.setUint16(incompleto.fim + 10, 1, true);
+    expect(() => validarUploadUsdz(incompleto.bytes)).toThrow(/limites/);
   });
 });

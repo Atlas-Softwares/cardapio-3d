@@ -29,6 +29,13 @@ describe("preparo de escala", () => {
     expect(() => medirModelo(doc)).toThrow("geometria mensurável");
   });
 
+  it("rejeita documentos sem cena e cenas animadas", () => {
+    expect(() => medirModelo(new Document())).toThrow("cena estática");
+    const animado = modeloDeslocado();
+    animado.createAnimation("Movimento");
+    expect(() => medirModelo(animado)).toThrow("cena estática");
+  });
+
   it("aplica a tolerância de 2% por eixo", () => {
     const cadastro = { larguraCm: 10, profundidadeCm: 5, alturaCm: 2 };
     expect(conferirDimensoes({ ...cadastro, larguraCm: 10.2 }, cadastro).status).toBe("validada-arquivo");
@@ -55,5 +62,14 @@ describe("preparo de escala", () => {
   it("rotaciona antes de medir", () => {
     const rotacionado = orientarModelo(modeloDeslocado(), [0.5, 0.5, -0.5, 0.5]);
     expect(medirModelo(rotacionado).larguraCm).toBeCloseTo(10);
+  });
+
+  it("rejeita fatores e dimensões impróprios para calibração", () => {
+    const cadastro = { larguraCm: 28, profundidadeCm: 28, alturaCm: 2.5 };
+    expect(() => calcularEscalaUniforme({ ...cadastro, alturaCm: 0 }, cadastro)).toThrow("dimensões");
+    expect(() => calcularEscalaUniforme(cadastro, { ...cadastro, larguraCm: Infinity })).toThrow("dimensões");
+    expect(() => escalarModelo(modeloDeslocado(), 0)).toThrow("Fator");
+    expect(() => conferirDimensoes(cadastro, cadastro, -0.01)).toThrow("tolerância");
+    expect(() => conferirDimensoes(cadastro, cadastro, NaN)).toThrow("tolerância");
   });
 });

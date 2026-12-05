@@ -182,3 +182,36 @@ it("gera QR com o link público do produto e apresenta o roteiro físico", async
   expect(screen.getByRole("link", { name: "Abrir página pública do produto" })).toHaveAttribute("href", url);
   expect(screen.getByText(/Abra a página pública em HTTPS/)).toBeVisible();
 });
+
+it("remove um USDZ e recupera a conferência do GLB", async () => {
+  const onChange = vi.fn();
+  render(<Formulario restauranteSlug="demo" dimensoes={dimensoes} onChange={onChange} />);
+  enviar("Selecionar arquivo GLB", new File([glb], "prato.glb"));
+  await screen.findByText("Escala conferida no arquivo 3D");
+  enviar("Selecionar USDZ opcional", new File([Uint8Array.of(0x50, 0x4b, 3, 4)], "prato.usdz"));
+  await screen.findByText("Escala ainda em conferência");
+  fireEvent.click(screen.getByRole("button", { name: "Remover USDZ" }));
+  expect(screen.getByText("Escala conferida no arquivo 3D")).toBeVisible();
+  expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ usdzUrl: undefined }));
+});
+
+it("mantém o link público se a geração do QR falhar", async () => {
+  toDataURL.mockRejectedValueOnce(new Error("QR indisponível"));
+  render(<EditorModelo3D restauranteSlug="demo" produtoSlug="prato" dimensoes={dimensoes} onChange={vi.fn()} />);
+  fireEvent.click(screen.getByText("Testar no celular"));
+  expect(await screen.findByText(/QR Code indisponível/)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Abrir página pública do produto" }))
+    .toHaveAttribute("href", new URL("/demo/prato", window.location.origin).href);
+});
+
+it("pede medidas positivas para um GLB e mostra falhas de leitura", async () => {
+  const onChange = vi.fn();
+  render(<Formulario restauranteSlug="demo" dimensoes={{ ...dimensoes, alturaCm: 0 }} onChange={onChange} />);
+  const falha = new File([glb], "falha.glb");
+  vi.spyOn(falha, "arrayBuffer").mockRejectedValueOnce(new Error("arquivo indisponível"));
+  enviar("Selecionar arquivo GLB", falha);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível ler");
+  enviar("Selecionar arquivo GLB", new File([glb], "prato.glb"));
+  expect(await screen.findByText(/Preencha largura, profundidade e altura/)).toBeVisible();
+  expect(screen.getByRole("switch")).toBeDisabled();
+});

@@ -43,6 +43,9 @@ describe("cardapio-service", () => {
   it("slug reservado nunca vira restaurante", async () => {
     expect(await obterRestaurante("painel")).toBeNull();
     expect(await obterRestaurante("prova-ar")).toBeNull();
+    await expect(listarCategorias("painel")).resolves.toEqual([]);
+    await expect(listarProdutos("prova-ar")).resolves.toEqual([]);
+    await expect(obterProduto("painel", "prato")).resolves.toBeNull();
   });
 
   it("a cantina tem o próprio arquivo do prato de teste, idêntico ao conferido na demo", async () => {
