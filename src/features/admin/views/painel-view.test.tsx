@@ -4,13 +4,14 @@ import { TEMA_PADRAO } from "@/features/cardapio/models/restaurante";
 import { guardarArquivo } from "@/features/admin-modelo-3d/services/arquivos-sessao";
 import type { DadosPainel } from "../models/painel";
 import { editarPainel } from "../services/acoes-painel";
+import { sairDoPainel } from "../services/acoes-sessao";
 import { EntrarView } from "./entrar-view";
 import { PainelView } from "./painel-view";
 import type { PropsEditorModeloPainel, PropsTesteModeloPainel } from "./produtos-view";
 
 vi.mock("../services/acoes-sessao", () => ({
   entrarNoPainel: async () => "E-mail ou senha inválidos.",
-  sairDoPainel: async () => {},
+  sairDoPainel: vi.fn(async () => {}),
 }));
 vi.mock("../services/acoes-painel", () => ({ editarPainel: vi.fn() }));
 
@@ -51,6 +52,21 @@ async function responderConfirmacao(botao: "Cancelar" | RegExp) {
 }
 
 describe("telas do painel", () => {
+  it("bloqueia o envio de Sair com rascunho até a confirmação", async () => {
+    const confirmar = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    render(<PainelView base={base} EditorModelo3D={EditorTeste} />);
+    fireEvent.click(screen.getByRole("button", { name: "Novo produto" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Nome do produto" }), { target: { value: "Rascunho" } });
+    const formulario = screen.getAllByRole("button", { name: "Sair" })[0].closest("form")!;
+
+    expect(fireEvent.submit(formulario)).toBe(false);
+    expect(sairDoPainel).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: "Nome do produto" })).toHaveValue("Rascunho");
+    fireEvent.submit(formulario);
+    await waitFor(() => expect(sairDoPainel).toHaveBeenCalledOnce());
+    expect(confirmar).toHaveBeenCalledTimes(2);
+  });
+
   it("mantém o cadastro ao trocar de seção e pede confirmação para descartá-lo", () => {
     const confirmar = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     render(<PainelView base={base} EditorModelo3D={EditorTeste} />);
@@ -147,7 +163,7 @@ describe("telas do painel", () => {
     expect(screen.getByRole("link", { name: "QR das mesas" })).toHaveAttribute("href", "/painel/qr-mesas?restaurante=demo");
   });
 
-  it("carrega o editor 3D real apenas ao chegar à etapa de modelo", async () => {
+  it("carrega o editor 3D e o teste no celular reais ao chegar às respectivas etapas", async () => {
     const view = render(<PainelView base={{ ...base, produtos: [{
       id: "salada", slug: "salada", restauranteSlug: "demo", categoriaSlug: "pratos",
       nome: "Salada", descricao: "Salada da casa", precoCentavos: 1290,
@@ -157,8 +173,13 @@ describe("telas do painel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Editar Salada" }));
     const slot = view.container.querySelector('[data-slot="editor-modelo-3d"]') as HTMLElement;
     expect(slot).toBeEmptyDOMElement();
+    expect(screen.queryByText("Teste com um prato de verdade")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Modelo 3D" }));
     expect(await within(slot).findByText("Selecionar arquivo GLB")).toBeInTheDocument();
+    expect(screen.queryByText("Teste com um prato de verdade")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Testar no celular" }));
+    expect(await screen.findByRole("heading", { name: "Teste com um prato de verdade" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Sim, bateu" })).toBeDisabled();
   });
 
   it("cria, reordena, edita e exclui uma categoria", async () => {
@@ -182,6 +203,7 @@ describe("telas do painel", () => {
     fireEvent.change(nome, { target: { value: "Sobremesas" } });
     fireEvent.click(salvar);
     const excluir = await screen.findByRole("button", { name: "Excluir Sobremesas" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     fireEvent.click(excluir);
     const dialogo = await screen.findByRole("dialog", { name: "Excluir a categoria “Sobremesas”?" });
     expect(dialogo).toHaveAccessibleDescription("Ela sai do cardápio na hora. Não dá para desfazer.");
@@ -258,6 +280,7 @@ describe("telas do painel", () => {
     expect(localStorage.getItem("cardapio3d:painel:v1:demo")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Voltar aos produtos" }));
     expect(screen.getByRole("heading", { name: "Produtos", level: 2 })).toHaveFocus();
+    expect(document.querySelector("dialog")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Excluir Salada" }));
     const dialogo = await screen.findByRole("dialog", { name: "Excluir “Salada”?" });
     expect(dialogo).toHaveClass("movimento-dialogo");

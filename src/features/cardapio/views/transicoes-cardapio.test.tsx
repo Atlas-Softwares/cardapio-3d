@@ -10,6 +10,7 @@ import { CardProduto } from "./card-produto";
 import { CardapioView } from "./cardapio-view";
 import { EsqueletoProduto } from "./esqueletos";
 import { ProdutoView } from "./produto-view";
+import { CapaEmTransicao, FotoEmTransicao } from "./transicoes-cardapio";
 
 vi.mock("next/link", () => ({
   /** Registra o tipo recebido pelo Link sem encaminhar a prop do Next ao HTML. */
@@ -33,6 +34,18 @@ vi.mock("react", async (importOriginal) => ({
 const foto = { url: "/prato.svg", descricao: "Foto do prato", ilustrativa: false };
 
 describe("transições do cardápio", () => {
+  it("iguala nomes com filtros e barra final e distingue restaurantes com o mesmo slug de produto", () => {
+    setUrl("/cantina/prato");
+    render(<>
+      <FotoEmTransicao href="/cantina/prato/?q=arroz&3d=1#produto-prato"><span>Miniatura</span></FotoEmTransicao>
+      <CapaEmTransicao><span>Capa</span></CapaEmTransicao>
+      <FotoEmTransicao href="/bistro/prato"><span>Outro restaurante</span></FotoEmTransicao>
+    </>);
+    const miniatura = screen.getByText("Miniatura").parentElement;
+    expect(miniatura).toHaveAttribute("data-captura", "foto_cantina_prato");
+    expect(screen.getByText("Capa").parentElement).toHaveAttribute("data-captura", "foto_cantina_prato");
+    expect(screen.getByText("Outro restaurante").parentElement).toHaveAttribute("data-captura", "foto_bistro_prato");
+  });
   it("usa o mesmo nome na miniatura e na capa e preserva os destinos dos links", () => {
     setUrl("/cantina/prato");
     const card = render(<CardProduto produto={{
