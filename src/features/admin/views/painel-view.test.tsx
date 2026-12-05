@@ -51,6 +51,15 @@ describe("telas do painel", () => {
     expect(screen.getByRole("heading", { name: "Mesa Verde" })).toBeInTheDocument();
   });
 
+  it("usa o editor de modelo 3D real no formulário do produto quando nenhum é informado", async () => {
+    const base = await obterDadosPainel(usuario, "demo");
+    const view = render(<PainelView usuario={usuario} base={base} />);
+    fireEvent.click(screen.getByRole("button", { name: "Produtos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Novo produto" }));
+    const slot = view.container.querySelector('[data-slot="editor-modelo-3d"]') as HTMLElement;
+    expect(within(slot).getByText("Selecionar arquivo GLB")).toBeInTheDocument();
+  });
+
   it("cria, reordena, edita e exclui uma categoria", async () => {
     const base = await obterDadosPainel(usuario, "demo");
     render(<PainelView usuario={usuario} base={base} />);

@@ -7,6 +7,7 @@ import { PainelProvider, usePainel } from "../view-models/painel-store";
 import { CategoriasView } from "./categorias-view";
 import { IdentidadeView } from "./identidade-view";
 import { ProdutosView, type PropsEditorModeloPainel } from "./produtos-view";
+import { EditorModelo3D as EditorModelo3DPadrao } from "@/features/admin-modelo-3d/views/editor-modelo-3d";
 import css from "./painel.module.css";
 
 const secoes = ["Identidade", "Categorias", "Produtos"] as const;
@@ -17,12 +18,12 @@ type PropsPainel = {
   usuario: UsuarioPainel;
   /** Dados iniciais do restaurante permitido. */
   base: DadosPainel;
-  /** Editor a ser integrado na seção de produtos a partir de uma composição cliente. */
+  /** Editor do modelo 3D na seção de produtos (padrão: EditorModelo3D de admin-modelo-3d; os testes podem trocar). */
   EditorModelo3D?: ComponentType<PropsEditorModeloPainel>;
 };
 
 /** Monta o painel com o store de um único restaurante. */
-export function PainelView({ usuario, base, EditorModelo3D }: PropsPainel) {
+export function PainelView({ usuario, base, EditorModelo3D = EditorModelo3DPadrao }: PropsPainel) {
   return <main className={css.page}>
     <PainelProvider usuario={usuario} base={base}>
       <ConteudoPainel EditorModelo3D={EditorModelo3D} />
