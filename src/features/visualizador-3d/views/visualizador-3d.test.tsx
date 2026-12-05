@@ -115,7 +115,7 @@ describe("Visualizador3D", () => {
   it("sem AR no aparelho: o botão some, o 3D continua e aparece o aviso", async () => {
     const { elemento } = await montarVisualizador();
     fireEvent.load(elemento);
-    expect(screen.getByRole("status")).toHaveTextContent("Este celular não abre a câmera em 3D");
+    expect(screen.getByRole("status")).toHaveTextContent("Este aparelho não abre a câmera em 3D");
     expect(screen.getByRole("status")).toHaveTextContent("gire o prato aqui com o dedo");
     expect(botaoMesa()).toBeNull();
     expect(elemento).toBeInTheDocument();

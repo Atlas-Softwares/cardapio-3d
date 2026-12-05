@@ -205,7 +205,7 @@ function Visualizador({
           <AvisoVisualizador
             id={idAvisoAr}
             tipo="info"
-            titulo="Este celular não abre a câmera em 3D"
+            titulo="Este aparelho não abre a câmera em 3D"
             texto="Tudo bem: gire o prato aqui com o dedo e veja o tamanho real abaixo."
           />
         ))}
