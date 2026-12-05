@@ -42,8 +42,19 @@ async function semearEstatisticasDemo() {
   if (registros.length) await banco.insert(estatisticasDiarias).values(registros).onConflictDoNothing();
 }
 
-/** Carrega os restaurantes de demonstração e um administrador exclusivo por restaurante. */
-export async function semearDemo() {
+/** Opções da semente de demonstração. */
+type OpcoesDemo = {
+  /** Cria o admin local de cada restaurante, com a senha fixa de desenvolvimento. */
+  administradores?: boolean;
+  /** Acrescenta contadores fictícios para a seção Estatísticas. */
+  estatisticas?: boolean;
+};
+
+/**
+ * Carrega os restaurantes de demonstração. No PGlite local cria também um admin por
+ * restaurante e estatísticas fictícias; a vitrine de produção desliga os dois.
+ */
+export async function semearDemo({ administradores = true, estatisticas = true }: OpcoesDemo = {}) {
   const banco = await obterBanco();
   for (const demo of RESTAURANTES_DEMO) {
     await banco.transaction(async (tx) => {
@@ -58,12 +69,14 @@ export async function semearDemo() {
         return;
       }
 
-      const [admin] = await tx.insert(usuarios).values({
-        email: `admin@${demo.slug}.test`,
-        nome: `Admin ${demo.nome}`,
-        senhaHash: await gerarHashSenha("Cardapio-3D-Dev-2026!"),
-      }).returning();
-      await tx.insert(membros).values({ usuarioId: admin.id, restauranteId: restaurante.id });
+      if (administradores) {
+        const [admin] = await tx.insert(usuarios).values({
+          email: `admin@${demo.slug}.test`,
+          nome: `Admin ${demo.nome}`,
+          senhaHash: await gerarHashSenha("Cardapio-3D-Dev-2026!"),
+        }).returning();
+        await tx.insert(membros).values({ usuarioId: admin.id, restauranteId: restaurante.id });
+      }
       for (const categoria of CATEGORIAS_DEMO.filter((item) => item.restauranteSlug === demo.slug)) {
         await tx.insert(categorias).values({
           restauranteId: restaurante.id, slug: categoria.slug, nome: categoria.nome, ordem: categoria.ordem, publicado: true,
@@ -96,5 +109,5 @@ export async function semearDemo() {
       }
     });
   }
-  await semearEstatisticasDemo();
+  if (estatisticas) await semearEstatisticasDemo();
 }

@@ -2,13 +2,20 @@
 
 import "server-only";
 import { excluirCategoria, excluirProduto, lerPainel, moverCategoria, salvarCategoria, salvarIdentidade, salvarProdutoComArquivos } from "@/server/repositorios/painel";
+import { apagarTemporarios, receberArquivos } from "@/server/armazenamento/temporarios";
 import { obterDadosPainel } from "./dados-iniciais";
+import type { ArquivoPainel } from "../models/envio";
 import { slugDoNome, validarNomeCategoria, validarNomeRestaurante, validarTextosProduto, type EdicaoPainel } from "../models/painel";
 
 /** Executa uma edição autorizada e devolve a representação já conferida pelo servidor. */
-export async function editarPainel(slug: string, edicao: EdicaoPainel) {
+export async function editarPainel(slug: string, pedido: EdicaoPainel<ArquivoPainel>) {
+  let temporarios: string[] = [];
   try {
     const atual = await lerPainel(slug);
+    // Depois da sessão conferida: troca as referências do envio direto pelos arquivos.
+    const recebido = await receberArquivos(slug, pedido);
+    temporarios = recebido.caminhos;
+    const edicao = recebido.edicao;
     switch (edicao.tipo) {
       case "identidade": {
         const nome = validarNomeRestaurante(edicao.valor.nome);
@@ -77,5 +84,7 @@ export async function editarPainel(slug: string, edicao: EdicaoPainel) {
       }
     }
     return { erro: "Não foi possível salvar a alteração. Tente novamente." };
+  } finally {
+    await apagarTemporarios(temporarios);
   }
 }

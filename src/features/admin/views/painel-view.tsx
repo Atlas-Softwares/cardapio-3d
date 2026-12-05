@@ -41,6 +41,8 @@ const itemLateral =
 
 /** Dados iniciais e pontos de composição da aplicação administrativa. */
 type PropsPainel = {
+  /** Envia arquivos direto ao Vercel Blob (produção). */
+  envioDireto?: boolean;
   /** Restaurantes autorizados na sessão. */
   restaurantes?: { slug: string; nome: string }[];
   /** Dados iniciais do restaurante permitido. */
@@ -52,9 +54,9 @@ type PropsPainel = {
 };
 
 /** Monta o painel com o store de um único restaurante. */
-export function PainelView({ base, restaurantes, EditorModelo3D = EditorModelo3DPadrao, TesteModelo3D = TesteNoCelular }: PropsPainel) {
+export function PainelView({ base, restaurantes, envioDireto, EditorModelo3D = EditorModelo3DPadrao, TesteModelo3D = TesteNoCelular }: PropsPainel) {
   return <main {...temaPainel} className={classesPainel.pagina}>
-    <PainelProvider base={base}>
+    <PainelProvider base={base} envioDireto={envioDireto}>
       <ConteudoPainel restaurantes={restaurantes} EditorModelo3D={EditorModelo3D} TesteModelo3D={TesteModelo3D} />
     </PainelProvider>
   </main>;
