@@ -1,0 +1,93 @@
+/*
+  Cardápio 3D — tokens de design (proposta, Fase 1).
+  Fonte da verdade visual: Figma "Cardápio 3D" (b7UHJA6EuWFcj54XwLktpq), coleções
+  Primitivos, Marca (3 modos), Status e Medidas. Nomes iguais às variáveis do Figma
+  (barra "/" vira "-"). Contraste conferido (WCAG 2.2): todo par texto/fundo >= 4,5:1.
+
+  Psicologia das cores (resumo; detalhes em docs/DESIGN.md):
+  - Brasa (laranja-avermelhado): apetite, calor, ação → ação principal do cliente.
+  - Mel (dourado): recompensa, aprovação → estrelas e QR de avaliação no Google.
+  - Areia (neutros quentes): acolhimento, ambiente de restaurante → fundos e textos.
+  - Folha (verde): frescor, "está certo" → escala conferida, sucesso.
+  - Tomate (vermelho): pare, corrija → erro. Usado pouco para não assustar.
+  - Céu (azul): calma, confiança → ação principal do PAINEL (ferramenta de trabalho).
+*/
+
+/* Primitivos (não usar direto nas telas) */
+:root {
+  --areia-50: #fbf8f3;  --areia-100: #f4eee4; --areia-200: #e7ddcf; --areia-400: #b5a898;
+  --areia-600: #6e6357; --areia-800: #3a332c; --areia-900: #221e1a;
+  --brasa-100: #fde7da; --brasa-500: #e4572e; --brasa-600: #b83a0a; --brasa-700: #8f2d08;
+  --mel-100: #fdf3d0;   --mel-500: #f2b705;   --mel-800: #6b4e00;
+  --folha-100: #e3f3e8; --folha-600: #2f7d4f; --folha-800: #1e5233;
+  --tomate-100: #fbe4e1; --tomate-600: #c2362b; --tomate-800: #8a2219;
+  --ceu-100: #e2ecf7;   --ceu-600: #2563a6;   --ceu-700: #1d4f8a;   --ceu-800: #173e6b;
+  --branco: #ffffff;    --tinta: #1c1917;
+}
+
+/* Marca (white-label). Modo padrão = "Padrão · Brasa". Cada restaurante troca só
+   primaria, secundaria, fundo e texto; o resto é DERIVADO no código com contraste
+   garantido (ver DESIGN.md › "Cores da marca"). */
+:root,
+[data-marca="brasa"] {
+  --marca-primaria: #b83a0a;        --marca-sobre-primaria: #ffffff;
+  --marca-secundaria: #f2b705;      --marca-sobre-secundaria: #221e1a;
+  --marca-fundo: #fbf8f3;           --marca-superficie: #ffffff;   --marca-superficie-2: #f4eee4;
+  --marca-texto: #221e1a;           --marca-texto-suave: #6e6357;  --marca-borda: #e7ddcf;
+  --marca-foco: #8f2d08;        --marca-borda-campo: #8c8176;
+}
+[data-marca="cantina-verde"] {
+  --marca-primaria: #1e5631;        --marca-sobre-primaria: #ffffff;
+  --marca-secundaria: #f59e0b;      --marca-sobre-secundaria: #1c1917;
+  --marca-fundo: #f7f7f2;           --marca-superficie: #ffffff;   --marca-superficie-2: #eeeee6;
+  --marca-texto: #1c1917;           --marca-texto-suave: #57534e;  --marca-borda: #e2e2d8;
+  --marca-foco: #14532d;        --marca-borda-campo: #8a857c;
+}
+[data-marca="bistro-aurora"] {
+  --marca-primaria: #e8834a;        --marca-sobre-primaria: #1a1614;
+  --marca-secundaria: #f2c14e;      --marca-sobre-secundaria: #1a1614;
+  --marca-fundo: #1a1614;           --marca-superficie: #26201c;   --marca-superficie-2: #332b26;
+  --marca-texto: #f5efe8;           --marca-texto-suave: #bdb2a6;  --marca-borda: #433a33;
+  --marca-foco: #f2c14e;        --marca-borda-campo: #7d7168;
+}
+/* Painel: não é white-label (é a ferramenta do restaurante). Mesmo conjunto de
+   variáveis, com azul "céu" (calma, confiança) como ação principal. */
+[data-marca="painel"] {
+  --marca-primaria: #1d4f8a;        --marca-sobre-primaria: #ffffff;
+  --marca-secundaria: #f2b705;      --marca-sobre-secundaria: #221e1a;
+  --marca-fundo: #fbf8f3;           --marca-superficie: #ffffff;   --marca-superficie-2: #f4eee4;
+  --marca-texto: #221e1a;           --marca-texto-suave: #6e6357;  --marca-borda: #e7ddcf;
+  --marca-foco: #173e6b;            --marca-borda-campo: #8c8176;
+}
+
+/* Status: pares fundo/texto com contraste próprio, iguais em qualquer marca. */
+:root {
+  --status-sucesso-fundo: var(--folha-100);  --status-sucesso-texto: var(--folha-800);  --status-sucesso-icone: var(--folha-600);
+  --status-atencao-fundo: var(--mel-100);    --status-atencao-texto: var(--mel-800);    --status-atencao-icone: var(--mel-800);
+  --status-erro-fundo: var(--tomate-100);    --status-erro-texto: var(--tomate-800);    --status-erro-icone: var(--tomate-600);
+  --status-info-fundo: var(--ceu-100);       --status-info-texto: var(--ceu-800);       --status-info-icone: var(--ceu-600);
+  --avaliacao-estrela: var(--mel-500);
+
+}
+
+/* Medidas */
+:root {
+  --espaco-1: 4px; --espaco-2: 8px; --espaco-3: 12px; --espaco-4: 16px; --espaco-5: 20px;
+  --espaco-6: 24px; --espaco-8: 32px; --espaco-10: 40px;
+  --raio-sm: 8px; --raio-md: 12px; --raio-lg: 16px; --raio-xl: 24px; --raio-pilula: 999px;
+  --toque-minimo: 44px;    /* qualquer coisa tocável */
+  --toque-principal: 52px; /* ação principal da tela ("Ver na minha mesa", "Salvar") */
+
+  --sombra-cartao: 0 1px 2px rgb(34 30 26 / 0.06), 0 4px 12px rgb(34 30 26 / 0.06);
+  --sombra-flutuante: 0 -4px 24px rgb(34 30 26 / 0.16);
+}
+
+/* Tipografia: Inter (já carregada no app via next/font). Corpo mínimo 16 px. */
+/* Título/Página 24/30 Bold -0.4 · Título/Seção 18/24 SemiBold · Título/Card 16/22 SemiBold
+   Texto/Corpo 16/24 · Texto/Corpo forte 16/24 SemiBold · Texto/Apoio 14/20 · Texto/Legenda 13/18
+   Rótulo/Botão 16/20 SemiBold · Rótulo/Campo 14/20 Medium · Rótulo/Selo 12/16 SemiBold +0.2
+   Preço 18/24 Bold · Medida/Número 20/24 Bold */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

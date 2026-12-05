@@ -1,0 +1,75 @@
+import "server-only";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { and, eq, isNull } from "drizzle-orm";
+import { CATEGORIAS_DEMO, PRODUTOS_DEMO, RESTAURANTES_DEMO } from "../../src/features/cardapio/services/dados-demo";
+import { gerarHashSenha } from "../../src/server/auth/senha";
+import { obterBanco } from "../../src/server/db/cliente";
+import { categorias, membros, modelos3d, produtos, restaurantes, usuarios } from "../../src/server/db/schema";
+import { validarUploadGlb, validarUploadUsdz } from "../../src/server/modelos/validar-upload";
+
+/** Lê um modelo publicado na pasta estática do próprio restaurante. */
+async function lerModeloDemo(url: string, slug: string, extensao: "glb" | "usdz") {
+  const prefixo = `/modelos/${slug}/`;
+  if (!url.startsWith(prefixo) || !/^[\w-]+\.(glb|usdz)$/.test(url.slice(prefixo.length)) ||
+      !url.endsWith(`.${extensao}`)) {
+    throw new Error(`Arquivo de demonstração fora da pasta de ${slug}: ${url}`);
+  }
+  return readFile(resolve("public", "." + url));
+}
+
+/** Carrega os restaurantes de demonstração e um administrador exclusivo por restaurante. */
+export async function semearDemo() {
+  const banco = await obterBanco();
+  for (const demo of RESTAURANTES_DEMO) {
+    await banco.transaction(async (tx) => {
+      const [restaurante] = await tx.insert(restaurantes).values({
+        slug: demo.slug, nome: demo.nome, descricao: demo.descricao, logoUrl: demo.logo,
+        tema: demo.tema, avaliacaoGoogleUrl: demo.avaliacaoGoogleUrl, publicado: true,
+      }).onConflictDoNothing({ target: restaurantes.slug }).returning();
+      if (!restaurante) {
+        // Completa a descrição em bancos semeados antes da coluna, preservando valores editados.
+        if (demo.descricao) await tx.update(restaurantes).set({ descricao: demo.descricao })
+          .where(and(eq(restaurantes.slug, demo.slug), isNull(restaurantes.descricao)));
+        return;
+      }
+
+      const [admin] = await tx.insert(usuarios).values({
+        email: `admin@${demo.slug}.test`,
+        nome: `Admin ${demo.nome}`,
+        senhaHash: await gerarHashSenha("Cardapio-3D-Dev-2026!"),
+      }).returning();
+      await tx.insert(membros).values({ usuarioId: admin.id, restauranteId: restaurante.id });
+      for (const categoria of CATEGORIAS_DEMO.filter((item) => item.restauranteSlug === demo.slug)) {
+        await tx.insert(categorias).values({
+          restauranteId: restaurante.id, slug: categoria.slug, nome: categoria.nome, ordem: categoria.ordem, publicado: true,
+        });
+      }
+      const listaCategorias = await tx.select().from(categorias).where(eq(categorias.restauranteId, restaurante.id));
+      for (const item of PRODUTOS_DEMO.filter((produto) => produto.restauranteSlug === demo.slug)) {
+        const categoria = listaCategorias.find((linha) => linha.slug === item.categoriaSlug);
+        if (!categoria) throw new Error(`Categoria demo ausente para ${item.slug}.`);
+        const modelo = item.modelo;
+        const [produto] = await tx.insert(produtos).values({
+          restauranteId: restaurante.id, categoriaId: categoria.id, slug: item.slug, nome: item.nome,
+          descricao: item.descricao, precoCentavos: item.precoCentavos, fotoUrl: item.foto.url,
+          fotoDescricao: item.foto.descricao, fotoIlustrativa: item.foto.ilustrativa, publicado: true,
+          larguraCm: modelo?.dimensoes.larguraCm, alturaCm: modelo?.dimensoes.alturaCm,
+          profundidadeCm: modelo?.dimensoes.profundidadeCm,
+        }).returning();
+        if (!modelo) continue;
+        const glb = await lerModeloDemo(modelo.glbUrl, demo.slug, "glb");
+        const conferido = await validarUploadGlb(glb, modelo.dimensoes);
+        if (modelo.usdzUrl) validarUploadUsdz(await lerModeloDemo(modelo.usdzUrl, demo.slug, "usdz"));
+        // DECISÃO: reaproveita a URL dos modelos demo já publicados em public/modelos.
+        await tx.insert(modelos3d).values({
+          ...conferido, restauranteId: restaurante.id, produtoId: produto.id,
+          glbChave: modelo.glbUrl, usdzChave: modelo.usdzUrl, posterUrl: modelo.posterUrl,
+          origem: modelo.origem, credito: modelo.credito,
+          validacaoEscala: modelo.usdzUrl && conferido.validacaoEscala === "validada-arquivo" ? "pendente" : conferido.validacaoEscala,
+          arHabilitado: !modelo.usdzUrl && modelo.arHabilitado && conferido.validacaoEscala === "validada-arquivo",
+        });
+      }
+    });
+  }
+}
