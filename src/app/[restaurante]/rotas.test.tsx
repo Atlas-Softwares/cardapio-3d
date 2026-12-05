@@ -128,6 +128,21 @@ describe("página /[restaurante]/[produto]", () => {
     await expect(ProdutoPage({ params: params({ restaurante: restaurante.slug, produto: "rascunho" }) })).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
+  it("restaurante publicado ainda sem produtos não deixa a pré-geração vazia", async () => {
+    const banco = await obterBanco();
+    const [restaurante] = await banco.insert(restaurantes).values({
+      nome: "Casa sem pratos", slug: "casa-sem-pratos", logoUrl: "/marca-restaurante-padrao.svg", publicado: true,
+      tema: { primaria: "#b83a0a", secundaria: "#f2b705", fundo: "#fbf8f3", texto: "#221e1a" },
+    }).returning();
+    try {
+      // Cache Components recusa lista vazia no build; "-" nunca é slug válido e dá 404.
+      await expect(paramsProduto({ params: { restaurante: "casa-sem-pratos" } })).resolves.toEqual([{ produto: "-" }]);
+      await expect(ProdutoPage({ params: params({ restaurante: "casa-sem-pratos", produto: "-" }) })).rejects.toThrow("NEXT_NOT_FOUND");
+    } finally {
+      await banco.delete(restaurantes).where(eq(restaurantes.id, restaurante.id));
+    }
+  });
+
   it("título com produto e restaurante", async () => {
     expect(await metadataProduto({ params: params({ restaurante: "demo", produto: "pao-de-queijo" }) })).toMatchObject({
       title: "Pão de queijo (porção) — Restaurante Demonstração",
