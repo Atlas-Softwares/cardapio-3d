@@ -10,7 +10,7 @@ const AVALIACAO = { url: "https://g.page/r/abc/review", qrSvg: '<svg data-testid
 /** Renderiza o QR e devolve o botão do cabeçalho e o diálogo. */
 function renderizar() {
   render(<QrAvaliacao avaliacao={AVALIACAO} />);
-  const botao = screen.getByRole("button", { name: "Avalie-nos no Google" });
+  const botao = screen.getByRole("button", { name: "Avalie no Google" });
   const dialogo = screen.getByRole("dialog", { hidden: true }) as HTMLDialogElement;
   return { botao, dialogo };
 }

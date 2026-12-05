@@ -2,7 +2,7 @@
 
 // QR Code de avaliação no Google (canto superior direito do cardápio). O botão do
 // cabeçalho abre um diálogo com o QR grande, um texto curto e o link direto.
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Star } from "lucide-react";
 import { useId } from "react";
 
 import type { AvaliacaoCabecalho } from "../view-models/cabecalho-view-model";
@@ -32,18 +32,28 @@ export function QrAvaliacao({ avaliacao }: QrAvaliacaoProps) {
         ref={gatilhoRef}
         type="button"
         onClick={abrir}
+        // Nome igual ao texto visível; as duas linhas em coluna não ganham espaço entre si
+        // no cálculo do nome acessível ("Avalieno Google").
+        aria-label="Avalie no Google"
         aria-haspopup="dialog"
         aria-expanded={aberto}
-        className="flex min-h-toque shrink-0 cursor-pointer items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+        className="flex min-h-toque shrink-0 cursor-pointer items-center gap-2 rounded-controle p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
       >
-        {/* Texto em duas linhas ao lado do QR, para caber no cabeçalho compacto (72 px). */}
-        <span className="w-16 text-right text-[11px] leading-tight font-semibold">Avalie-nos no Google</span>
+        {/* Rótulo em duas linhas ao lado do QR (Figma: "★ Avalie / no Google"), para
+            caber no cabeçalho de 64 px. A estrela é decorativa. */}
+        <span className="flex flex-col items-end text-xs leading-4 font-semibold tracking-[0.2px] whitespace-nowrap">
+          <span className="flex items-center gap-0.5">
+            <Star aria-hidden="true" className="size-3 fill-avaliacao-estrela text-avaliacao-estrela" />
+            Avalie
+          </span>
+          <span>no Google</span>
+        </span>
         {/* O SVG vem da biblioteca qrcode a partir de um link já validado: só contém
             retângulos e caminhos, sem scripts. Oculto para leitores de tela (o texto
             do botão já diz o que é). Fundo branco fixo para a câmera ler em qualquer tema. */}
         <span
           aria-hidden="true"
-          className="block size-14 rounded-md bg-white p-1 shadow-sm [&>svg]:size-full"
+          className="block size-12 rounded-[6px] bg-white p-1 [&>svg]:size-full"
           dangerouslySetInnerHTML={{ __html: avaliacao.qrSvg }}
         />
       </button>

@@ -17,22 +17,25 @@ type CabecalhoRestauranteProps = {
  * todas as telas do restaurante. Assim o QR de avaliação continua no canto superior
  * direito ao rolar e ao voltar do AR (Scene Viewer/Quick Look devolvem a página
  * onde ela estava, geralmente rolada até o visualizador), sem botão flutuante extra.
- * A altura vem de --altura-cabecalho (definida em TemaRestaurante), a mesma usada
- * para prender a navegação de categorias logo abaixo.
+ * A altura vem de --altura-cabecalho (64 px, definida em TemaRestaurante), a mesma
+ * usada para prender a barra de categorias logo abaixo.
+ * Figma: componente "Cabeçalho do restaurante" (logo de 40 px, nome em até 2 linhas).
  */
 export function CabecalhoRestaurante({ cabecalho }: CabecalhoRestauranteProps) {
   return (
     <header
       data-testid="cabecalho-restaurante"
-      className="sticky top-0 z-20 h-[var(--altura-cabecalho,4.5rem)] bg-marca-primaria text-(--marca-sobre-primaria) shadow-sm"
+      className="sticky top-0 z-20 h-[var(--altura-cabecalho,4rem)] bg-marca-primaria text-marca-sobre-primaria"
     >
-      <div className="mx-auto flex h-full max-w-3xl items-center justify-between gap-3 px-4">
-        <Link href={cabecalho.hrefCardapio} className="flex min-h-11 min-w-0 items-center gap-3 rounded-md">
+      <div className="mx-auto flex h-full max-w-3xl items-center justify-between gap-3 px-4 py-2">
+        <Link
+          href={cabecalho.hrefCardapio}
+          className="flex min-h-toque min-w-0 items-center gap-3 rounded-controle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+        >
           {/* Logo sempre visível no cabeçalho fixo: carrega já, sem esperar o lazy. */}
-          <Image src={cabecalho.logo} alt="" width={40} height={40} loading="eager" className="size-10 shrink-0 rounded-md" />
-          {/* Até 2 linhas antes de cortar: em 390 px "Restaurante Demonstração" não cabe
-              numa linha ao lado do QR. text-base cabe 2 linhas no cabeçalho de 72 px. */}
-          <span className="line-clamp-2 text-base leading-tight font-semibold break-words">{cabecalho.nome}</span>
+          <Image src={cabecalho.logo} alt="" width={40} height={40} loading="eager" className="size-10 shrink-0 rounded-full" />
+          {/* Até 2 linhas antes de cortar (16/22: 2 linhas = 44 px cabem nos 64 px). */}
+          <span className="line-clamp-2 text-base leading-[22px] font-semibold break-words">{cabecalho.nome}</span>
         </Link>
         {cabecalho.avaliacao && <QrAvaliacao avaliacao={cabecalho.avaliacao} />}
       </div>
