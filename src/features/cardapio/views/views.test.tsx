@@ -60,7 +60,7 @@ describe("TemaRestaurante", () => {
 });
 
 describe("CardapioView", () => {
-  it("lista categorias com âncoras e cards com selo 3D só onde há AR", () => {
+  it("lista categorias com âncoras e cards com o selo 'Disponível em 3D' onde há modelo", () => {
     render(<CardapioView nomeRestaurante="Demo" secoes={montarCardapio("demo", CATEGORIAS_DEMO, PRODUTOS_DEMO)} />);
 
     const nav = screen.getByRole("navigation", { name: "Categorias" });
@@ -70,11 +70,13 @@ describe("CardapioView", () => {
 
     const abacate = screen.getByRole("link", { name: /Abacate \(modelo demonstrativo\)/ });
     expect(abacate).toHaveAttribute("href", "/demo/abacate-demonstrativo");
-    expect(within(abacate).getByText("Ver em 3D")).toBeInTheDocument();
+    expect(within(abacate).getByText("Disponível em 3D")).toBeInTheDocument();
+    // Descrição curta em 1 linha no card (Figma: "Card de produto").
+    expect(within(abacate).getByText(/./, { selector: "p.truncate" })).toBeInTheDocument();
     expect(within(abacate).getByRole("img", { name: "Ilustração de meio abacate com caroço" })).toBeInTheDocument();
 
     const pao = screen.getByRole("link", { name: /Pão de queijo/ });
-    expect(within(pao).queryByText("Ver em 3D")).not.toBeInTheDocument();
+    expect(within(pao).queryByText("Disponível em 3D")).not.toBeInTheDocument();
     expect(within(pao).getByText(/R\$\s18,90/)).toBeInTheDocument();
   });
 

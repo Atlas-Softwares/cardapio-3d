@@ -41,7 +41,7 @@ describe("CardapioView — busca e filtro", () => {
     const usuario = renderCantina();
     expect(categoriasNaNavegacao()).toEqual(["Teste de escala", "Massas", "Bebidas"]);
 
-    await usuario.type(screen.getByRole("searchbox", { name: "Buscar no cardápio pelo nome" }), "agua");
+    await usuario.type(screen.getByRole("searchbox", { name: "Buscar prato ou bebida" }), "agua");
 
     expect(screen.getByRole("link", { name: /Água mineral/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Lasanha/ })).not.toBeInTheDocument();
@@ -49,9 +49,9 @@ describe("CardapioView — busca e filtro", () => {
     expect(screen.getByText("1 produto encontrado")).toBeInTheDocument();
   });
 
-  it("filtro 'Com visualização 3D' liga e desliga", async () => {
+  it("chip 'Em 3D' (primeiro da barra) liga e desliga o filtro", async () => {
     const usuario = renderCantina();
-    const filtro = screen.getByRole("button", { name: "Com visualização 3D" });
+    const filtro = screen.getByRole("button", { name: "Em 3D" });
     expect(filtro).toHaveAttribute("aria-pressed", "false");
 
     await usuario.click(filtro);
@@ -66,21 +66,56 @@ describe("CardapioView — busca e filtro", () => {
     expect(categoriasNaNavegacao()).toHaveLength(3);
   });
 
-  it("sem resultado mostra aviso e o botão de limpar volta tudo", async () => {
+  it("sem resultado mostra o estado vazio da tela 8 e 'Ver cardápio completo' volta tudo", async () => {
     const usuario = renderCantina();
-    await usuario.type(screen.getByRole("searchbox"), "feijoada");
+    await usuario.type(screen.getByRole("searchbox"), "feijoada ");
 
-    expect(screen.getByText("Nenhum produto encontrado.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Nenhum prato com “feijoada”" })).toBeInTheDocument();
+    expect(screen.getByText("Confira a escrita ou veja o cardápio completo.")).toBeInTheDocument();
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
 
-    await usuario.click(screen.getByRole("button", { name: "Limpar busca e filtro" }));
+    await usuario.click(screen.getByRole("button", { name: "Ver cardápio completo" }));
     expect(screen.getByRole("searchbox")).toHaveValue("");
     expect(categoriasNaNavegacao()).toHaveLength(3);
   });
 
-  it("navegação de categorias fica presa no topo, abaixo do cabeçalho", () => {
+  it("barra de chips fica presa no topo, abaixo do cabeçalho, com chips de 44 px", () => {
     renderCantina();
-    expect(screen.getByRole("navigation", { name: "Categorias" }).className).toMatch(/sticky/);
+    const barra = screen.getByTestId("barra-categorias");
+    expect(barra.className.split(" ")).toContain("sticky");
+    expect(barra.className).toContain("top-[var(--altura-cabecalho");
+    expect(barra).toContainElement(screen.getByRole("navigation", { name: "Categorias" }));
+    for (const chip of [screen.getByRole("button", { name: "Em 3D" }), ...within(barra).getAllByRole("link")]) {
+      expect(chip).toHaveClass("h-toque");
+    }
+  });
+
+  it("a primeira categoria começa ativa (aria-current) e só ela", () => {
+    renderCantina();
+    const nav = screen.getByRole("navigation", { name: "Categorias" });
+    const ativos = within(nav).getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "true");
+    expect(ativos.map((link) => link.textContent)).toEqual(["Teste de escala"]);
+  });
+
+  it("botão X limpa a busca e devolve o foco ao campo", async () => {
+    const usuario = renderCantina();
+    const campo = screen.getByRole("searchbox", { name: "Buscar prato ou bebida" });
+    expect(screen.queryByRole("button", { name: "Limpar busca" })).not.toBeInTheDocument();
+
+    await usuario.type(campo, "lasanha");
+    await usuario.click(screen.getByRole("button", { name: "Limpar busca" }));
+    expect(campo).toHaveValue("");
+    expect(campo).toHaveFocus();
+    expect(categoriasNaNavegacao()).toHaveLength(3);
+  });
+
+  it("só o filtro 'Em 3D' sem resultado: título sem termo de busca", async () => {
+    const usuario = userEvent.setup();
+    // Bistrô: nenhum prato com modelo 3D.
+    render(<CardapioView nomeRestaurante="Bistrô" secoes={montarCardapio("bistro-aurora", CATEGORIAS_DEMO, PRODUTOS_DEMO)} />);
+    await usuario.click(screen.getByRole("button", { name: "Em 3D" }));
+    expect(screen.getByRole("heading", { level: 2, name: "Nenhum prato em 3D" })).toBeInTheDocument();
+    expect(screen.getByText("Veja o cardápio completo.")).toBeInTheDocument();
   });
 });
 

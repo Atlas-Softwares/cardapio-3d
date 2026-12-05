@@ -1,11 +1,15 @@
 "use client";
 
-// Parte interativa do cardápio: busca por nome, filtro de 3D, navegação de
-// categorias presa no topo e as seções com os cards. Tudo no navegador, sem rede.
-import { Rotate3d, Search } from "lucide-react";
+// Parte interativa do cardápio: busca por nome, barra de chips (filtro "Em 3D" e
+// categorias) presa no topo, as seções com os cards e o estado vazio da busca.
+// Tudo no navegador, sem rede. Figma: telas "1 · Cardápio" e "8 · Busca sem resultado".
+import { Search, X } from "lucide-react";
+import { useRef } from "react";
 
 import type { SecaoCardapioViewModel } from "../view-models/cardapio-view-model";
+import { useCategoriaAtiva } from "../view-models/use-categoria-ativa";
 import { useFiltroCardapio } from "../view-models/use-filtro-cardapio";
+import { BuscaSemResultado } from "./busca-sem-resultado";
 import { CardProduto } from "./card-produto";
 
 /**
@@ -14,44 +18,70 @@ import { CardProduto } from "./card-produto";
  */
 const CARDS_PRIORITARIOS = 2;
 
+/**
+ * Chip de 44 px (Figma: "Chip de categoria"). Padrão: superfície com borda;
+ * ativo (filtro ligado ou categoria visível): cor do texto com letra na cor do fundo.
+ */
+const CLASSE_CHIP =
+  "flex h-toque shrink-0 cursor-pointer items-center rounded-full border border-marca-borda bg-marca-superficie px-4 text-sm leading-5 font-medium whitespace-nowrap " +
+  "aria-pressed:border-marca-texto aria-pressed:bg-marca-texto aria-pressed:text-marca-fundo " +
+  "aria-[current=true]:border-marca-texto aria-[current=true]:bg-marca-texto aria-[current=true]:text-marca-fundo " +
+  "focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-marca-foco";
+
 /** Props da lista interativa. */
 type CardapioInterativoProps = {
   /** Todas as seções do restaurante, na ordem do cardápio. */
   secoes: SecaoCardapioViewModel[];
 };
 
-/** Busca, filtro, navegação por âncoras e seções filtradas. */
+/** Busca, chips (filtro e categorias), seções filtradas e o estado vazio. */
 export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterativoProps) {
   const { busca, setBusca, so3d, alternarSo3d, limpar, secoes, total, filtrando } = useFiltroCardapio(secoesOriginais);
+  const ativa = useCategoriaAtiva(secoes.map((secao) => secao.ancora));
+  // Volta o foco ao campo depois de limpar, para o cliente continuar digitando.
+  const campoRef = useRef<HTMLInputElement>(null);
+
+  /** Apaga o texto da busca e devolve o foco ao campo. */
+  function limparBusca() {
+    setBusca("");
+    campoRef.current?.focus();
+  }
 
   return (
     <>
-      <div role="search" className="flex flex-wrap items-center gap-2 px-4 pt-4">
+      <div role="search" className="px-4 pt-4">
         <label htmlFor="busca-cardapio" className="sr-only">
-          Buscar no cardápio pelo nome
+          Buscar prato ou bebida
         </label>
-        <div className="relative min-w-48 flex-1">
-          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-marca-texto/60" />
+        <div className="relative">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-marca-texto-suave"
+          />
           <input
+            ref={campoRef}
             id="busca-cardapio"
             type="search"
             value={busca}
             onChange={(evento) => setBusca(evento.target.value)}
-            placeholder="Buscar pelo nome"
+            placeholder="Buscar prato ou bebida"
             autoComplete="off"
-            // text-base (16 px) evita o zoom automático do iPhone ao focar o campo.
-            className="min-h-11 w-full rounded-full border border-marca-texto/20 bg-transparent pr-4 pl-10 text-base placeholder:text-marca-texto/50 focus-visible:outline-2 focus-visible:outline-marca-primaria"
+            enterKeyHint="search"
+            // 16 px evita o zoom automático do iPhone. No foco, a borda engrossa na cor
+            // de foco da marca (≥ 3:1 sobre o fundo), como na tela 8 do Figma.
+            className="h-12 w-full rounded-full border-[1.5px] border-marca-borda-campo bg-marca-superficie pr-12 pl-11 text-base leading-6 text-marca-texto outline-none placeholder:text-marca-texto-suave focus:border-2 focus:border-marca-foco [&::-webkit-search-cancel-button]:appearance-none"
           />
+          {busca && (
+            <button
+              type="button"
+              onClick={limparBusca}
+              aria-label="Limpar busca"
+              className="absolute top-1/2 right-0.5 flex size-toque -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-marca-texto-suave focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-marca-foco"
+            >
+              <X aria-hidden="true" className="size-5" />
+            </button>
+          )}
         </div>
-        <button
-          type="button"
-          aria-pressed={so3d}
-          onClick={alternarSo3d}
-          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-marca-texto/20 px-4 text-sm font-medium aria-pressed:border-transparent aria-pressed:bg-marca-secundaria aria-pressed:text-(--marca-sobre-secundaria)"
-        >
-          <Rotate3d aria-hidden="true" className="size-4" />
-          Com visualização 3D
-        </button>
       </div>
 
       {/* Anuncia o resultado da busca para leitores de tela. */}
@@ -60,59 +90,59 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
       </p>
 
       {secoes.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
-          <p className="text-marca-texto/70">Nenhum produto encontrado.</p>
-          <button
-            type="button"
-            onClick={limpar}
-            className="min-h-11 rounded-full border border-marca-texto/20 px-4 text-sm font-medium hover:bg-marca-texto/5"
-          >
-            Limpar busca e filtro
-          </button>
-        </div>
+        <BuscaSemResultado busca={busca.trim()} aoVerTudo={limpar} />
       ) : (
         <>
-          {/* Navegação presa logo abaixo do cabeçalho (que também fica fixo, com o QR). */}
-          <nav
-            aria-label="Categorias"
-            className="sticky top-[var(--altura-cabecalho,0px)] z-10 mt-3 border-b border-marca-texto/10 bg-marca-fundo/95 backdrop-blur"
-          >
-            <ul className="flex gap-2 overflow-x-auto px-4 py-2">
-              {secoes.map((secao) => (
-                <li key={secao.slug} className="shrink-0">
-                  <a
-                    href={`#${secao.ancora}`}
-                    className="flex min-h-11 items-center rounded-full border border-marca-texto/15 px-4 text-sm font-medium hover:bg-marca-texto/5"
-                  >
-                    {secao.nome}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          {/* Barra presa logo abaixo do cabeçalho (que também fica fixo, com o QR).
+              Rola na horizontal: primeiro o filtro "Em 3D", depois as categorias. */}
+          <div data-testid="barra-categorias" className="sticky top-[var(--altura-cabecalho,0px)] z-10 mt-2 bg-marca-fundo">
+            <div className="flex gap-2 overflow-x-auto px-4 py-2 [scrollbar-width:none]">
+              <button type="button" aria-pressed={so3d} onClick={alternarSo3d} className={CLASSE_CHIP}>
+                Em 3D
+              </button>
+              <nav aria-label="Categorias" className="shrink-0">
+                <ul className="flex gap-2">
+                  {secoes.map((secao) => (
+                    <li key={secao.slug}>
+                      <a
+                        href={`#${secao.ancora}`}
+                        aria-current={ativa === secao.ancora ? "true" : undefined}
+                        className={CLASSE_CHIP}
+                      >
+                        {secao.nome}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            </div>
+          </div>
 
-          {secoes.map((secao, indiceSecao) => (
-            <section
-              key={secao.slug}
-              id={secao.ancora}
-              aria-labelledby={`${secao.ancora}-titulo`}
-              className="scroll-mt-[calc(var(--altura-cabecalho,0px)+4.5rem)] px-4 pt-6"
-            >
-              <h2 id={`${secao.ancora}-titulo`} className="mb-3 text-xl font-semibold">
-                {secao.nome}
-              </h2>
-              <ul className="grid gap-3 sm:grid-cols-2">
-                {secao.produtos.map((produto, indiceProduto) => (
-                  <li key={produto.id}>
-                    <CardProduto
-                      produto={produto}
-                      prioritario={indiceSecao === 0 && indiceProduto < CARDS_PRIORITARIOS}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+          <div className="flex flex-col gap-4 px-4 pt-2">
+            {secoes.map((secao, indiceSecao) => (
+              <section
+                key={secao.slug}
+                id={secao.ancora}
+                aria-labelledby={`${secao.ancora}-titulo`}
+                // Ao tocar no chip, o título para abaixo do cabeçalho e da barra.
+                className="scroll-mt-[calc(var(--altura-cabecalho,0px)+4.5rem)]"
+              >
+                <h2 id={`${secao.ancora}-titulo`} className="mb-4 text-lg leading-6 font-semibold tracking-[-0.2px]">
+                  {secao.nome}
+                </h2>
+                <ul className="grid gap-4 sm:grid-cols-2">
+                  {secao.produtos.map((produto, indiceProduto) => (
+                    <li key={produto.id}>
+                      <CardProduto
+                        produto={produto}
+                        prioritario={indiceSecao === 0 && indiceProduto < CARDS_PRIORITARIOS}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
         </>
       )}
     </>
