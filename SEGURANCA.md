@@ -39,7 +39,7 @@ Severidade: 🔴 alta · 🟠 média · 🟡 baixa.
   - Envie um GLB de 50 MB.
   - Envie um USDZ com `../../x` dentro.
 
-- ✅ **Back-end (`feat/backend-base`, 7fb785e..1b27a37):** `validar-upload.ts`: assinatura glTF 2 / ZIP, 15 MB, sem URIs externas, sem Draco/meshopt/KTX2, USDZ sem compressão; medição no servidor. Falta: limite do total descompactado do USDZ.
+- ✅ **Back-end (`feat/backend-base`, 7fb785e..1b27a37):** `validar-upload.ts`: assinatura glTF 2 / ZIP, 15 MB, sem URIs externas, sem Draco/meshopt/KTX2, USDZ sem compressão; medição no servidor. ✅ USDZ (`fix/seguranca-backend` 68492a6): até 1.024 entradas, 15 MB por arquivo e no total descompactado, sem caminhos absolutos/../ e sem compressão.
 
 ## 3. 🔴 Armazenamento separado por restaurante
 
@@ -70,7 +70,7 @@ Severidade: 🔴 alta · 🟠 média · 🟡 baixa.
   - Logout que invalida a sessão no servidor.
 - **Front:** o login de hoje é mock, com usuários fixos no código. **Remova-o** ao integrar.
 
-- ✅ **Back-end (`feat/backend-base`, 7fb785e..1b27a37):** senha scrypt + `timingSafeEqual`, sessão no banco (só o hash do token), cookie HttpOnly/SameSite=Lax/Secure em produção, limite de tentativas por e-mail (em memória, por processo — trocar por armazenamento compartilhado em produção). Falta: CSRF explícito além do SameSite/server actions; remover o login mock (`feat/painel-backend`).
+- ✅ **Back-end (`feat/backend-base`, 7fb785e..1b27a37):** senha scrypt + `timingSafeEqual`, sessão no banco (só o hash do token), cookie HttpOnly/SameSite=Lax/Secure em produção, limite de tentativas **no banco** por e-mail (5) e IP (30) em 15 min com bloqueio (`fix/seguranca-backend` dbb87e3; em produção configure `LOGIN_IP_HEADER` com o cabeçalho do proxy confiável); CSRF: server actions do Next 16 só aceitam POST com Origin igual ao Host (documentado no README), `/arquivos` só tem GET; login mock removido (`feat/painel-backend` 33bdf14).
 
 ## 6. 🟠 Link de avaliação do Google (QR Code)
 
