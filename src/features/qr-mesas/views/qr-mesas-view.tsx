@@ -1,6 +1,6 @@
 // Página imprimível com o QR do cardápio para as mesas do restaurante.
 import Link from "next/link";
-import { classesPainel as css } from "@/features/admin/views/classes-painel";
+import { classesPainel as css, temaPainel } from "@/features/admin/views/classes-painel";
 import { COPIAS_POR_FOLHA, type CopiasPorFolha } from "../models/qr-mesas";
 import { BotaoImprimir } from "./botao-imprimir";
 
@@ -36,11 +36,11 @@ const TAMANHO_QR: Record<CopiasPorFolha, string> = {
 export function QrMesasView({ restauranteSlug, restauranteNome, url, qrSvg, copias }: QrMesasViewProps) {
   const base = `/painel/qr-mesas?restaurante=${encodeURIComponent(restauranteSlug)}`;
   return (
-    <main className={`${css.pagina} print:bg-white print:text-black`}>
+    <main {...temaPainel} className={`${css.pagina} print:bg-white print:text-black`}>
       <header className={`${css.cabecalho} print:hidden`}>
         <div className={`${css.largura} ${css.topo}`}>
           <div>
-            <p className="mb-1 text-sm text-white/90">QR do cardápio para as mesas</p>
+            <p className="mb-1 text-sm font-semibold text-marca-texto-suave">QR do cardápio para as mesas</p>
             <h1 className={css.titulo}>{restauranteNome}</h1>
           </div>
           <Link href={`/painel?restaurante=${encodeURIComponent(restauranteSlug)}`} className={css.secundario}>
@@ -55,7 +55,7 @@ export function QrMesasView({ restauranteSlug, restauranteNome, url, qrSvg, copi
             {COPIAS_POR_FOLHA.map((opcao) => (
               <Link key={opcao} href={`${base}&copias=${opcao}`} prefetch={false}
                 aria-current={opcao === copias ? "page" : undefined}
-                className={`${css.secundario} aria-[current=page]:bg-marca-primaria aria-[current=page]:text-white`}>
+                className={`${css.secundario} aria-[current=page]:border-marca-primaria aria-[current=page]:bg-marca-primaria aria-[current=page]:text-marca-sobre-primaria`}>
                 {opcao} por folha
               </Link>
             ))}
@@ -66,8 +66,8 @@ export function QrMesasView({ restauranteSlug, restauranteNome, url, qrSvg, copi
         <ul className={`grid gap-6 print:gap-[1cm] ${GRADE[copias]}`} aria-label="Cartões para imprimir">
           {Array.from({ length: copias }, (_, indice) => (
             <li key={indice}
-              className="flex break-inside-avoid flex-col items-center gap-3 rounded-lg border border-dashed border-marca-texto/40 bg-white p-6 text-center text-black">
-              <p className="font-serif text-2xl leading-tight wrap-anywhere">{restauranteNome}</p>
+              className="flex break-inside-avoid flex-col items-center gap-3 rounded-cartao border border-dashed border-marca-borda-campo bg-white p-6 text-center text-black">
+              <p className="text-2xl leading-tight font-bold wrap-anywhere">{restauranteNome}</p>
               {/* Fundo branco fixo para a câmera ler em qualquer impressão. */}
               <div role="img" aria-label={`QR Code do cardápio de ${restauranteNome}`}
                 className={`${TAMANHO_QR[copias]} [&>svg]:size-full`}
