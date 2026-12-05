@@ -1,0 +1,113 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import ProdutoPage, {
+  generateMetadata as metadataProduto,
+  generateStaticParams as paramsProduto,
+} from "./[produto]/page";
+import RestauranteLayout, { generateMetadata as metadataRestaurante, generateStaticParams } from "./layout";
+import CardapioPage from "./page";
+
+// notFound() do Next interrompe a renderização lançando um erro; aqui o mock
+// faz o mesmo para o teste conferir o 404.
+vi.mock("next/navigation", () => ({
+  notFound: vi.fn(() => {
+    throw new Error("NEXT_NOT_FOUND");
+  }),
+}));
+
+/** Params no formato do Next 16 (Promise). */
+function params<T>(valor: T): Promise<T> {
+  return Promise.resolve(valor);
+}
+
+describe("layout /[restaurante]", () => {
+  it("pré-gera os dois restaurantes de demonstração", async () => {
+    expect(await generateStaticParams()).toEqual([{ restaurante: "demo" }, { restaurante: "bistro-aurora" }]);
+  });
+
+  it("aplica o tema e mostra o QR de avaliação clicável", async () => {
+    render(await RestauranteLayout({ params: params({ restaurante: "demo" }), children: <p>filho</p> }));
+
+    expect(screen.getByTestId("tema-restaurante").style.getPropertyValue("--marca-primaria")).toBe("#14532d");
+    expect(screen.getByRole("link", { name: "Restaurante Demonstração" })).toHaveAttribute("href", "/demo");
+    const qr = screen.getByRole("link", { name: /Avalie-nos no Google/ });
+    expect(qr).toHaveAttribute("target", "_blank");
+    expect(qr).toHaveAttribute("rel", "noopener noreferrer");
+    expect(qr.querySelector("svg")).toBeInTheDocument();
+    expect(screen.getByText("filho")).toBeInTheDocument();
+  });
+
+  it("restaurante sem link de avaliação não tem QR e usa o próprio tema", async () => {
+    render(await RestauranteLayout({ params: params({ restaurante: "bistro-aurora" }), children: null }));
+    expect(screen.getByTestId("tema-restaurante").style.getPropertyValue("--marca-fundo")).toBe("#1c1917");
+    expect(screen.queryByRole("link", { name: /Avalie-nos/ })).not.toBeInTheDocument();
+  });
+
+  it("slug inexistente → 404", async () => {
+    await expect(RestauranteLayout({ params: params({ restaurante: "nao-existe" }), children: null })).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
+  });
+
+  it("título com o nome do restaurante", async () => {
+    expect(await metadataRestaurante({ params: params({ restaurante: "demo" }) })).toEqual({
+      title: "Cardápio — Restaurante Demonstração",
+    });
+    expect(await metadataRestaurante({ params: params({ restaurante: "nao-existe" }) })).toEqual({});
+  });
+});
+
+describe("página /[restaurante]", () => {
+  it("mostra as categorias e os produtos do restaurante", async () => {
+    render(await CardapioPage({ params: params({ restaurante: "bistro-aurora" }) }));
+    const nav = screen.getByRole("navigation", { name: "Categorias" });
+    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Pratos principais", "Sobremesas"]);
+    expect(screen.getByRole("link", { name: /Pudim de leite/ })).toHaveAttribute("href", "/bistro-aurora/pudim");
+    expect(screen.queryByText(/Abacate/)).not.toBeInTheDocument();
+  });
+
+  it("slug inexistente → 404", async () => {
+    await expect(CardapioPage({ params: params({ restaurante: "nao-existe" }) })).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+});
+
+describe("página /[restaurante]/[produto]", () => {
+  it("pré-gera só os produtos do restaurante pedido", async () => {
+    expect(await paramsProduto({ params: { restaurante: "bistro-aurora" } })).toEqual([
+      { produto: "risoto-de-cogumelos" },
+      { produto: "file-ao-molho" },
+      { produto: "pudim" },
+    ]);
+  });
+
+  it("produto com modelo mostra o encaixe do visualizador e as medidas", async () => {
+    render(await ProdutoPage({ params: params({ restaurante: "demo", produto: "abacate-demonstrativo" }) }));
+    expect(screen.getByRole("heading", { level: 1, name: "Abacate (modelo demonstrativo)" })).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="visualizador-3d"]')).toHaveAttribute("data-glb", "/modelos/demo/abacate.glb");
+    expect(screen.getByText("Tamanho real")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Voltar ao cardápio" })).toHaveAttribute("href", "/demo#categoria-entradas");
+  });
+
+  it("produto sem modelo mostra só a foto", async () => {
+    render(await ProdutoPage({ params: params({ restaurante: "bistro-aurora", produto: "pudim" }) }));
+    expect(screen.getByRole("img", { name: "Ilustração de uma fatia de pudim" })).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="visualizador-3d"]')).not.toBeInTheDocument();
+  });
+
+  it("produto inexistente ou de outro restaurante → 404", async () => {
+    await expect(ProdutoPage({ params: params({ restaurante: "demo", produto: "nao-existe" }) })).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
+    await expect(ProdutoPage({ params: params({ restaurante: "bistro-aurora", produto: "abacate-demonstrativo" }) })).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
+  });
+
+  it("título com produto e restaurante", async () => {
+    expect(await metadataProduto({ params: params({ restaurante: "demo", produto: "pao-de-queijo" }) })).toEqual({
+      title: "Pão de queijo (porção) — Restaurante Demonstração",
+    });
+    expect(await metadataProduto({ params: params({ restaurante: "demo", produto: "pudim" }) })).toEqual({});
+  });
+});

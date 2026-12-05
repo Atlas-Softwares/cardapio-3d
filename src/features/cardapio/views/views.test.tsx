@@ -1,0 +1,127 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { CATEGORIAS_DEMO, PRODUTOS_DEMO, RESTAURANTES_DEMO } from "../services/dados-demo";
+import { montarCardapio } from "../view-models/cardapio-view-model";
+import { montarListaRestaurantes } from "../view-models/lista-restaurantes-view-model";
+import { montarDetalheProduto } from "../view-models/produto-view-model";
+import { CabecalhoRestaurante } from "./cabecalho-restaurante";
+import { CardapioView } from "./cardapio-view";
+import { ListaRestaurantesView } from "./lista-restaurantes-view";
+import { ProdutoView } from "./produto-view";
+import { TemaRestaurante } from "./tema-restaurante";
+
+/** Busca um produto da demo pelo slug. */
+function produtoDemo(slug: string) {
+  const produto = PRODUTOS_DEMO.find((p) => p.slug === slug);
+  if (!produto) throw new Error(`produto ${slug} não existe`);
+  return produto;
+}
+
+describe("CabecalhoRestaurante", () => {
+  it("mostra logo, nome e o QR clicável que abre em nova aba", () => {
+    render(
+      <CabecalhoRestaurante
+        cabecalho={{
+          nome: "Restaurante R",
+          logo: "/modelos/r/logo.svg",
+          hrefCardapio: "/r",
+          avaliacao: { url: "https://g.page/r/abc/review", qrSvg: '<svg data-testid="qr"></svg>' },
+        }}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "Restaurante R" })).toHaveAttribute("href", "/r");
+    const qr = screen.getByRole("link", { name: /Avalie-nos no Google/ });
+    expect(qr).toHaveAttribute("href", "https://g.page/r/abc/review");
+    expect(qr).toHaveAttribute("target", "_blank");
+    expect(qr).toHaveAttribute("rel", "noopener noreferrer");
+    expect(within(qr).getByTestId("qr")).toBeInTheDocument();
+  });
+
+  it("não mostra o QR quando não há avaliação", () => {
+    render(
+      <CabecalhoRestaurante cabecalho={{ nome: "R", logo: "/modelos/r/logo.svg", hrefCardapio: "/r", avaliacao: null }} />,
+    );
+    expect(screen.queryByRole("link", { name: /Avalie-nos/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("TemaRestaurante", () => {
+  it("aplica as variáveis do tema no contêiner", () => {
+    render(
+      <TemaRestaurante estilo={{ "--marca-primaria": "#123456" } as React.CSSProperties}>
+        <p>conteúdo</p>
+      </TemaRestaurante>,
+    );
+    expect(screen.getByTestId("tema-restaurante").style.getPropertyValue("--marca-primaria")).toBe("#123456");
+    expect(screen.getByText("conteúdo")).toBeInTheDocument();
+  });
+});
+
+describe("CardapioView", () => {
+  it("lista categorias com âncoras e cards com selo 3D só onde há AR", () => {
+    render(<CardapioView nomeRestaurante="Demo" secoes={montarCardapio("demo", CATEGORIAS_DEMO, PRODUTOS_DEMO)} />);
+
+    const nav = screen.getByRole("navigation", { name: "Categorias" });
+    expect(within(nav).getByRole("link", { name: "Entradas" })).toHaveAttribute("href", "#categoria-entradas");
+    expect(document.getElementById("categoria-entradas")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Bebidas" })).toBeInTheDocument();
+
+    const abacate = screen.getByRole("link", { name: /Abacate \(modelo demonstrativo\)/ });
+    expect(abacate).toHaveAttribute("href", "/demo/abacate-demonstrativo");
+    expect(within(abacate).getByText("Ver em 3D")).toBeInTheDocument();
+    expect(within(abacate).getByRole("img", { name: "Ilustração de meio abacate com caroço" })).toBeInTheDocument();
+
+    const pao = screen.getByRole("link", { name: /Pão de queijo/ });
+    expect(within(pao).queryByText("Ver em 3D")).not.toBeInTheDocument();
+    expect(within(pao).getByText(/R\$\s18,90/)).toBeInTheDocument();
+  });
+
+  it("mostra aviso quando não há produtos", () => {
+    render(<CardapioView nomeRestaurante="Vazio" secoes={[]} />);
+    expect(screen.getByText(/Cardápio em preparação/)).toBeInTheDocument();
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+  });
+});
+
+describe("ProdutoView", () => {
+  it("produto com modelo: foto, preço, encaixe do visualizador e medidas", () => {
+    render(<ProdutoView produto={montarDetalheProduto("demo", produtoDemo("prato-referencia-28cm"))} />);
+
+    expect(screen.getByRole("heading", { level: 1, name: "Prato de referência — teste de escala" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Voltar ao cardápio" })).toHaveAttribute(
+      "href",
+      "/demo#categoria-teste-de-escala",
+    );
+    expect(screen.getByText("Imagem ilustrativa")).toBeInTheDocument();
+
+    const slot = document.querySelector('[data-slot="visualizador-3d"]');
+    expect(slot).toBeInTheDocument();
+    expect(slot).toHaveAttribute("data-glb", "/modelos/demo/prato-teste-28cm.glb");
+
+    expect(screen.getByText("Largura").nextElementSibling).toHaveTextContent("28 cm");
+    expect(screen.getByText("Altura").nextElementSibling).toHaveTextContent("2,5 cm");
+    expect(screen.getByText(/Escala ainda em conferência/)).toBeInTheDocument();
+  });
+
+  it("modelo demonstrativo mostra o aviso e o crédito", () => {
+    render(<ProdutoView produto={montarDetalheProduto("demo", produtoDemo("abacate-demonstrativo"))} />);
+    expect(screen.getByText(/não reproduz o prato servido/)).toBeInTheDocument();
+    expect(screen.getByText(/Crédito: .*Khronos/)).toBeInTheDocument();
+  });
+
+  it("produto sem modelo: só a foto, sem visualizador nem medidas", () => {
+    render(<ProdutoView produto={montarDetalheProduto("demo", produtoDemo("suco-de-laranja"))} />);
+    expect(screen.getByRole("img", { name: "Ilustração de um copo de suco de laranja" })).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="visualizador-3d"]')).not.toBeInTheDocument();
+    expect(screen.queryByText("Tamanho real")).not.toBeInTheDocument();
+  });
+});
+
+describe("ListaRestaurantesView", () => {
+  it("lista os restaurantes de demonstração com link", () => {
+    render(<ListaRestaurantesView restaurantes={montarListaRestaurantes(RESTAURANTES_DEMO)} />);
+    expect(screen.getByRole("link", { name: /Restaurante Demonstração/ })).toHaveAttribute("href", "/demo");
+    expect(screen.getByRole("link", { name: /Bistrô Aurora/ })).toHaveAttribute("href", "/bistro-aurora");
+  });
+});
