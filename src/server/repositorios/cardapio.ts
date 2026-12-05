@@ -4,7 +4,7 @@ import { cacheTag } from "next/cache";
 import type { Categoria } from "../../features/cardapio/models/categoria";
 import type { Produto } from "../../features/cardapio/models/produto";
 import type { Restaurante } from "../../features/cardapio/models/restaurante";
-import { armazenamento } from "../armazenamento/local";
+import { urlModelo } from "../armazenamento/url-modelo";
 import { obterBanco } from "../db/cliente";
 import { categorias, modelos3d, produtos, restaurantes } from "../db/schema";
 
@@ -14,14 +14,6 @@ function paraRestaurante(r: typeof restaurantes.$inferSelect): Restaurante {
     slug: r.slug, nome: r.nome, descricao: r.descricao ?? undefined, logo: r.logoUrl,
     tema: r.tema, avaliacaoGoogleUrl: r.avaliacaoGoogleUrl ?? undefined,
   };
-}
-
-/** Resolve os modelos estáticos da semente e as chaves versionadas de uploads. */
-function urlModelo(chave: string, restauranteSlug: string, formato: "glb" | "usdz") {
-  const prefixo = `/modelos/${restauranteSlug}/`;
-  if (chave.startsWith(prefixo) && /^[\w-]+\.(glb|usdz)$/.test(chave.slice(prefixo.length)) &&
-      chave.endsWith(`.${formato}`)) return chave;
-  return armazenamento.url(chave);
 }
 
 /** Lista as identidades publicadas. */

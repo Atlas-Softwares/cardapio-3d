@@ -1,6 +1,6 @@
 import "server-only";
 
-import { armazenamento } from "@/server/armazenamento/local";
+import { urlModelo } from "@/server/armazenamento/url-modelo";
 import { lerPainel } from "@/server/repositorios/painel";
 import { type DadosPainel } from "../models/painel";
 
@@ -23,8 +23,8 @@ export async function obterDadosPainel(restauranteSlug: string): Promise<DadosPa
         precoCentavos: produto.precoCentavos, dimensoes,
         foto: { url: produto.fotoUrl, descricao: produto.fotoDescricao, ilustrativa: produto.fotoIlustrativa },
         modelo: modelo && dimensoes ? {
-          dimensoes, glbUrl: armazenamento.url(modelo.glbChave),
-          usdzUrl: modelo.usdzChave ? armazenamento.url(modelo.usdzChave) : undefined,
+          dimensoes, glbUrl: urlModelo(modelo.glbChave, restauranteSlug, "glb"),
+          usdzUrl: modelo.usdzChave ? urlModelo(modelo.usdzChave, restauranteSlug, "usdz") : undefined,
           posterUrl: modelo.posterUrl, validacaoEscala: modelo.validacaoEscala,
           arHabilitado: modelo.arHabilitado, origem: modelo.origem, credito: modelo.credito ?? undefined,
         } : undefined,
