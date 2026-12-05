@@ -25,7 +25,7 @@ export function CabecalhoRestaurante({ cabecalho }: CabecalhoRestauranteProps) {
   return (
     <header
       data-testid="cabecalho-restaurante"
-      className="sticky top-0 z-20 h-[var(--altura-cabecalho,4rem)] bg-marca-primaria text-marca-sobre-primaria"
+      className="sticky top-0 z-20 h-[var(--altura-cabecalho,4rem)] bg-marca-primaria text-marca-sobre-primaria [view-transition-name:cabecalho-cardapio]"
     >
       <div className="mx-auto flex h-full max-w-3xl items-center justify-between gap-3 px-4 py-2">
         <Link

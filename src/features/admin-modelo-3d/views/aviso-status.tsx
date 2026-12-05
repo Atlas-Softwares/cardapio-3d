@@ -28,7 +28,7 @@ const TONS = {
 export function AvisoStatus({ tom, titulo, children, role }: PropsAvisoStatus) {
   const { cores, icone, Icone } = TONS[tom];
   return (
-    <div role={role} className={`flex gap-3 rounded-controle p-4 text-sm ${cores}`}>
+    <div role={role} className={`movimento-aparecer flex gap-3 rounded-controle p-4 text-sm ${cores}`}>
       <Icone aria-hidden="true" className={`mt-0.5 size-5 shrink-0 ${icone}`} />
       <div className="grid gap-1">
         <p className="text-base font-semibold">{titulo}</p>

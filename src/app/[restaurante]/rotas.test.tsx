@@ -22,6 +22,7 @@ vi.mock("next/navigation", () => ({
   }),
   // Usado pela tela de produto não encontrado para voltar ao cardápio.
   useParams: () => ({ restaurante: "demo" }),
+  usePathname: () => "/demo/prato-referencia-28cm",
 }));
 
 /** Params no formato do Next 16 (Promise). */

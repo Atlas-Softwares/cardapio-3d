@@ -259,7 +259,9 @@ describe("telas do painel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Voltar aos produtos" }));
     expect(screen.getByRole("heading", { name: "Produtos", level: 2 })).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Excluir Salada" }));
-    expect(await screen.findByRole("dialog", { name: "Excluir “Salada”?" })).toHaveAccessibleDescription(
+    const dialogo = await screen.findByRole("dialog", { name: "Excluir “Salada”?" });
+    expect(dialogo).toHaveClass("movimento-dialogo");
+    expect(dialogo).toHaveAccessibleDescription(
       "Ele sai do cardápio na hora, junto com a foto e o modelo 3D. Não dá para desfazer.",
     );
     await responderConfirmacao("Cancelar");

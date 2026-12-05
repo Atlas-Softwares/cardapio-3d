@@ -1,4 +1,6 @@
 import "server-only";
+import { NodeIO } from "@gltf-transform/core";
+import { gerarPratoTeste } from "../../features/modelos-3d/models/prato-teste";
 import { zipArmazenado } from "../../test/zip-armazenado";
 import { describe, expect, it } from "vitest";
 import { validarUploadGlb, validarUploadUsdz } from "./validar-upload";
@@ -22,6 +24,18 @@ function glbJson(json: object) {
 }
 
 describe("validação de upload", () => {
+  it("confere as dimensões do GLB válido e reprova quando a medida cadastrada diverge", async () => {
+    const bytes = await new NodeIO().writeBinary(await gerarPratoTeste());
+    const valido = await validarUploadGlb(bytes, medidas);
+    expect(valido.validacaoEscala).toBe("validada-arquivo");
+    expect(valido.medidasArquivo.larguraCm).toBeCloseTo(28);
+    expect(valido.medidasArquivo.profundidadeCm).toBeCloseTo(28);
+    expect(valido.medidasArquivo.alturaCm).toBeCloseTo(2.5);
+    await expect(validarUploadGlb(bytes, { ...medidas, larguraCm: 40 })).resolves.toMatchObject({
+      validacaoEscala: "reprovada",
+    });
+  });
+
   it("recusa GLB e USDZ sem assinatura", async () => {
     const bytes = new Uint8Array(64);
     await expect(validarUploadGlb(bytes, medidas)).rejects.toThrow(/assinatura/);

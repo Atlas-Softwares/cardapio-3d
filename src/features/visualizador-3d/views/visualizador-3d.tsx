@@ -8,6 +8,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useId, useRef } from "react";
 
+import { CapaEmTransicao } from "@/features/cardapio/views/transicoes-cardapio";
 import type { Modelo3D } from "@/shared/types/modelo-3d";
 
 import { atributosAr, podeOferecerAr } from "../models/atributos-ar";
@@ -38,15 +39,17 @@ type PropsVisualizador3D = {
   capaPrioritaria?: boolean;
   /** Legenda logo abaixo do palco (ex.: "Imagem ilustrativa"). */
   legendaCapa?: string;
+  /** Inclui o palco na transição compartilhada com a miniatura do cardápio. */
+  animarCapa?: boolean;
 };
 
 /** Botão principal (52 px, largura total, cor da marca). */
 const classePrincipal =
-  "inline-flex min-h-toque-principal w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-marca-primaria px-5 font-semibold text-marca-sobre-primaria focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco disabled:cursor-wait disabled:opacity-70";
+  "movimento-pressionar inline-flex min-h-toque-principal w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-marca-primaria px-5 font-semibold text-marca-sobre-primaria focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco disabled:cursor-wait disabled:opacity-70";
 
 /** Botão secundário (contorno com contraste ≥ 3:1). */
 const classeSecundario =
-  "inline-flex min-h-toque-principal w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-marca-borda-campo bg-marca-superficie px-5 font-semibold text-marca-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco";
+  "movimento-pressionar inline-flex min-h-toque-principal w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-marca-borda-campo bg-marca-superficie px-5 font-semibold text-marca-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco";
 
 /** Pílula sobre o palco ("Girar em 3D", progresso, dica). */
 const classePilula =
@@ -67,6 +70,7 @@ function Visualizador({
   barraFixa = false,
   capaPrioritaria = false,
   legendaCapa,
+  animarCapa = false,
 }: PropsVisualizador3D) {
   const arPermitido = podeOferecerAr(modelo);
   const { elementoRef, tentativa, carga, percentual, ar, carregar, abrirAr } = useVisualizador3D(
@@ -117,10 +121,8 @@ function Visualizador({
     </div>
   );
 
-  return (
-    <div className="flex flex-col gap-4">
-      {/* Palco: fundo sutil da marca, cantos de cartão. O toque no modelo dispensa a dica.
-          Focável só por código (tabIndex -1), como destino do foco quando o botão some. */}
+  // O toque dispensa a dica. O palco é focável só por código, quando o botão some.
+  const palco = (
       <div
         ref={palcoRef}
         role="group"
@@ -164,7 +166,7 @@ function Visualizador({
             type="button"
             onClick={carregarComFoco}
             {...anteciparGlb}
-            className={`${classePilula} min-h-toque cursor-pointer border border-marca-borda-campo font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco`}
+            className={`${classePilula} movimento-pressionar min-h-toque cursor-pointer border border-marca-borda-campo font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco`}
           >
             <Rotate3d aria-hidden="true" className="size-5" />
             Girar em 3D
@@ -183,6 +185,11 @@ function Visualizador({
           </p>
         )}
       </div>
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
+      {animarCapa ? <CapaEmTransicao>{palco}</CapaEmTransicao> : palco}
       {legendaCapa && <p className="-mt-2 text-xs text-marca-texto-suave">{legendaCapa}</p>}
 
       {carga === "erro" && (
@@ -220,7 +227,7 @@ function Visualizador({
           <>
             {/* Espaço para a barra fixa não cobrir o fim da página. */}
             <div aria-hidden="true" className="h-28" />
-            <div className="fixed inset-x-0 bottom-0 z-30 bg-marca-superficie shadow-flutuante">
+            <div className="movimento-subir fixed inset-x-0 bottom-0 z-30 bg-marca-superficie shadow-flutuante">
               <div className="mx-auto max-w-3xl px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                 {botaoVerNaMesa}
               </div>

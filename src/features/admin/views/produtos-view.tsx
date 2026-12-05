@@ -5,7 +5,7 @@
 // Modelo 3D → Testar no celular), com confirmação antes de excluir.
 import { ArrowLeft, ArrowRight, Check, Plus, Smartphone, Trash2 } from "lucide-react";
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState, type ComponentType, type FormEvent } from "react";
+import { useCallback, useDeferredValue, useEffect, useRef, useState, ViewTransition, type ComponentType, type FormEvent } from "react";
 
 import { consultarArquivo } from "@/features/admin-modelo-3d/services/arquivos-sessao";
 import type { Categoria } from "@/features/cardapio/models/categoria";
@@ -406,6 +406,9 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
 /** Lista os produtos com a situação e abre o cadastro para inclusão ou edição. */
 export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho }: PropsProdutos) {
   const { dados, editar, salvando } = usePainel();
+  // A atualização visual pode ser interrompida. Os dados e as operações continuam usando o cadastro atual.
+  const linhas = useDeferredValue(dados.produtos);
+  const produtosAtuais = new Set(dados.produtos.map(({ id }) => id));
   const [selecionado, setSelecionado] = useState<string>();
   const [adicionando, setAdicionando] = useState(false);
   const [mensagem, setMensagem] = useState<{ texto: string; erro?: boolean }>();
@@ -483,9 +486,10 @@ export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho }: PropsP
     <p role="alert" className={mensagem?.erro ? classesPainel.erro : "sr-only"}>{mensagem?.erro ? mensagem.texto : ""}</p>
     <p role="status" className={mensagem && !mensagem.erro ? classesPainel.mensagem : "sr-only"}>{!mensagem?.erro ? mensagem?.texto : ""}</p>
     <div className={`${classesPainel.secao} py-2 sm:py-2`}>
-      {dados.produtos.length === 0 ? <p className="py-4">Nenhum produto cadastrado.</p> :
-        <ul className={classesPainel.lista}>{dados.produtos.map((item) =>
-          <li key={item.id} className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 border-b border-marca-borda py-4 last:border-b-0 md:grid-cols-[3.5rem_minmax(0,1fr)_auto_auto]">
+      {linhas.length === 0 ? <p className="py-4">Nenhum produto cadastrado.</p> :
+        <ul className={classesPainel.lista}>{linhas.map((item) =>
+          <ViewTransition key={item.id} default="none" enter="linha-painel" exit="linha-painel">
+          <li inert={!produtosAtuais.has(item.id)} className="movimento-aparecer grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 border-b border-marca-borda py-4 last:border-b-0 md:grid-cols-[3.5rem_minmax(0,1fr)_auto_auto]">
             {item.foto.url
               ? <Image className={`${classesPainel.miniatura} size-14 object-cover`} unoptimized src={item.foto.url} alt="" width={56} height={56} />
               : <span aria-hidden="true" className="size-14 rounded-controle bg-marca-superficie-2" />}
@@ -508,7 +512,7 @@ export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho }: PropsP
                 <Trash2 aria-hidden="true" className="size-5" />
               </button>
             </div>
-          </li>)}</ul>}
+          </li></ViewTransition>)}</ul>}
     </div>
     {solicitado && <DialogoConfirmacao pedido={pedido} responder={responder} />}
   </section>;
