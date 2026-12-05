@@ -66,7 +66,10 @@ describe("layout /[restaurante]", () => {
       description: "Cardápio de demonstração com pratos em 3D e realidade aumentada.",
       openGraph: { siteName: "Restaurante Demonstração", locale: "pt_BR" },
     });
-    expect(await metadataRestaurante({ params: params({ restaurante: "nao-existe" }) })).toEqual({});
+    // Mesmo título de aba do 404 de produto e do 404 geral.
+    expect(await metadataRestaurante({ params: params({ restaurante: "nao-existe" }) })).toEqual({
+      title: "Página não encontrada — Cardápio 3D",
+    });
   });
 });
 
