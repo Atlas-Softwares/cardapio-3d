@@ -123,7 +123,7 @@ Severidade: 🔴 alta · 🟠 média · 🟡 baixa.
   - Configurar `NEXT_PUBLIC_SITE_URL` com o domínio definitivo (o QR impresso usa esse endereço).
   - Restringir o cabeçalho `Host` no ingress/CDN aos domínios do produto.
   - Aplicar e conferir a migration 0004 num Postgres de homologação antes da produção.
-- **Produto:** definir a reemissão segura de credenciais provisórias expiradas (em andamento: `fix/reemitir-convite`).
+- ✅ **Reemissão (`fix/reemitir-convite`):** repetir o convite para o mesmo e-mail gera nova senha provisória só se a conta ainda não ativou a senha; renova 72 h, revoga as sessões e conta no limite de convites.
 
 ## Itens do front (para a onda de segurança)
 
