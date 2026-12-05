@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useState, type ComponentType } from "react";
 
 import { EditorModelo3D as EditorModelo3DPadrao } from "@/features/admin-modelo-3d/views/editor-modelo-3d";
+import { TesteNoCelular } from "@/features/admin-modelo-3d/views/teste-no-celular";
 
 import type { DadosPainel } from "../models/painel";
 import { sairDoPainel } from "../services/acoes-sessao";
@@ -15,7 +16,7 @@ import { PainelProvider, usePainel } from "../view-models/painel-store";
 import { CategoriasView } from "./categorias-view";
 import { classesPainel, temaPainel } from "./classes-painel";
 import { IdentidadeView } from "./identidade-view";
-import { ProdutosView, type PropsEditorModeloPainel } from "./produtos-view";
+import { ProdutosView, type PropsEditorModeloPainel, type PropsTesteModeloPainel } from "./produtos-view";
 
 /** Seções do painel, na ordem do Figma, com o ícone de cada uma. */
 const secoes: { nome: Secao; Icone: LucideIcon }[] = [
@@ -39,13 +40,15 @@ type PropsPainel = {
   base: DadosPainel;
   /** Editor do modelo 3D na seção de produtos (padrão: EditorModelo3D de admin-modelo-3d; os testes podem trocar). */
   EditorModelo3D?: ComponentType<PropsEditorModeloPainel>;
+  /** Etapa 4, teste no celular (padrão: TesteNoCelular de admin-modelo-3d). */
+  TesteModelo3D?: ComponentType<PropsTesteModeloPainel>;
 };
 
 /** Monta o painel com o store de um único restaurante. */
-export function PainelView({ base, restaurantes, EditorModelo3D = EditorModelo3DPadrao }: PropsPainel) {
+export function PainelView({ base, restaurantes, EditorModelo3D = EditorModelo3DPadrao, TesteModelo3D = TesteNoCelular }: PropsPainel) {
   return <main {...temaPainel} className={classesPainel.pagina}>
     <PainelProvider base={base}>
-      <ConteudoPainel restaurantes={restaurantes} EditorModelo3D={EditorModelo3D} />
+      <ConteudoPainel restaurantes={restaurantes} EditorModelo3D={EditorModelo3D} TesteModelo3D={TesteModelo3D} />
     </PainelProvider>
   </main>;
 }
@@ -55,7 +58,7 @@ export function PainelView({ base, restaurantes, EditorModelo3D = EditorModelo3D
  * DECISÃO: "Produtos" abre primeiro (é o trabalho do dia a dia, como no Figma);
  * "Identidade" passou a se chamar "Aparência do cardápio", nome que o dono entende.
  */
-function ConteudoPainel({ EditorModelo3D, restaurantes }: Omit<PropsPainel, "base">) {
+function ConteudoPainel({ EditorModelo3D, TesteModelo3D, restaurantes }: Omit<PropsPainel, "base">) {
   const [secao, setSecao] = useState<Secao>("Produtos");
   const { dados } = usePainel();
   const slug = encodeURIComponent(dados.restaurante.slug);
@@ -72,13 +75,13 @@ function ConteudoPainel({ EditorModelo3D, restaurantes }: Omit<PropsPainel, "bas
           </button>
         </form>
       </div>
-      {restaurantes && restaurantes.length > 1 && <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:grid lg:px-0" aria-label="Restaurantes administrados">
+      {restaurantes && restaurantes.length > 1 && <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:grid lg:px-0" aria-label="Restaurantes administrados">
         {restaurantes.map(({ slug: outro, nome }) =>
           <Link key={outro} href={`/painel?restaurante=${encodeURIComponent(outro)}`} prefetch={false}
             className={`${itemLateral} text-sm aria-[current=page]:bg-marca-superficie-2 aria-[current=page]:text-marca-texto`}
             aria-current={outro === dados.restaurante.slug ? "page" : undefined}>{nome}</Link>)}
       </nav>}
-      <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:grid lg:px-0" aria-label="Seções do painel">
+      <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:grid lg:px-0" aria-label="Seções do painel">
         {secoes.map(({ nome, Icone }) => <button type="button" key={nome} aria-pressed={nome === secao}
           className={itemLateral} onClick={() => setSecao(nome)}>
           <Icone aria-hidden="true" className="size-5" />{nome}
@@ -100,7 +103,7 @@ function ConteudoPainel({ EditorModelo3D, restaurantes }: Omit<PropsPainel, "bas
       <div className="mx-auto max-w-5xl">
         {secao === "Aparência do cardápio" && <IdentidadeView />}
         {secao === "Categorias" && <CategoriasView />}
-        {secao === "Produtos" && <ProdutosView EditorModelo3D={EditorModelo3D} />}
+        {secao === "Produtos" && <ProdutosView EditorModelo3D={EditorModelo3D} TesteModelo3D={TesteModelo3D} />}
       </div>
     </div>
   </div>;

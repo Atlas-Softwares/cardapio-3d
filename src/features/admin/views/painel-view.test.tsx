@@ -6,7 +6,7 @@ import type { DadosPainel } from "../models/painel";
 import { editarPainel } from "../services/acoes-painel";
 import { EntrarView } from "./entrar-view";
 import { PainelView } from "./painel-view";
-import type { PropsEditorModeloPainel } from "./produtos-view";
+import type { PropsEditorModeloPainel, PropsTesteModeloPainel } from "./produtos-view";
 
 vi.mock("../services/acoes-sessao", () => ({
   entrarNoPainel: async () => "E-mail ou senha inválidos.",
@@ -36,6 +36,12 @@ function EditorTeste({ dimensoes, valor, restauranteSlug, onChange }: PropsEdito
     posterUrl: `/modelos/${restauranteSlug}/foto-abacate.svg`,
     dimensoes, origem: "demonstrativo", validacaoEscala: "validada-arquivo", arHabilitado: false,
   })} data-modelo-url={valor?.glbUrl}>{valor ? "Modelo recebido" : "Anexar modelo"}</button>;
+}
+
+/** Simula a etapa 4: mostra se o produto está salvo e registra o "Sim, bateu". */
+function TesteCelular({ publicado, valor, onChange }: PropsTesteModeloPainel) {
+  return <button type="button" data-publicado={publicado} disabled={!valor}
+    onClick={() => valor && onChange({ ...valor, validacaoEscala: "validada-aparelho" })}>Bateu</button>;
 }
 
 /** Responde ao diálogo de confirmação de exclusão aberto agora. */
@@ -212,5 +218,70 @@ describe("telas do painel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Excluir Salada" }));
     await responderConfirmacao(/Excluir prato/);
     expect(await screen.findByText("Produto excluído.")).toBeInTheDocument();
+  });
+
+  it("salva um produto novo e reabre direto no teste do celular, com a versão do servidor", async () => {
+    const dimensoes = { larguraCm: 20, profundidadeCm: 18, alturaCm: 4.5 };
+    const foto = { url: "/arquivos/foto.webp", descricao: "Salada", ilustrativa: false };
+    const salvo = {
+      id: "salada-id", slug: "salada", restauranteSlug: "demo", categoriaSlug: "pratos",
+      nome: "Salada", descricao: "Salada da casa", precoCentavos: 1290, foto, dimensoes,
+      modelo: { glbUrl: "/arquivos/modelo.glb", posterUrl: foto.url, dimensoes,
+        validacaoEscala: "validada-arquivo" as const, arHabilitado: true, origem: "restaurante" as const },
+    };
+    vi.mocked(editarPainel).mockResolvedValueOnce({ dados: { ...base, produtos: [salvo] } })
+      .mockResolvedValueOnce({ dados: { ...base, produtos: [{ ...salvo, modelo: { ...salvo.modelo, validacaoEscala: "validada-aparelho" } }] } });
+    render(<PainelView base={base} EditorModelo3D={EditorTeste} TesteModelo3D={TesteCelular} />);
+    fireEvent.click(screen.getByRole("button", { name: "Novo produto" }));
+    for (const [rotulo, value] of [
+      ["Nome do produto", "Salada"], ["Descrição", "Salada da casa"], ["Preço (R$)", "12.90"], ["Categoria", "pratos"],
+    ]) fireEvent.change(screen.getByLabelText(rotulo), { target: { value } });
+    fireEvent.change(screen.getByLabelText("Foto de capa"), {
+      target: { files: [new File(["arquivo de teste"], "capa.png", { type: "image/png" })] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Continuar: medidas/ }));
+    for (const [rotulo, value] of [["Largura do prato (cm)", "20"], ["Profundidade (cm)", "18"], ["Altura (cm)", "4.5"]]) {
+      fireEvent.change(screen.getByLabelText(rotulo), { target: { value } });
+    }
+    fireEvent.click(screen.getByRole("button", { name: /Continuar: modelo 3D/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Anexar modelo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar e testar no celular" }));
+
+    // Reabre o produto salvo na etapa 4, já com a página pública.
+    expect(await screen.findByText("Produto salvo. Agora teste no celular.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Salada" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Testar no celular" })).toHaveAttribute("aria-current", "step");
+    expect(screen.getByRole("button", { name: "Bateu" })).toHaveAttribute("data-publicado", "true");
+    // A etapa 4 só fica feita com a confirmação do teste físico.
+    fireEvent.click(screen.getByRole("button", { name: "Bateu" }));
+    expect(screen.getByRole("button", { name: "Testar no celular (feita)" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar produto" }));
+    expect(await screen.findByText("Testado no celular")).toBeInTheDocument();
+    expect(editarPainel).toHaveBeenLastCalledWith("demo", expect.objectContaining({
+      id: "salada-id", modelo: expect.objectContaining({ presente: true, confirmarAparelho: true }),
+    }));
+  });
+
+  it("leva da tabela de tamanho de volta às medidas com “Corrigir as medidas”", () => {
+    /** Editor que só expõe a ação de corrigir. */
+    function EditorCorrigir({ aoCorrigirMedidas }: PropsEditorModeloPainel) {
+      return <button type="button" onClick={aoCorrigirMedidas}>Corrigir</button>;
+    }
+    render(<PainelView base={base} EditorModelo3D={EditorCorrigir} />);
+    fireEvent.click(screen.getByRole("button", { name: "Novo produto" }));
+    fireEvent.click(screen.getByRole("button", { name: "Modelo 3D" }));
+    // O caminho tem campos vazios: a navegação para na primeira etapa com problema.
+    expect(screen.getByRole("button", { name: "Foto e dados" })).toHaveAttribute("aria-current", "step");
+    for (const [rotulo, value] of [
+      ["Nome do produto", "Salada"], ["Descrição", "Salada da casa"], ["Preço (R$)", "12.90"], ["Categoria", "pratos"],
+      ["Largura do prato (cm)", "20"], ["Profundidade (cm)", "18"], ["Altura (cm)", "4.5"],
+    ]) fireEvent.change(screen.getByLabelText(rotulo), { target: { value } });
+    fireEvent.change(screen.getByLabelText("Foto de capa"), {
+      target: { files: [new File(["arquivo de teste"], "capa.png", { type: "image/png" })] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Modelo 3D" }));
+    expect(screen.getByRole("button", { name: "Modelo 3D" })).toHaveAttribute("aria-current", "step");
+    fireEvent.click(screen.getByRole("button", { name: "Corrigir" }));
+    expect(screen.getByRole("button", { name: "Medidas do prato" })).toHaveAttribute("aria-current", "step");
   });
 });

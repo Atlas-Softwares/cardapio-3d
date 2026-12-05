@@ -37,7 +37,17 @@ export function DialogoConfirmacao({ pedido, responder }: DialogoConfirmacaoProp
       cancelar.current?.focus();
     } else if (!pedido && elemento.open) {
       elemento.close();
-      (origem.current as HTMLElement | null)?.focus?.();
+      const anterior = origem.current as HTMLElement | null;
+      // No Safari/Mac o clique não dá foco ao botão: sem um elemento focável para voltar,
+      // o foco vai para o título da lista (achado do teste 3).
+      if (anterior && anterior !== document.body && anterior.isConnected) anterior.focus();
+      else {
+        const titulo = elemento.closest("section")?.querySelector<HTMLElement>("h2");
+        if (titulo) {
+          titulo.tabIndex = -1;
+          titulo.focus();
+        }
+      }
     }
   }, [pedido]);
 
