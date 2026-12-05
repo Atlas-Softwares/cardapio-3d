@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { corDeContraste, luminancia, normalizarCor, TEMA_PADRAO, variaveisDoTema } from "./restaurante";
+import { corDeContraste, luminancia, normalizarCor, slugReservado, TEMA_PADRAO, variaveisDoTema } from "./restaurante";
 
 describe("normalizarCor", () => {
   it("aceita #rrggbb e padroniza em minúsculas", () => {
@@ -47,5 +47,14 @@ describe("variaveisDoTema", () => {
     const variaveis = variaveisDoTema({ primaria: "azul" });
     expect(variaveis["--marca-primaria"]).toBe(TEMA_PADRAO.primaria);
     expect(variaveis["--marca-fundo"]).toBe(TEMA_PADRAO.fundo);
+  });
+});
+
+describe("slugReservado", () => {
+  it("reserva as rotas do sistema, sem diferenciar maiúsculas", () => {
+    expect(slugReservado("painel")).toBe(true);
+    expect(slugReservado("Painel")).toBe(true);
+    expect(slugReservado("prova-ar")).toBe(true);
+    expect(slugReservado("demo")).toBe(false);
   });
 });

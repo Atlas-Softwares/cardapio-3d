@@ -119,7 +119,7 @@ describe("montarDetalheProduto", () => {
 describe("montarListaRestaurantes", () => {
   it("gera link e estilo de tema para cada restaurante", () => {
     const lista = montarListaRestaurantes(RESTAURANTES_DEMO);
-    expect(lista.map((r) => r.href)).toEqual(["/demo", "/bistro-aurora"]);
+    expect(lista.map((r) => r.href)).toEqual(["/demo", "/bistro-aurora", "/cantina-da-praca"]);
     expect(lista[1].estilo).toMatchObject({ "--marca-primaria": "#7c2d12" });
   });
 });

@@ -19,6 +19,8 @@ export type Restaurante = {
   slug: string;
   /** Nome exibido no cabeçalho. */
   nome: string;
+  /** Frase curta sobre o restaurante (descrição da página e prévia ao compartilhar o link). */
+  descricao?: string;
   /** URL do logo (arquivo do próprio restaurante, em /modelos/<slug>/). */
   logo: string;
   /** Cores da marca. */
@@ -26,6 +28,17 @@ export type Restaurante = {
   /** Link de avaliação no Google; sem ele o QR Code não aparece. */
   avaliacaoGoogleUrl?: string;
 };
+
+/**
+ * Slugs que nunca podem ser de restaurante, porque são rotas do próprio sistema
+ * (/painel é o painel administrativo; /prova-ar, a prova de AR).
+ */
+export const SLUGS_RESERVADOS = ["painel", "prova-ar"] as const;
+
+/** Diz se o slug é reservado pelo sistema (e por isso não pode ser de um restaurante). */
+export function slugReservado(slug: string): boolean {
+  return (SLUGS_RESERVADOS as readonly string[]).includes(slug.toLowerCase());
+}
 
 /** Tema neutro, igual aos valores padrão de globals.css. Usado quando uma cor é inválida. */
 export const TEMA_PADRAO: TemaRestaurante = {

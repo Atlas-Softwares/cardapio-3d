@@ -22,8 +22,12 @@ function params<T>(valor: T): Promise<T> {
 }
 
 describe("layout /[restaurante]", () => {
-  it("pré-gera os dois restaurantes de demonstração", async () => {
-    expect(await generateStaticParams()).toEqual([{ restaurante: "demo" }, { restaurante: "bistro-aurora" }]);
+  it("pré-gera os três restaurantes de demonstração", async () => {
+    expect(await generateStaticParams()).toEqual([
+      { restaurante: "demo" },
+      { restaurante: "bistro-aurora" },
+      { restaurante: "cantina-da-praca" },
+    ]);
   });
 
   it("aplica o tema e mostra o QR de avaliação clicável", async () => {
