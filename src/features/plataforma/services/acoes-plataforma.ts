@@ -9,7 +9,7 @@ import type { EstadoFormulario } from "../models/plataforma";
 /** Exibe mensagens de validação conhecidas e preserva detalhes internos do banco. */
 function erroPublico(erro: unknown) {
   if (erro instanceof Error &&
-      /^(Acesso à plataforma|Informe|Escolha|Use |Este endereço|Já existe|Restaurante indisponível|Esse administrador)/.test(erro.message)) {
+      /^(Acesso à plataforma|Informe|Escolha|Use |Este endereço|Já existe|Restaurante indisponível|Esse administrador|Limite de convites|Estado de publicação inválido)/.test(erro.message)) {
     return erro.message;
   }
   return "Não foi possível concluir a operação. Tente novamente.";
@@ -28,7 +28,6 @@ export async function criarRestaurante(_estado: EstadoFormulario, formulario: Fo
 
 /** Altera a publicação e atualiza a lista e as páginas do restaurante. */
 export async function alterarPublicacao(id: string, publicado: boolean): Promise<EstadoFormulario> {
-  if (typeof publicado !== "boolean") return { erro: "Estado de publicação inválido." };
   try {
     const slug = await publicarRestauranteDaPlataforma(id, publicado);
     updateTag("restaurantes");

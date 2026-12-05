@@ -6,11 +6,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { alterarPublicacao, convidarAdmin, criarRestaurante } from "@/features/plataforma/services/acoes-plataforma";
 import { entrarNoPainel } from "@/features/admin/services/acoes-sessao";
 import { trocarSenhaTemporaria } from "@/features/admin/services/acoes-senha-temporaria";
+import { editarPainel } from "@/features/admin/services/acoes-painel";
 import { proxy } from "@/proxy";
 import { COOKIE_SESSAO, criarSessao, exigirAdminDe, lerSessaoPorToken } from "../auth/sessao";
 import { gerarHashSenha, verificarSenha } from "../auth/senha";
 import { fecharBanco, obterBanco } from "../db/cliente";
-import { usuarios } from "../db/schema";
+import { membros, tentativasLogin, usuarios } from "../db/schema";
 import { obterRestaurante } from "./cardapio";
 import { listarRestaurantesDaPlataforma } from "./plataforma";
 
@@ -71,7 +72,10 @@ beforeAll(async () => {
   plataformaId = plataforma.id;
   adminId = admin.id;
 });
-beforeEach(() => { mocks.token = undefined; });
+beforeEach(async () => {
+  mocks.token = undefined;
+  await (await obterBanco()).delete(tentativasLogin).where(eq(tentativasLogin.chave, `convite:${plataformaId}`));
+});
 afterAll(fecharBanco);
 
 describe("plataforma white-label", () => {
@@ -97,6 +101,7 @@ describe("plataforma white-label", () => {
     await expect(criarRestaurante({}, cadastro("Casa-Nova"))).resolves.toEqual({ sucesso: "Restaurante criado." });
     await expect(criarRestaurante({}, cadastro("casa-nova"))).resolves.toHaveProperty("erro");
     const restaurante = (await listarRestaurantesDaPlataforma()).find(({ slug }) => slug === "casa-nova")!;
+    await expect(alterarPublicacao("id-inválido", true)).resolves.toEqual({ erro: "Restaurante indisponível." });
     expect(restaurante.publicado).toBe(false);
     await expect(obterRestaurante(restaurante.slug)).resolves.toBeNull();
     await alterarPublicacao(restaurante.id, true);
@@ -109,6 +114,26 @@ describe("plataforma white-label", () => {
     await expect(obterRestaurante(restaurante.slug)).resolves.toBeNull();
   });
 
+  it("protege publicação e convite e impede a plataforma de editar o painel mesmo com vínculo", async () => {
+    await criarSessao(plataformaId);
+    await criarRestaurante({}, cadastro("casa-permissoes"));
+    const restaurante = (await listarRestaurantesDaPlataforma()).find(({ slug }) => slug === "casa-permissoes")!;
+    await (await obterBanco()).insert(membros).values({ usuarioId: plataformaId, restauranteId: restaurante.id });
+    for (const caminho of ["/painel/qr-mesas", "/painel/trocar-senha"]) {
+      expect((await proxy(acesso(caminho))).headers.get("location")).toBe("https://cardapio.test/plataforma");
+    }
+    await expect(exigirAdminDe(restaurante.slug)).rejects.toThrow("Acesso administrativo negado.");
+    await expect(editarPainel(restaurante.slug, { tipo: "categoria", nome: "Bebidas" }))
+      .resolves.toEqual({ erro: "Acesso administrativo negado." });
+    await criarSessao(adminId);
+    await expect(alterarPublicacao(restaurante.id, true)).resolves.toEqual({ erro: "Acesso à plataforma negado." });
+    const dados = new FormData();
+    for (const email of ["admin@cardapio.test", "nova-conta@cardapio.test"]) {
+      dados.set("email", email);
+      await expect(convidarAdmin(restaurante.id, dados)).resolves.toEqual({ erro: "Acesso à plataforma negado." });
+    }
+  });
+
   it("entrega a senha uma única vez e bloqueia o painel até a troca", async () => {
     await criarSessao(plataformaId);
     await criarRestaurante({}, cadastro("casa-convite"));
@@ -116,16 +141,24 @@ describe("plataforma white-label", () => {
     const email = "convidado@cardapio.test";
     const dados = new FormData();
     dados.set("email", email);
+    const antes = Date.now();
     const resultado = await convidarAdmin(restaurante.id, dados);
     const temporaria = resultado.convite?.senhaTemporaria;
     expect(temporaria).toMatch(/^[A-Za-z0-9_-]{32}$/);
     await expect(convidarAdmin(restaurante.id, dados)).resolves.toEqual({ erro: "Esse administrador já tem acesso ao restaurante." });
     const [conta] = await (await obterBanco()).select().from(usuarios).where(eq(usuarios.email, email));
     expect(conta).toMatchObject({ papel: "restaurante", trocaObrigatoria: true });
+    expect(conta.senhaTemporariaExpiraEm!.getTime()).toBeGreaterThanOrEqual(antes + 72 * 60 * 60 * 1000);
+    expect(conta.senhaTemporariaExpiraEm!.getTime()).toBeLessThanOrEqual(Date.now() + 72 * 60 * 60 * 1000);
     expect(conta.senhaHash).not.toBe(temporaria);
     await entrarNoPainel("", credenciais(email, temporaria!));
     expect(mocks.redirect).toHaveBeenLastCalledWith("/painel/trocar-senha");
     const tokenAntigo = mocks.token;
+    mocks.token = undefined;
+    await entrarNoPainel("", credenciais(email, temporaria!));
+    const outroTokenAntigo = mocks.token;
+    expect(outroTokenAntigo).toBeDefined();
+    expect(outroTokenAntigo).not.toBe(tokenAntigo);
     expect((await proxy(acesso("/painel"))).headers.get("location")).toBe("https://cardapio.test/painel/trocar-senha");
     expect((await proxy(acesso("/painel/trocar-senha"))).headers.get("x-middleware-next")).toBe("1");
     await expect(exigirAdminDe(restaurante.slug)).rejects.toThrow("Acesso administrativo negado");
@@ -136,10 +169,52 @@ describe("plataforma white-label", () => {
     await trocarSenhaTemporaria("", nova);
     expect(mocks.redirect).toHaveBeenLastCalledWith("/painel");
     await expect(lerSessaoPorToken(tokenAntigo)).resolves.toBeNull();
+    await expect(lerSessaoPorToken(outroTokenAntigo)).resolves.toBeNull();
+    await expect(criarSessao(conta.id, conta.senhaHash)).rejects.toThrow("Credenciais inválidas.");
     await expect(exigirAdminDe(restaurante.slug)).resolves.toMatchObject({ usuarioId: conta.id });
     const [atualizada] = await (await obterBanco()).select().from(usuarios).where(eq(usuarios.email, email));
     expect(atualizada.trocaObrigatoria).toBe(false);
+    expect(atualizada.senhaTemporariaExpiraEm).toBeNull();
     await expect(verificarSenha(temporaria!, atualizada.senhaHash)).resolves.toBe(false);
+  });
+
+  it("rejeita login, sessão anterior e troca após o vencimento do convite", async () => {
+    await criarSessao(plataformaId);
+    await criarRestaurante({}, cadastro("casa-expiracao"));
+    const restaurante = (await listarRestaurantesDaPlataforma()).find(({ slug }) => slug === "casa-expiracao")!;
+    const email = "provisorio@cardapio.test";
+    const dados = new FormData();
+    dados.set("email", email);
+    const { convite } = await convidarAdmin(restaurante.id, dados);
+    const login = credenciais(email, convite!.senhaTemporaria!);
+    await entrarNoPainel("", login);
+    const token = mocks.token;
+    await expect(lerSessaoPorToken(token)).resolves.toMatchObject({ trocaObrigatoria: true });
+    await (await obterBanco()).update(usuarios).set({ senhaTemporariaExpiraEm: new Date(0) }).where(eq(usuarios.email, email));
+    await expect(lerSessaoPorToken(token)).resolves.toBeNull();
+    await expect(entrarNoPainel("", login)).resolves.toBe("E-mail ou senha inválidos.");
+    const nova = new FormData();
+    nova.set("senha", "uma-senha-definitiva");
+    nova.set("confirmacao", "uma-senha-definitiva");
+    await expect(trocarSenhaTemporaria("", nova)).resolves.toBe("Acesse com a senha temporária antes de continuar.");
+  });
+
+  it("limita convites simultâneos por operador e reabre a janela após um minuto", async () => {
+    await criarSessao(plataformaId);
+    await criarRestaurante({}, cadastro("casa-limite"));
+    const restaurante = (await listarRestaurantesDaPlataforma()).find(({ slug }) => slug === "casa-limite")!;
+    const resultados = await Promise.all(Array.from({ length: 6 }, (_, indice) => {
+      const dados = new FormData();
+      dados.set("email", `limite-${indice}@cardapio.test`);
+      return convidarAdmin(restaurante.id, dados);
+    }));
+    expect(resultados.filter(({ convite }) => convite)).toHaveLength(5);
+    expect(resultados.filter(({ erro }) => erro)).toEqual([{ erro: "Limite de convites atingido. Tente novamente mais tarde." }]);
+    await (await obterBanco()).update(tentativasLogin).set({ expiraEm: new Date(0) })
+      .where(eq(tentativasLogin.chave, `convite:${plataformaId}`));
+    const dados = new FormData();
+    dados.set("email", "limite-nova-janela@cardapio.test");
+    await expect(convidarAdmin(restaurante.id, dados)).resolves.toHaveProperty("convite");
   });
 
   it("vincula uma conta existente sem trocar sua senha e recusa contas de plataforma", async () => {
@@ -149,7 +224,7 @@ describe("plataforma white-label", () => {
     const dados = new FormData();
     dados.set("email", "plataforma@cardapio.test");
     await expect(convidarAdmin(restaurante.id, dados)).resolves.toHaveProperty("erro");
-    dados.set("email", "ADMIN@CARDAPIO.TEST");
+    dados.set("email", " ADMIN@CARDAPIO.TEST ");
     await expect(convidarAdmin(restaurante.id, dados)).resolves.toEqual({
       convite: { email: "admin@cardapio.test", senhaTemporaria: undefined },
     });
