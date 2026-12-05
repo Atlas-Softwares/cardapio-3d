@@ -61,6 +61,7 @@ describe("transições do cardápio", () => {
     card.unmount();
 
     render(<ProdutoView produto={{
+      contextoEvento: { restaurante: "cantina", produto: "prato" },
       nome: "Prato", descricao: "Descrição", preco: "R$ 10", foto, hrefVoltar: "/cantina#pratos", modelo: null,
     }} />);
     expect(screen.getByAltText(foto.descricao).closest("[data-captura]")).toHaveAttribute("data-captura", "foto_cantina_prato");
