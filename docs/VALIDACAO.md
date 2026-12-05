@@ -170,6 +170,58 @@ Prints: `C:/Users/cicer/cardapio-wt/validacao-navegador-2/*.png` (relatório com
 
 **Dados de teste no banco local:** o restaurante `teste-navegador-3` (publicado) e o admin `admin@teste-navegador-3.test`.
 
+### Roteiro 4 de 05/12/2026 (`6ef5eef`, develop, Claude Code to design)
+
+- **Ambiente:** worktree `cardapio-wt/teste4` (branch `docs/validacao-4`), banco local novo (`CARDAPIO_BANCO_LOCAL=1 npm run db:migrar && npm run db:semear`), `next build` e `next start -p 3001`.
+- **Método:** Edge headless controlado pelo DevTools Protocol, com um roteiro em Node e sem dependências novas.
+  - O viewport foi emulado em 390×844 (móvel, com toque e sem a barra de rolagem de 15 px) e em 1280×900.
+  - `prefers-reduced-motion` foi emulado com `Emulation.setEmulatedMedia`.
+  - As transições foram medidas interceptando `document.startViewTransition` e lendo `getAnimations()` dos pseudo-elementos.
+  - A folha "Como funciona" só aparece com AR, então nela o user agent foi o do Chrome Android: o model-viewer o trata como Scene Viewer.
+- **Prints:** `docs/validacao/navegador-4/01–13`. Nenhum print mostra senha.
+
+**Nada aqui valida câmera, AR, ancoragem ou escala real.**
+
+| # | O que | Resultado | Print |
+|---|---|---|---|
+| 1a | Abrir prato (`/demo` → abacate, com a busca "a") | OK: tipo `abrir-produto`. A foto vai da miniatura para o palco (grupo compartilhado de 280 ms), e a rota sai em 120 ms e entra em 200 ms (`movimento-rota`, 1 rem) | 05 |
+| 1b | Voltar ao cardápio | OK: tipo `voltar-cardapio`, a foto volta para a miniatura e a rota desliza para o outro lado. A URL (`/demo?q=a`), a busca "a" e a categoria ativa se mantêm. Ver **O1** (7 px) e **A1** (foco) | 06 |
+| 1c | Fade do carregamento | OK: ao abrir `/demo`, o esqueleto sai em 120 ms e o conteúdo entra em 200 ms (`movimento-opacidade`) | — |
+| 1d | Toque nos botões | OK: `.movimento-pressionar` tem transição de `scale` de 120 ms (0,98 no `:active`) | — |
+| 1e | Folha "Como funciona" | OK: no 1º toque, o botão vira "Preparando o prato…" com progresso, e a folha abre em cerca de 0,6 s, quando o 3D carrega (previsto). Abre com transição de 200 ms; Esc fecha e devolve o foco a "Ver na minha mesa" | 08 |
+| 1f | Diálogo do QR de avaliação | OK: aos 40 ms a opacidade está no meio (0,51 em 390 px; 0,19 em 1280 px), com transição de 200 ms | — |
+| 1g | `prefers-reduced-motion: reduce` | OK: nada anima. Carregamento, abrir e voltar não criam nenhuma animação nos pseudo-elementos (só o `root` com 0 ms). Botões e diálogos ficam em 0,01 ms; a folha abre já no lugar (`translate: none`, opacidade 1) | 07 |
+| 2a | Estatísticas, 7 dias (`admin@demo.test`) | OK: os totais batem com a soma dos pratos (141 visualizações, 37 aberturas do 3D, 21 toques, taxa 37/141 = 26,2%). Abacate: 37/97 = 38,1% | 10 |
+| 2b | Estatísticas, 30 dias | OK: 283 / 78 / 40, taxa 27,6% (78/283); abacate 40,6% (78/192). O botão ativo usa `aria-pressed` | 09 |
+| 2c | Ordenação | **Não comprovada** (ver **O2**): os 5 critérios mostram a mesma ordem, porque a semente só tem 2 pratos com eventos | — |
+| 2d | Estatísticas em 390 px | OK: cartões 2×2, sem rolagem horizontal (documento = 390 px) | 09 |
+| 3a | Editor, etapa 3 (Modelo 3D), em 390 px | OK: cartões do Figma 10:193 em coluna única, interruptor liberado com o motivo, prévia no fim, sem rolagem horizontal e todos os alvos com ≥ 44 px. Ver **O5** | 11 |
+| 3b | Editor, etapa 4 (Testar no celular), em 390 px | OK: passos, "O tamanho bateu?", QR, endereço e aviso de HTTPS em coluna única; o indicador quebra em 2 linhas; alvos ≥ 44 px | 12 |
+| 4a | Plataforma: convidar administrador (Bistrô) | OK: "Acesso liberado para …" e a senha temporária mostrada uma vez | 13 |
+| 4b | Reenviar o convite para o mesmo e-mail | OK: "Nova senha provisória gerada para …", com senha diferente. A senha antiga passa a dar "E-mail ou senha inválidos." e a nova leva a `/painel/trocar-senha`. Testado em 1280 e 390 px. Ver **O6** | — |
+| 5a | Nova home (`/`) | OK: "Cardápio 3D" e os 3 restaurantes de demonstração como cartões na cor de cada marca, sem rolagem horizontal em 390 e 1280 px. Ver **O8** | 01, 02 |
+| 5b | 404 (`/nao-existe-xyz`) | OK: "Cardápio não encontrado", o texto de ajuda e "Ver os restaurantes" → `/` | 03, 04 |
+| 6 | Achados do teste 3 no painel | OK: (a) a faixa de seções está com `scrollbar-width: none`, sem barra em 390 px; (b) a etapa 3 está no visual novo; (c) com um clique que não dá foco ao botão (como no Safari), cancelar o diálogo de excluir leva o foco ao título "Produtos" | 11 |
+| 7 | Console | OK: nenhuma exceção de JavaScript em nenhum roteiro | — |
+
+**Achados:**
+
+| Achado | Severidade | Onde | Status |
+|---|---|---|---|
+| A1: o foco cai no `<body>` ao abrir um prato e ao voltar à lista. Quem usa teclado ou leitor de tela perde o lugar e recomeça do topo. Passo a passo: em `/demo`, ative o card "Abacate" (Enter); `document.activeElement` = `BODY`. Ative "Voltar ao cardápio"; de novo `BODY`, e não o card de onde saiu. Sugestão: no produto, focar o `h1`; na volta, focar o card do prato aberto (o caminho já identifica o prato) | Média | `features/cardapio` (navegação lista ↔ produto) | Aberto |
+
+**Observações (não bloqueiam):**
+- **O1:** na volta, o card fica 7 px acima de onde estava (de 345 para 338 px do topo; `scrollY` de 77 para 84). É imperceptível. Começando de `scrollY` 84, a volta é exata.
+- **O2:** a ordenação das estatísticas não dá para comprovar com a semente atual, porque só abacate e suco têm eventos. O abacate lidera em todos os números e também vem antes em ordem alfabética. O código ordena com desempate por nome (`use-estatisticas.ts`, `ordenarPratos`). Sugestão: dar à semente um 3º prato que inverta a ordem (ex.: pão de queijo com mais visualizações e nenhuma abertura do 3D).
+- **O3:** pratos sem eventos no período (prato de referência, pão de queijo) não aparecem em "Por prato". Confirmar se é de propósito; o dono pode querer ver o prato com 0.
+- **O4 (texto):** "Uso do cardápio e do 3D, por dia em UTC". "UTC" é jargão para o dono do restaurante; sugestão: "por dia (horário UTC, 3 horas à frente de Brasília)".
+- **O5:** etapa 3, cartão "Arquivo 3D do prato": sobra um espaço vazio entre "Selecionar USDZ opcional" e "Remover modelo" (o espaçamento do cartão somado à área de toque).
+- **O6:** na plataforma, o campo de e-mail se esvazia depois do convite; para reemitir, é preciso digitar o mesmo e-mail de novo. A senha temporária (32 caracteres em fonte monoespaçada) ocupa a largura toda em 390 px; em telas de 320 px, conferir se quebra a linha.
+- **O7:** com um user agent de iPhone ou Android, a folha "Como funciona" só abre depois que o 3D carrega (o botão mostra o progresso enquanto isso). É o previsto, e fica registrado para o teste físico.
+- **O8 (texto):** na home, "Restaurante Demonstração" não tem "(exemplo)", ao contrário dos outros dois.
+
+**Dados de teste no banco local do worktree `teste4`:** os admins do Bistrô `teste4-1280@bistro.test`, `teste4b-1280@bistro.test` e `teste4b-390@bistro.test`, além das visitas extras ao abacate (somam nas estatísticas).
+
 ## Testes físicos realizados
 
 | Data | Aparelho / SO / navegador | Modo de AR (WebXR, Scene Viewer, Quick Look) | Modelo | Medida real × virtual | Ancorado? | Observações |
