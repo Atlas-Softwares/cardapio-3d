@@ -9,6 +9,7 @@ import { trocarSenhaTemporaria } from "@/features/admin/services/acoes-senha-tem
 import { editarPainel } from "@/features/admin/services/acoes-painel";
 import { proxy } from "@/proxy";
 import { COOKIE_SESSAO, criarSessao, exigirAdminDe, lerSessaoPorToken } from "../auth/sessao";
+import * as sessoesAuth from "../auth/sessao";
 import { gerarHashSenha, verificarSenha } from "../auth/senha";
 import { fecharBanco, obterBanco } from "../db/cliente";
 import { membros, tentativasLogin, usuarios } from "../db/schema";
@@ -145,7 +146,6 @@ describe("plataforma white-label", () => {
     const resultado = await convidarAdmin(restaurante.id, dados);
     const temporaria = resultado.convite?.senhaTemporaria;
     expect(temporaria).toMatch(/^[A-Za-z0-9_-]{32}$/);
-    await expect(convidarAdmin(restaurante.id, dados)).resolves.toEqual({ erro: "Esse administrador já tem acesso ao restaurante." });
     const [conta] = await (await obterBanco()).select().from(usuarios).where(eq(usuarios.email, email));
     expect(conta).toMatchObject({ papel: "restaurante", trocaObrigatoria: true });
     expect(conta.senhaTemporariaExpiraEm!.getTime()).toBeGreaterThanOrEqual(antes + 72 * 60 * 60 * 1000);
@@ -176,6 +176,91 @@ describe("plataforma white-label", () => {
     expect(atualizada.trocaObrigatoria).toBe(false);
     expect(atualizada.senhaTemporariaExpiraEm).toBeNull();
     await expect(verificarSenha(temporaria!, atualizada.senhaHash)).resolves.toBe(false);
+    const tokenDefinitivo = mocks.token;
+    mocks.token = undefined;
+    await criarSessao(plataformaId);
+    await expect(convidarAdmin(restaurante.id, dados)).resolves.toEqual({
+      erro: "Esse administrador já ativou a senha. O convite não pode redefini-la.",
+    });
+    await expect(lerSessaoPorToken(tokenDefinitivo)).resolves.toMatchObject({ trocaObrigatoria: false });
+    const [preservada] = await (await obterBanco()).select().from(usuarios).where(eq(usuarios.email, email));
+    expect(preservada.senhaHash).toBe(atualizada.senhaHash);
+  });
+
+  it.each(["vigente", "vencida"])("reemite senha provisória %s e revoga todas as sessões antigas", async (estado) => {
+    await criarSessao(plataformaId);
+    await criarRestaurante({}, cadastro(`casa-reemissao-${estado}`));
+    const restaurante = (await listarRestaurantesDaPlataforma()).find(({ slug }) => slug === `casa-reemissao-${estado}`)!;
+    const email = `reemissao-${estado}@cardapio.test`;
+    const dados = new FormData();
+    dados.set("email", email);
+    const original = (await convidarAdmin(restaurante.id, dados)).convite!.senhaTemporaria!;
+    const banco = await obterBanco();
+    const [conta] = await banco.select().from(usuarios).where(eq(usuarios.email, email));
+
+    await entrarNoPainel("", credenciais(email, original));
+    const primeiroToken = mocks.token;
+    mocks.token = undefined;
+    await entrarNoPainel("", credenciais(email, original));
+    const segundoToken = mocks.token;
+    expect(primeiroToken).toBeDefined();
+    expect(segundoToken).toBeDefined();
+    expect(segundoToken).not.toBe(primeiroToken);
+
+    const prazoAnterior = new Date(Date.now() + (estado === "vencida" ? -60_000 : 60_000));
+    await banco.update(usuarios).set({ senhaTemporariaExpiraEm: prazoAnterior }).where(eq(usuarios.id, conta.id));
+    mocks.token = undefined;
+    await criarSessao(plataformaId);
+    const antes = Date.now();
+    dados.set("email", ` ${email.toUpperCase()} `);
+    const { convite } = await convidarAdmin(restaurante.id, dados);
+    expect(convite).toMatchObject({ email, reemitido: true, senhaTemporaria: expect.stringMatching(/^[A-Za-z0-9_-]{32}$/) });
+    const novaSenha = convite!.senhaTemporaria!;
+    expect(novaSenha).not.toBe(original);
+    const [reemitida] = await banco.select().from(usuarios).where(eq(usuarios.id, conta.id));
+    expect(reemitida.trocaObrigatoria).toBe(true);
+    expect(reemitida.senhaTemporariaExpiraEm!.getTime()).toBeGreaterThanOrEqual(antes + 72 * 60 * 60 * 1000);
+    expect(reemitida.senhaTemporariaExpiraEm!.getTime()).toBeLessThanOrEqual(Date.now() + 72 * 60 * 60 * 1000);
+    await expect(lerSessaoPorToken(primeiroToken)).resolves.toBeNull();
+    await expect(lerSessaoPorToken(segundoToken)).resolves.toBeNull();
+    await expect(criarSessao(conta.id, conta.senhaHash)).rejects.toThrow("Credenciais inválidas.");
+    await expect(entrarNoPainel("", credenciais(email, original))).resolves.toBe("E-mail ou senha inválidos.");
+    await entrarNoPainel("", credenciais(email, novaSenha));
+    await expect(lerSessaoPorToken(mocks.token)).resolves.toMatchObject({ usuarioId: conta.id, trocaObrigatoria: true });
+  });
+
+  it("bloqueia a troca iniciada com uma sessão revogada durante a reemissão", async () => {
+    await criarSessao(plataformaId);
+    const tokenPlataforma = mocks.token;
+    await criarRestaurante({}, cadastro("casa-troca-concorrente"));
+    const restaurante = (await listarRestaurantesDaPlataforma()).find(({ slug }) => slug === "casa-troca-concorrente")!;
+    const email = "troca-concorrente@cardapio.test";
+    const dados = new FormData();
+    dados.set("email", email);
+    const original = (await convidarAdmin(restaurante.id, dados)).convite!.senhaTemporaria!;
+    mocks.token = undefined;
+    await entrarNoPainel("", credenciais(email, original));
+    const tokenProvisorio = mocks.token;
+    const lerSessaoOriginal = sessoesAuth.lerSessao;
+    const leitura = vi.spyOn(sessoesAuth, "lerSessao").mockImplementationOnce(async (aceitarProvisoria) => {
+      const sessao = await lerSessaoOriginal(aceitarProvisoria);
+      expect(sessao?.trocaObrigatoria).toBe(true);
+      mocks.token = tokenPlataforma;
+      const resultado = await convidarAdmin(restaurante.id, dados);
+      expect(resultado.convite?.reemitido).toBe(true);
+      mocks.token = tokenProvisorio;
+      return sessao;
+    });
+    try {
+      const nova = new FormData();
+      nova.set("senha", "uma-senha-definitiva");
+      nova.set("confirmacao", "uma-senha-definitiva");
+      await expect(trocarSenhaTemporaria("", nova)).resolves.toBe("Acesse com a senha temporária antes de continuar.");
+    } finally {
+      leitura.mockRestore();
+    }
+    const [conta] = await (await obterBanco()).select().from(usuarios).where(eq(usuarios.email, email));
+    expect(conta.trocaObrigatoria).toBe(true);
   });
 
   it("rejeita login, sessão anterior e troca após o vencimento do convite", async () => {
@@ -210,11 +295,14 @@ describe("plataforma white-label", () => {
     }));
     expect(resultados.filter(({ convite }) => convite)).toHaveLength(5);
     expect(resultados.filter(({ erro }) => erro)).toEqual([{ erro: "Limite de convites atingido. Tente novamente mais tarde." }]);
+    const dados = new FormData();
+    dados.set("email", resultados.find(({ convite }) => convite)!.convite!.email);
+    await expect(convidarAdmin(restaurante.id, dados)).resolves.toEqual({
+      erro: "Limite de convites atingido. Tente novamente mais tarde.",
+    });
     await (await obterBanco()).update(tentativasLogin).set({ expiraEm: new Date(0) })
       .where(eq(tentativasLogin.chave, `convite:${plataformaId}`));
-    const dados = new FormData();
-    dados.set("email", "limite-nova-janela@cardapio.test");
-    await expect(convidarAdmin(restaurante.id, dados)).resolves.toHaveProperty("convite");
+    await expect(convidarAdmin(restaurante.id, dados)).resolves.toMatchObject({ convite: { reemitido: true } });
   });
 
   it("vincula uma conta existente sem trocar sua senha e recusa contas de plataforma", async () => {

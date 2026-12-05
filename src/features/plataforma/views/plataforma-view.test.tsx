@@ -48,7 +48,7 @@ describe("PlataformaView", () => {
     const resumo = screen.getByText("Convidar administrador");
     fireEvent.click(resumo);
     fireEvent.change(screen.getByLabelText("E-mail do administrador"), { target: { value: "dono@casa.test" } });
-    fireEvent.click(screen.getByRole("button", { name: "Liberar acesso" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enviar convite" }));
     await waitFor(() => expect(screen.getByText("senha-provisoria-123")).toBeInTheDocument());
     expect(convidarAdmin).toHaveBeenCalledWith("r2", expect.any(FormData));
     expect(screen.getByText("Acesso liberado para dono@casa.test.")).toHaveAttribute("role", "status");
@@ -57,12 +57,42 @@ describe("PlataformaView", () => {
     expect(resumo).toHaveFocus();
   });
 
+  it("reenvia o convite na linha do restaurante e descarta a nova senha ao fechar", async () => {
+    const email = "dono@casa.test";
+    vi.mocked(convidarAdmin)
+      .mockResolvedValueOnce({ convite: { email, senhaTemporaria: "primeira-provisoria" } })
+      .mockResolvedValueOnce({ convite: { email, senhaTemporaria: "nova-provisoria", reemitido: true } });
+    render(<PlataformaView restaurantes={[restaurantes[1]]} />);
+    fireEvent.click(screen.getByText("Convidar administrador"));
+    expect(screen.getByText(/reenvie o convite para o mesmo e-mail/)).toBeInTheDocument();
+    for (const senha of ["primeira-provisoria", "nova-provisoria"]) {
+      fireEvent.change(screen.getByLabelText("E-mail do administrador"), { target: { value: email } });
+      fireEvent.click(await screen.findByRole("button", { name: "Enviar convite" }));
+      expect(await screen.findByText(senha)).toBeInTheDocument();
+    }
+    expect(screen.getByText(`Nova senha provisória gerada para ${email}.`)).toBeInTheDocument();
+    expect(screen.queryByText("primeira-provisoria")).not.toBeInTheDocument();
+    expect(vi.mocked(convidarAdmin).mock.calls.map(([id, dados]) => [id, dados.get("email")]))
+      .toEqual([["r2", email], ["r2", email]]);
+    fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
+    expect(screen.queryByText("nova-provisoria")).not.toBeInTheDocument();
+  });
+
   it("mostra o erro do convite", async () => {
+    vi.mocked(convidarAdmin).mockResolvedValueOnce({ erro: "Esse administrador já ativou a senha. O convite não pode redefini-la." });
+    render(<PlataformaView restaurantes={[restaurantes[1]]} />);
+    fireEvent.click(screen.getByText("Convidar administrador"));
+    fireEvent.change(screen.getByLabelText("E-mail do administrador"), { target: { value: "x@y.test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar convite" }));
+    expect(await screen.findByText(/Esse administrador já ativou a senha./)).toBeInTheDocument();
+  });
+
+  it("liga o erro de e-mail inválido ao campo", async () => {
     vi.mocked(convidarAdmin).mockResolvedValueOnce({ erro: "Informe um e-mail válido." });
     render(<PlataformaView restaurantes={[restaurantes[1]]} />);
     fireEvent.click(screen.getByText("Convidar administrador"));
     fireEvent.change(screen.getByLabelText("E-mail do administrador"), { target: { value: "x@y.test" } });
-    fireEvent.click(screen.getByRole("button", { name: "Liberar acesso" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enviar convite" }));
     expect(await screen.findByText("Informe um e-mail válido.")).toHaveAttribute("role", "alert");
     expect(screen.getByLabelText("E-mail do administrador")).toHaveAccessibleDescription("Informe um e-mail válido.");
     expect(screen.getByLabelText("E-mail do administrador")).toBeInvalid();
