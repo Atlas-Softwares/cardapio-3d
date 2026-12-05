@@ -40,7 +40,7 @@ describe("layout /[restaurante]", () => {
     render(await RestauranteLayout({ params: params({ restaurante: "demo" }), children: <p>filho</p> }));
 
     expect(screen.getByTestId("tema-restaurante").style.getPropertyValue("--marca-primaria")).toBe("#14532d");
-    expect(screen.getByRole("link", { name: "Restaurante Demonstração" })).toHaveAttribute("href", "/demo");
+    expect(screen.getByRole("link", { name: "Restaurante Demonstração (exemplo)" })).toHaveAttribute("href", "/demo");
     const qr = screen.getByRole("button", { name: "Avalie no Google" });
     expect(qr.querySelector("svg")).toBeInTheDocument();
     fireEvent.click(qr);
@@ -64,9 +64,9 @@ describe("layout /[restaurante]", () => {
 
   it("título com o nome do restaurante", async () => {
     expect(await metadataRestaurante({ params: params({ restaurante: "demo" }) })).toMatchObject({
-      title: "Cardápio — Restaurante Demonstração",
+      title: "Cardápio — Restaurante Demonstração (exemplo)",
       description: "Cardápio de demonstração com pratos em 3D e realidade aumentada.",
-      openGraph: { siteName: "Restaurante Demonstração", locale: "pt_BR" },
+      openGraph: { siteName: "Restaurante Demonstração (exemplo)", locale: "pt_BR" },
     });
     // Mesmo título de aba do 404 de produto e do 404 geral.
     expect(await metadataRestaurante({ params: params({ restaurante: "nao-existe" }) })).toEqual({
@@ -147,7 +147,7 @@ describe("página /[restaurante]/[produto]", () => {
 
   it("título com produto e restaurante", async () => {
     expect(await metadataProduto({ params: params({ restaurante: "demo", produto: "pao-de-queijo" }) })).toMatchObject({
-      title: "Pão de queijo (porção) — Restaurante Demonstração",
+      title: "Pão de queijo (porção) — Restaurante Demonstração (exemplo)",
       description: "Porção com 6 unidades. Produto sem modelo 3D: aparece só com foto.",
     });
     expect(await metadataProduto({ params: params({ restaurante: "demo", produto: "pudim" }) })).toEqual({});

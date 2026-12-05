@@ -69,7 +69,7 @@ describe("cardapio-service", () => {
   });
 
   it("busca restaurante pelo slug", async () => {
-    expect((await obterRestaurante("demo"))?.nome).toBe("Restaurante Demonstração");
+    expect((await obterRestaurante("demo"))?.nome).toBe("Restaurante Demonstração (exemplo)");
     expect(await obterRestaurante("nao-existe")).toBeNull();
   });
 

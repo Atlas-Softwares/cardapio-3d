@@ -12,7 +12,8 @@ const CREDITO_ABACATE =
 export const RESTAURANTES_DEMO: readonly Restaurante[] = [
   {
     slug: "demo",
-    nome: "Restaurante Demonstração",
+    // Como os outros dois, o nome avisa que é um cardápio de exemplo (achado O8 do teste 4).
+    nome: "Restaurante Demonstração (exemplo)",
     descricao: "Cardápio de demonstração com pratos em 3D e realidade aumentada.",
     logo: "/modelos/demo/logo.svg",
     tema: { primaria: "#14532d", secundaria: "#f59e0b", fundo: "#fafaf9", texto: "#1c1917" },
