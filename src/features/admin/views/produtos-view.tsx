@@ -3,7 +3,7 @@
 // Produtos do painel (Figma 10:28 e 10:193; docs/DESIGN.md, seção 7): lista com a
 // situação de cada prato e o cadastro em etapas (Foto e dados → Medidas do prato →
 // Modelo 3D → Testar no celular), com confirmação antes de excluir.
-import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Plus, Smartphone, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState, type ComponentType, type FormEvent } from "react";
 
@@ -34,12 +34,22 @@ export type PropsEditorModeloPainel = {
   valor?: Modelo3D;
   /** Atualiza o modelo do rascunho, inclusive quando removido. */
   onChange: (modelo?: Modelo3D) => void;
+  /** Volta à etapa das medidas ("Corrigir as medidas"). */
+  aoCorrigirMedidas?: () => void;
+};
+
+/** Contrato da etapa 4, "Testar no celular". */
+export type PropsTesteModeloPainel = Omit<PropsEditorModeloPainel, "posterUrl" | "aoCorrigirMedidas"> & {
+  /** Se o produto já foi salvo (só então a página pública existe). */
+  publicado: boolean;
 };
 
 /** Entradas de composição da tela de produtos. */
 type PropsProdutos = {
-  /** Editor opcional a ser montado no slot 3D. */
+  /** Editor opcional a ser montado no slot 3D (etapa 3). */
   EditorModelo3D?: ComponentType<PropsEditorModeloPainel>;
+  /** Teste no celular opcional, montado na etapa 4. */
+  TesteModelo3D?: ComponentType<PropsTesteModeloPainel>;
 };
 
 /** Dados usados para preencher o formulário de inclusão ou edição. */
@@ -50,8 +60,12 @@ type PropsFormulario = PropsProdutos & {
   categorias: Categoria[];
   /** Fecha o formulário depois de gravar ou cancelar. */
   concluir: () => void;
-  /** Atualiza a lista após o servidor confirmar a gravação. */
-  salvo: () => void;
+  /** Avisa que o servidor confirmou a gravação; com slug, o produto deve reabrir na etapa 4. */
+  salvo: (testarSlug?: string) => void;
+  /** Etapa aberta ao montar (3 = "Testar no celular", logo depois de salvar). */
+  etapaInicial?: number;
+  /** Mensagem mostrada no topo do formulário (ex.: "Produto salvo."). */
+  aviso?: string;
 };
 
 const camposMedida = [
@@ -61,7 +75,7 @@ const camposMedida = [
 ] as const;
 const medidasVazias: DimensoesFisicas = { larguraCm: 0, profundidadeCm: 0, alturaCm: 0 };
 
-/** As etapas do cadastro; as 3 primeiras são painéis do formulário. */
+/** As 4 etapas do cadastro, cada uma um painel do formulário. */
 const ETAPAS = ["Foto e dados", "Medidas do prato", "Modelo 3D", "Testar no celular"] as const;
 
 /** Mensagem dos campos de medida vazios ou com zero (DESIGN.md, seção 7). */
@@ -79,25 +93,24 @@ function primeiroInvalido(painel: HTMLElement | null): Campo | null {
 
 /** Props do indicador de etapas. */
 type PropsIndicadorEtapas = {
-  /** Etapa aberta (0 a 2). */
+  /** Etapa aberta (0 a 3). */
   atual: number;
   /** Se o produto já foi testado no celular (etapa 4 feita). */
   testado: boolean;
-  /** Vai para uma das 3 primeiras etapas. */
+  /** Vai para uma etapa. */
   irPara: (etapa: number) => void;
 };
 
 /**
  * Indicador "1 Foto e dados · 2 Medidas do prato · 3 Modelo 3D · 4 Testar no celular".
- * As feitas ganham ✓ preenchido; a atual, aro na cor do painel.
- * DECISÃO: o teste no celular ainda mora dentro do editor 3D (etapa 3); aqui a etapa 4
- * só mostra se o teste foi feito, até a branch feat/design-editor-3d separar a tela.
+ * As feitas ganham ✓ preenchido; a atual, aro na cor do painel. A etapa 4 só fica feita
+ * com o teste físico confirmado ("Sim, bateu"), não por ter passado por ela.
  */
 function IndicadorEtapas({ atual, testado, irPara }: PropsIndicadorEtapas) {
   return (
     <ol aria-label="Etapas do produto" className="flex flex-wrap gap-x-5 gap-y-2">
       {ETAPAS.map((rotulo, indice) => {
-        const feita = indice < atual || (indice === 3 && testado);
+        const feita = indice === 3 ? testado : indice < atual;
         const marca = (
           <span
             aria-hidden="true"
@@ -115,23 +128,16 @@ function IndicadorEtapas({ atual, testado, irPara }: PropsIndicadorEtapas) {
         const texto = `${rotulo}${feita ? " (feita)" : ""}`;
         return (
           <li key={rotulo}>
-            {indice < 3 ? (
-              <button
-                type="button"
-                onClick={() => irPara(indice)}
-                aria-current={indice === atual ? "step" : undefined}
-                aria-label={texto}
-                className="inline-flex min-h-toque cursor-pointer items-center gap-2 rounded-full pr-2 aria-[current=step]:font-semibold"
-              >
-                {marca}
-                {rotulo}
-              </button>
-            ) : (
-              <span aria-label={texto} className="inline-flex min-h-toque items-center gap-2 pr-2 text-marca-texto-suave">
-                {marca}
-                {rotulo}
-              </span>
-            )}
+            <button
+              type="button"
+              onClick={() => irPara(indice)}
+              aria-current={indice === atual ? "step" : undefined}
+              aria-label={texto}
+              className="inline-flex min-h-toque cursor-pointer items-center gap-2 rounded-full pr-2 aria-[current=step]:font-semibold"
+            >
+              {marca}
+              {rotulo}
+            </button>
           </li>
         );
       })}
@@ -140,7 +146,7 @@ function IndicadorEtapas({ atual, testado, irPara }: PropsIndicadorEtapas) {
 }
 
 /** Exibe e edita um produto em etapas, mantendo o rascunho do modelo 3D junto ao formulário. */
-function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3D }: PropsFormulario) {
+function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3D, TesteModelo3D, etapaInicial = 0, aviso }: PropsFormulario) {
   const { dados, editar, carregarImagem, salvando } = usePainel();
   const [nome, setNome] = useState(produto?.nome ?? "");
   const [dimensoes, setDimensoes] = useState(produto?.dimensoes ?? medidasVazias);
@@ -148,7 +154,9 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
   const [arquivoFoto, setArquivoFoto] = useState<File>();
   const [modelo, setModelo] = useState(produto?.modelo);
   const [erro, setErro] = useState<string>();
-  const [etapa, setEtapa] = useState(0);
+  const [etapa, setEtapa] = useState(etapaInicial);
+  const formulario = useRef<HTMLFormElement>(null);
+  const testarDepois = useRef(false);
   const titulo = useRef<HTMLHeadingElement>(null);
   const tituloEtapa = useRef<HTMLHeadingElement>(null);
   const paineis = useRef<(HTMLFieldSetElement | null)[]>([]);
@@ -196,11 +204,13 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
   /** Valida e grava os campos do produto e o estado retornado pelo editor 3D. */
   async function salvar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    const testar = testarDepois.current;
+    testarDepois.current = false;
     if (salvando) return;
     // Enter na primeira etapa avança, como "Continuar".
     if (etapa === 0) return irPara(1);
     // Validação manual (noValidate): campos de etapas escondidas não recebem foco.
-    for (let indice = 0; indice < 3; indice += 1) {
+    for (let indice = 0; indice < ETAPAS.length; indice += 1) {
       const campo = primeiroInvalido(paineis.current[indice]);
       if (campo) {
         if (indice === etapa) campo.reportValidity();
@@ -247,7 +257,7 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
       },
     });
     if (falha) setErro(falha);
-    else salvo();
+    else salvo(testar ? produtoSlug : undefined);
   }
 
   return (
@@ -262,7 +272,9 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
       </h2>
       <IndicadorEtapas atual={etapa} testado={modelo?.validacaoEscala === "validada-aparelho"} irPara={irPara} />
 
-      <form className="grid gap-5" onSubmit={salvar} noValidate>
+      {aviso && <p role="status" className={classesPainel.mensagem}>{aviso}</p>}
+
+      <form ref={formulario} className="grid gap-5" onSubmit={salvar} noValidate>
         <fieldset ref={(elemento) => { paineis.current[0] = elemento; }} hidden={etapa !== 0} className={`${classesPainel.secao} ${classesPainel.formulario}`}>
           <legend className="sr-only">Foto e dados</legend>
           {etapa === 0 && <h3 ref={tituloEtapa} tabIndex={-1} className={`${classesPainel.subtitulo} mb-0 outline-none`}>Foto e dados</h3>}
@@ -317,25 +329,40 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
         </fieldset>
 
         {/* O editor 3D traz o próprio título "Modelo 3D": aqui não há outro (achado do teste 2). */}
-        <fieldset ref={(elemento) => { paineis.current[2] = elemento; }} hidden={etapa !== 2} className={classesPainel.secao}>
+        <fieldset ref={(elemento) => { paineis.current[2] = elemento; }} hidden={etapa !== 2} className="min-w-0">
           <legend className="sr-only">Modelo 3D</legend>
           {etapa === 2 && <h3 ref={tituloEtapa} tabIndex={-1} className="sr-only">Etapa 3 de 4</h3>}
           <div data-slot="editor-modelo-3d">{EditorModelo3D &&
             <EditorModelo3D restauranteSlug={restauranteSlug} produtoSlug={produtoSlug} posterUrl={foto?.url}
-              dimensoes={dimensoes} valor={modelo} onChange={setModelo} />}
+              dimensoes={dimensoes} valor={modelo} onChange={setModelo} aoCorrigirMedidas={() => irPara(1)} />}
           </div>
+        </fieldset>
+
+        <fieldset ref={(elemento) => { paineis.current[3] = elemento; }} hidden={etapa !== 3} className="min-w-0">
+          <legend className="sr-only">Testar no celular</legend>
+          {etapa === 3 && <h3 ref={tituloEtapa} tabIndex={-1} className="sr-only">Etapa 4 de 4</h3>}
+          {/* Montado só nesta etapa: o QR é gerado quando a pessoa chega ao teste. */}
+          {etapa === 3 && TesteModelo3D && <TesteModelo3D restauranteSlug={restauranteSlug} produtoSlug={produtoSlug}
+            publicado={Boolean(produto)} dimensoes={dimensoes} valor={modelo} onChange={setModelo} />}
         </fieldset>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           {etapa > 0
             ? <button type="button" className={classesPainel.secundario} onClick={() => irPara(etapa - 1)}>
                 <ArrowLeft aria-hidden="true" className="size-5" />
-                {etapa === 1 ? "Voltar aos dados" : "Voltar às medidas"}
+                {["", "Voltar aos dados", "Voltar às medidas", "Voltar ao modelo 3D"][etapa]}
               </button>
             : <button type="button" className={classesPainel.secundario} disabled={salvando} onClick={concluir}>Fechar formulário</button>}
           <div className={classesPainel.acoes}>
-            {etapa > 0 && <button className={etapa === 1 ? classesPainel.secundario : classesPainel.botao} disabled={salvando}>
+            {etapa > 0 && <button className={etapa === 3 ? classesPainel.botao : classesPainel.secundario} disabled={salvando}>
               {salvando ? "Salvando…" : "Salvar produto"}
+            </button>}
+            {etapa === 2 && <button type="button" className={classesPainel.botao} disabled={salvando} onClick={() => {
+              testarDepois.current = true;
+              formulario.current?.requestSubmit();
+            }}>
+              <Smartphone aria-hidden="true" className="size-5" />
+              Salvar e testar no celular
             </button>}
             {etapa < 2 && <button type="button" className={classesPainel.botao} onClick={() => irPara(etapa + 1)}>
               {etapa === 0 ? "Continuar: medidas" : "Continuar: modelo 3D"}
@@ -350,13 +377,17 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
 }
 
 /** Lista os produtos com a situação e abre o cadastro para inclusão ou edição. */
-export function ProdutosView({ EditorModelo3D }: PropsProdutos) {
+export function ProdutosView({ EditorModelo3D, TesteModelo3D }: PropsProdutos) {
   const { dados, editar, salvando } = usePainel();
   const [selecionado, setSelecionado] = useState<string>();
   const [adicionando, setAdicionando] = useState(false);
   const [mensagem, setMensagem] = useState<{ texto: string; erro?: boolean }>();
+  // Produto salvo por "Salvar e testar no celular": reabre na etapa 4 com a versão do servidor.
+  const [testar, setTestar] = useState<{ slug: string; vez: number }>();
   const { pedido, confirmar, responder } = useConfirmacao();
-  const produto = dados.produtos.find(({ id }) => id === selecionado);
+  const produto = dados.produtos.find(({ id }) => id === selecionado) ??
+    (testar ? dados.produtos.find(({ slug }) => slug === testar.slug) : undefined);
+  const abrindoTeste = Boolean(testar && produto?.slug === testar.slug);
   const resumo = resumoDasSituacoes(dados.produtos);
   const nomeCategoria = new Map(dados.categorias.map(({ slug, nome }) => [slug, nome]));
 
@@ -364,6 +395,15 @@ export function ProdutosView({ EditorModelo3D }: PropsProdutos) {
   function fechar() {
     setSelecionado(undefined);
     setAdicionando(false);
+    setTestar(undefined);
+  }
+
+  /** Depois de gravar: fecha o formulário ou reabre o produto salvo no teste do celular. */
+  function salvo(testarSlug?: string) {
+    fechar();
+    setMensagem({ texto: "Produto salvo." });
+    // A chave muda a cada gravação, para o formulário recomeçar com o que o servidor guardou.
+    if (testarSlug) setTestar((anterior) => ({ slug: testarSlug, vez: (anterior?.vez ?? 0) + 1 }));
   }
 
   /** Pede confirmação e exclui o produto. */
@@ -380,9 +420,10 @@ export function ProdutosView({ EditorModelo3D }: PropsProdutos) {
   }
 
   if (produto || adicionando) {
-    return <FormularioProduto key={produto?.id ?? "novo"} produto={produto}
-      categorias={dados.categorias} EditorModelo3D={EditorModelo3D} concluir={fechar}
-      salvo={() => { fechar(); setMensagem({ texto: "Produto salvo." }); }} />;
+    return <FormularioProduto key={produto ? `${produto.id}:${abrindoTeste ? testar?.vez : 0}` : "novo"} produto={produto}
+      categorias={dados.categorias} EditorModelo3D={EditorModelo3D} TesteModelo3D={TesteModelo3D} concluir={fechar}
+      etapaInicial={abrindoTeste ? 3 : 0} aviso={abrindoTeste ? "Produto salvo. Agora teste no celular." : undefined}
+      salvo={salvo} />;
   }
 
   return <section className="grid gap-6" aria-labelledby="produtos-lista">
@@ -392,7 +433,7 @@ export function ProdutosView({ EditorModelo3D }: PropsProdutos) {
         {resumo && <p className="mt-1 text-marca-texto-suave">{resumo}</p>}
       </div>
       <button className={classesPainel.botao} disabled={dados.categorias.length === 0}
-        onClick={() => { setSelecionado(undefined); setAdicionando(true); setMensagem(undefined); }}>
+        onClick={() => { fechar(); setAdicionando(true); setMensagem(undefined); }}>
         <Plus aria-hidden="true" className="size-5" />
         Novo produto
       </button>
@@ -416,6 +457,7 @@ export function ProdutosView({ EditorModelo3D }: PropsProdutos) {
             <div className={`${classesPainel.acoes} col-start-2 md:col-start-auto`}>
               <button className={classesPainel.secundario} aria-label={`Editar ${item.nome}`} onClick={() => {
                 setAdicionando(false);
+                setTestar(undefined);
                 setSelecionado(item.id);
                 setMensagem(undefined);
               }}>Editar</button>

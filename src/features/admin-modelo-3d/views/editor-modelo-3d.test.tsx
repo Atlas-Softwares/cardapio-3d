@@ -8,10 +8,6 @@ import { EditorModelo3D } from "./editor-modelo-3d";
 
 vi.mock("@google/model-viewer", () => ({}));
 
-const { toDataURL } = vi.hoisted(() => ({
-  toDataURL: vi.fn(async () => "data:image/png;base64,cXI="),
-}));
-vi.mock("qrcode", () => ({ default: { toDataURL } }));
 
 /** Medidas em X, Z e Y da geometria gerada para os testes. */
 const dimensoes = { larguraCm: 28, profundidadeCm: 28, alturaCm: 2.5 };
@@ -45,44 +41,62 @@ function Formulario({ valor, onChange, ...props }: PropsEditorModelo3D) {
   }} />;
 }
 
-it("mostra a tabela do GLB, abre a prévia e só confirma o teste físico por ação manual", async () => {
+it("confere o tamanho em linguagem simples, recolhe os detalhes técnicos e abre a prévia", async () => {
   const onChange = vi.fn();
   render(<Formulario restauranteSlug="demo" dimensoes={dimensoes} onChange={onChange} />);
   expect(screen.getByRole("switch")).toBeDisabled();
-  expect(screen.getByText(/Sem modelo, o produto aparece com a foto/)).toBeVisible();
+  expect(screen.getByText(/Sem modelo, o prato fica no cardápio só com a foto/)).toBeVisible();
+  expect(screen.getByText("A prévia aparece quando você enviar o arquivo 3D.")).toBeVisible();
   enviar("Selecionar arquivo GLB", new File([glb], "prato.glb"));
 
-  expect(await screen.findByText("Escala conferida no arquivo 3D")).toBeVisible();
+  expect(await screen.findByText("O tamanho do arquivo confere")).toBeVisible();
+  expect(screen.getByText(/mesmo tamanho do prato que você cadastrou: 28 × 28 × 2,5 cm\. Falta testar no celular \(etapa 4\)/)).toBeVisible();
+  expect(screen.getByText("prato.glb")).toBeVisible();
+  // Medidas lidas do arquivo, na prévia.
+  const lidas = screen.getByText("Medidas lidas do arquivo 3D.").previousElementSibling as HTMLElement;
+  expect(within(lidas).getAllByRole("definition").map((d) => d.textContent)).toEqual(["28 cm", "28 cm", "2,5 cm"]);
+  // Os números técnicos ficam recolhidos em "Ver detalhes técnicos".
+  const detalhes = screen.getByText("Ver detalhes técnicos").closest("details");
+  expect(detalhes).not.toHaveAttribute("open");
+  fireEvent.click(screen.getByText("Ver detalhes técnicos"));
   const linhas = within(screen.getByRole("table")).getAllByRole("row");
   expect(linhas).toHaveLength(4);
-  expect(within(linhas[3]).getAllByRole("cell").map((celula) => celula.textContent)).toEqual(["2,5", "2,5", "0%"]);
+  expect(within(linhas[3]).getAllByRole("cell").map((celula) => celula.textContent)).toEqual(["2,5 cm", "2,5 cm", "igual · 0%"]);
+  expect(screen.getByText(/Liberado: o tamanho confere/)).toBeVisible();
   expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ glbUrl: expect.stringMatching(/^blob:/), arHabilitado: false }));
 
   fireEvent.click(screen.getByRole("button", { name: "Girar em 3D" }));
   await waitFor(() => expect(document.querySelector("model-viewer"))
     .toHaveAttribute("src", onChange.mock.lastCall?.[0].glbUrl));
 
-  fireEvent.click(screen.getByRole("switch"));
+  const ar = screen.getByRole("switch", { name: "Mostrar “Ver na minha mesa” no cardápio" });
+  fireEvent.click(ar);
   expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ arHabilitado: true }));
-  const confirmar = screen.getByLabelText("Conferi em um celular com um prato real medido");
-  expect(confirmar).not.toBeChecked();
-  fireEvent.click(confirmar);
-  expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ validacaoEscala: "validada-aparelho" }));
-  fireEvent.click(confirmar);
-  expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ validacaoEscala: "validada-arquivo" }));
+  // O teste físico não mora mais aqui: só a etapa 4 marca "Testado no celular".
+  expect(screen.queryByText(/Conferi em um celular/)).not.toBeInTheDocument();
+  expect(onChange).not.toHaveBeenCalledWith(expect.objectContaining({ validacaoEscala: "validada-aparelho" }));
 });
 
-it("recalcula a escala ao mudar medidas cadastradas e desliga AR quando reprovada", async () => {
+it("explica o tamanho diferente, mostra a tabela, oferece as correções e bloqueia o AR", async () => {
   const onChange = vi.fn();
+  const aoCorrigirMedidas = vi.fn();
   const { rerender } = render(<Formulario restauranteSlug="demo" dimensoes={dimensoes} onChange={onChange} />);
   enviar("Selecionar arquivo GLB", new File([glb], "prato.glb"));
-  await screen.findByText("Escala conferida no arquivo 3D");
+  await screen.findByText("O tamanho do arquivo confere");
   fireEvent.click(screen.getByRole("switch"));
-  fireEvent.click(screen.getByLabelText("Conferi em um celular com um prato real medido"));
-  rerender(<Formulario restauranteSlug="demo" dimensoes={{ ...dimensoes, larguraCm: 35 }} onChange={onChange} />);
-  expect(screen.getByText("Escala reprovada")).toBeVisible();
+  rerender(<Formulario restauranteSlug="demo" dimensoes={{ ...dimensoes, larguraCm: 35 }} onChange={onChange}
+    aoCorrigirMedidas={aoCorrigirMedidas} />);
+  expect(screen.getByText("O modelo está menor que o prato")).toBeVisible();
+  expect(screen.getByText(/O arquivo mede 28 cm de largura, mas você cadastrou 35 cm\./)).toBeVisible();
+  // Com o tamanho diferente, a tabela aparece direto (sem "Ver detalhes técnicos").
+  expect(screen.queryByText("Ver detalhes técnicos")).not.toBeInTheDocument();
+  const largura = within(screen.getByRole("table")).getAllByRole("row")[1];
+  expect(within(largura).getAllByRole("cell").map((celula) => celula.textContent)).toEqual(["35 cm", "28 cm", "diferente · 20%"]);
+  fireEvent.click(screen.getByRole("button", { name: "Corrigir as medidas" }));
+  expect(aoCorrigirMedidas).toHaveBeenCalledOnce();
+  expect(screen.getByLabelText("Trocar o arquivo")).toHaveAttribute("type", "file");
   expect(screen.getByRole("switch")).toBeDisabled();
-  expect(screen.getByLabelText("Conferi em um celular com um prato real medido")).toBeDisabled();
+  expect(screen.getByText("Bloqueado até o tamanho conferir. O prato continua no cardápio com a foto.")).toBeVisible();
   expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({
     validacaoEscala: "reprovada", arHabilitado: false,
   }));
@@ -111,8 +125,8 @@ it("valida USDZ opcional, reinicia a conferência na troca de GLB e remove o mod
   const onChange = vi.fn();
   render(<Formulario restauranteSlug="demo" dimensoes={dimensoes} onChange={onChange} />);
   enviar("Selecionar arquivo GLB", new File([glb], "prato.glb"));
-  await screen.findByText("Escala conferida no arquivo 3D");
-  expect(screen.getByText(/iPhone usa um gerado a partir do GLB/)).toBeVisible();
+  await screen.findByText("O tamanho do arquivo confere");
+  expect(screen.getByText(/o iPhone usa um gerado a partir deste/)).toBeVisible();
   enviar("Selecionar USDZ opcional", new File(["texto"], "prato.usdz"));
   expect(await screen.findByRole("alert")).toHaveTextContent("assinatura ZIP");
   enviar("Selecionar USDZ opcional", new File([Uint8Array.of(0x50, 0x4b, 3, 4)], "prato.usdz"));
@@ -120,11 +134,10 @@ it("valida USDZ opcional, reinicia a conferência na troca de GLB e remove o mod
   expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({
     usdzUrl: expect.stringMatching(/^blob:/), validacaoEscala: "pendente",
   }));
-  fireEvent.click(screen.getByLabelText("Conferi em um celular com um prato real medido"));
   fireEvent.click(screen.getByRole("switch"));
   enviar("Trocar arquivo GLB", new File(["erro"], "invalido.glb"));
   expect(await screen.findByRole("alert")).toHaveTextContent("GLB inválido");
-  expect(onChange.mock.lastCall?.[0]).toMatchObject({ arHabilitado: true, validacaoEscala: "validada-aparelho" });
+  expect(onChange.mock.lastCall?.[0]).toMatchObject({ arHabilitado: true, validacaoEscala: "pendente" });
 
   enviar("Trocar arquivo GLB", new File([glb], "novo-prato.glb"));
   expect(await screen.findByText("novo-prato.glb")).toBeVisible();
@@ -140,7 +153,7 @@ it("ignora uma troca que termina depois de remover o modelo", async () => {
   const onChange = vi.fn();
   render(<Formulario restauranteSlug="demo" dimensoes={dimensoes} onChange={onChange} />);
   enviar("Selecionar arquivo GLB", new File([glb], "prato.glb"));
-  await screen.findByText("Escala conferida no arquivo 3D");
+  await screen.findByText("O tamanho do arquivo confere");
 
   const arquivo = new File([glb], "troca.glb");
   const leitura = Promise.withResolvers<ArrayBuffer>();
@@ -160,48 +173,29 @@ it("recupera a medida na mesma sessão e recusa a URL local de outro restaurante
   const onChange = vi.fn<(modelo?: Modelo3D) => void>();
   const { unmount } = render(<Formulario restauranteSlug="demo" dimensoes={dimensoes} onChange={onChange} />);
   enviar("Selecionar arquivo GLB", new File([glb], "prato.glb"));
-  await screen.findByText("Escala conferida no arquivo 3D");
+  await screen.findByText("O tamanho do arquivo confere");
   const valor = onChange.mock.lastCall?.[0];
   unmount();
 
   const { rerender } = render(<EditorModelo3D restauranteSlug="demo" dimensoes={dimensoes} valor={valor} onChange={onChange} />);
-  expect(screen.getByRole("table")).toBeVisible();
+  expect(screen.getByText("O tamanho do arquivo confere")).toBeVisible();
+  expect(screen.getByText("Ver detalhes técnicos")).toBeVisible();
   rerender(<EditorModelo3D restauranteSlug="bistro-aurora" dimensoes={dimensoes} valor={valor} onChange={onChange} />);
   expect(screen.getByText(/expirou ou pertence a outro restaurante/)).toBeVisible();
-  expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  expect(screen.queryByText("O tamanho do arquivo confere")).not.toBeInTheDocument();
   expect(screen.getByRole("switch")).toBeDisabled();
-});
-
-it("gera QR com o link público do produto e apresenta o roteiro físico", async () => {
-  render(<EditorModelo3D restauranteSlug="demo" produtoSlug="prato-referencia" dimensoes={dimensoes} onChange={vi.fn()} />);
-  fireEvent.click(screen.getByText("Testar no celular"));
-  const imagem = await screen.findByAltText("QR Code da página pública do produto");
-  const url = new URL("/demo/prato-referencia", window.location.origin).href;
-  expect(imagem).toHaveAttribute("src", "data:image/png;base64,cXI=");
-  expect(toDataURL).toHaveBeenCalledWith(url, expect.objectContaining({ margin: 4 }));
-  expect(screen.getByRole("link", { name: "Abrir página pública do produto" })).toHaveAttribute("href", url);
-  expect(screen.getByText(/Abra a página pública em HTTPS/)).toBeVisible();
 });
 
 it("remove um USDZ e recupera a conferência do GLB", async () => {
   const onChange = vi.fn();
   render(<Formulario restauranteSlug="demo" dimensoes={dimensoes} onChange={onChange} />);
   enviar("Selecionar arquivo GLB", new File([glb], "prato.glb"));
-  await screen.findByText("Escala conferida no arquivo 3D");
+  await screen.findByText("O tamanho do arquivo confere");
   enviar("Selecionar USDZ opcional", new File([Uint8Array.of(0x50, 0x4b, 3, 4)], "prato.usdz"));
-  await screen.findByText("Escala ainda em conferência");
+  expect(await screen.findByText(/iPhone: prato\.usdz\. A escala do USDZ só é conferida no iPhone/)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Remover USDZ" }));
-  expect(screen.getByText("Escala conferida no arquivo 3D")).toBeVisible();
+  expect(screen.getByText(/Para iPhone \(opcional\)/)).toBeVisible();
   expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ usdzUrl: undefined }));
-});
-
-it("mantém o link público se a geração do QR falhar", async () => {
-  toDataURL.mockRejectedValueOnce(new Error("QR indisponível"));
-  render(<EditorModelo3D restauranteSlug="demo" produtoSlug="prato" dimensoes={dimensoes} onChange={vi.fn()} />);
-  fireEvent.click(screen.getByText("Testar no celular"));
-  expect(await screen.findByText(/QR Code indisponível/)).toBeVisible();
-  expect(screen.getByRole("link", { name: "Abrir página pública do produto" }))
-    .toHaveAttribute("href", new URL("/demo/prato", window.location.origin).href);
 });
 
 it("pede medidas positivas para um GLB e mostra falhas de leitura", async () => {

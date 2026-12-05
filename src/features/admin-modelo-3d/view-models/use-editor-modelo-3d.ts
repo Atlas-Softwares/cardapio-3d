@@ -17,14 +17,16 @@ export function useEditorModelo3D({ restauranteSlug, dimensoes, valor, onChange,
     ? atualizarModelo(valor, dimensoes, glb?.medidas)
     : undefined;
   const conferencia = conferirGlb(glb?.medidas, dimensoes);
-  const motivoAr = !modelo || usdzExpirado
-    ? "Selecione arquivos válidos para habilitar AR."
-    : !medidasValidas(dimensoes)
-      ? "Preencha largura, profundidade e altura com medidas positivas."
-      : modelo.validacaoEscala === "reprovada"
-        ? "Corrija a escala do GLB para habilitar AR."
-        : undefined;
-  const podeConfirmar = Boolean(modelo && !motivoAr);
+  // Por que o "Ver na minha mesa" está bloqueado, em linguagem simples (undefined = liberado).
+  const motivoAr = !modelo
+    ? "Envie o arquivo 3D para liberar. Sem ele, o prato fica no cardápio com a foto."
+    : usdzExpirado
+      ? "Escolha de novo o arquivo do iPhone (.usdz) ou remova-o para liberar."
+      : !medidasValidas(dimensoes)
+        ? "Preencha as medidas do prato na etapa 2 para liberar."
+        : modelo.validacaoEscala === "reprovada"
+          ? "Bloqueado até o tamanho conferir. O prato continua no cardápio com a foto."
+          : undefined;
   const atual = useRef({ modelo, dimensoes, onChange, posterUrl });
 
   useLayoutEffect(() => {
@@ -102,15 +104,9 @@ export function useEditorModelo3D({ restauranteSlug, dimensoes, valor, onChange,
     if (modelo && !motivoAr) onChange({ ...modelo, arHabilitado: habilitado });
   }
 
-  /** Registra ou retira a confirmação expressa do teste físico. */
-  function confirmarAparelho(confirmou: boolean) {
-    if (!modelo || !podeConfirmar) return;
-    const validacaoEscala = confirmou ? "validada-aparelho" : "pendente";
-    onChange(atualizarModelo({ ...modelo, validacaoEscala }, dimensoes, glb?.medidas));
-  }
-
   return {
-    modelo, glb, usdz, glbExpirado, usdzExpirado, conferencia, motivoAr, podeConfirmar,
-    erro, lendo, selecionar, removerModelo, removerUsdz, alterarAr, confirmarAparelho,
+    modelo, glb, usdz, glbExpirado, usdzExpirado, conferencia, motivoAr,
+    medidasPreenchidas: medidasValidas(dimensoes),
+    erro, lendo, selecionar, removerModelo, removerUsdz, alterarAr,
   };
 }

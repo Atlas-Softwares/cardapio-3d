@@ -1,25 +1,36 @@
-import Image from "next/image";
-import { useEffect, useState } from "react";
+"use client";
 
-/** Identificadores usados para montar a URL pública na origem do navegador. */
-type PropsTesteNoCelular = {
-  /** Identificador do restaurante na URL. */
-  restauranteSlug: string;
-  /** Identificador do produto na URL. */
-  produtoSlug?: string;
-};
+// Etapa 4 do produto, "Testar no celular" (Figma 11:249; docs/DESIGN.md, seção 7):
+// os 3 passos, o QR da página pública, o aviso de HTTPS e a pergunta "O tamanho bateu
+// com o prato real?". Só o "Sim, bateu" marca o produto como "Testado no celular".
+import { Camera, Check, Ruler, ScanQrCode, X, type LucideIcon } from "lucide-react";
+import Image from "next/image";
+import { useEffect, useId, useState } from "react";
+
+import { classesPainel as css } from "@/features/admin/views/classes-painel";
+
+import type { PropsTesteNoCelular } from "../models/editor-modelo-3d";
+import { useTesteNoCelular } from "../view-models/use-teste-no-celular";
+import { AvisoStatus } from "./aviso-status";
 
 /** Formato dos identificadores públicos do cardápio. */
 const slugPublico = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** Gera o QR Code do produto no cliente e apresenta o roteiro de teste físico. */
-export function TesteNoCelular({ restauranteSlug, produtoSlug }: PropsTesteNoCelular) {
-  const [qr, setQr] = useState<{ caminho: string; url: string; imagem?: string }>();
-  const caminho = produtoSlug && slugPublico.test(restauranteSlug) && slugPublico.test(produtoSlug)
-    ? `/${restauranteSlug}/${produtoSlug}`
-    : undefined;
-  const qrAtual = qr?.caminho === caminho ? qr : undefined;
+/** Os 3 passos do teste físico. */
+const PASSOS: { Icone: LucideIcon; titulo: string; texto: string }[] = [
+  { Icone: ScanQrCode, titulo: "Abra o prato no celular", texto: "Aponte a câmera do celular para o QR ao lado." },
+  { Icone: Camera, titulo: "Toque em “Ver na minha mesa”", texto: "Aponte para a mesa e coloque o prato virtual." },
+  { Icone: Ruler, titulo: "Compare com o prato real", texto: "Ponha o prato de verdade ao lado. Eles devem ter o mesmo tamanho." },
+];
 
+/** Endereço sem o protocolo, como no Figma ("endereço-do-cardápio/demo/abacate"). */
+function semProtocolo(url: string) {
+  return url.replace(/^https?:\/\//, "");
+}
+
+/** Gera o QR da página pública do produto, só no navegador e só quando há endereço. */
+function useQrDoProduto(caminho?: string) {
+  const [qr, setQr] = useState<{ caminho: string; url: string; imagem?: string }>();
   useEffect(() => {
     if (!caminho) return;
     let ativo = true;
@@ -33,32 +44,99 @@ export function TesteNoCelular({ restauranteSlug, produtoSlug }: PropsTesteNoCel
     });
     return () => { ativo = false; };
   }, [caminho]);
+  return qr?.caminho === caminho ? qr : undefined;
+}
+
+/** Mostra o roteiro do teste físico, o QR e a pergunta final. */
+export function TesteNoCelular(props: PropsTesteNoCelular) {
+  const { restauranteSlug, produtoSlug, publicado } = props;
+  const id = useId();
+  const { motivo, resposta, responder } = useTesteNoCelular(props);
+  const caminho = publicado && produtoSlug && slugPublico.test(restauranteSlug) && slugPublico.test(produtoSlug)
+    ? `/${restauranteSlug}/${produtoSlug}`
+    : undefined;
+  const qr = useQrDoProduto(caminho);
 
   return (
-    <details className="space-y-3 border-t border-stone-300 pt-4">
-      <summary className="cursor-pointer font-semibold focus-visible:outline-2 focus-visible:outline-offset-4">
-        Testar no celular
-      </summary>
-      {qrAtual ? (
-        <div className="space-y-2">
-          {qrAtual.imagem ? (
-            <Image src={qrAtual.imagem} alt="QR Code da página pública do produto" width={180} height={180} unoptimized />
-          ) : <p role="status">QR Code indisponível. Abra o link do produto.</p>}
-          <a href={qrAtual.url} className="break-all underline focus-visible:outline-2">
-            Abrir página pública do produto
-          </a>
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <div className="grid min-w-0 gap-5">
+        <section aria-labelledby={`${id}-passos`} className={`${css.secao} grid gap-4`}>
+          <h3 id={`${id}-passos`} className="text-lg leading-6 font-semibold">Teste com um prato de verdade</h3>
+          <p className="text-marca-texto-suave">Só o celular mostra se o prato aparece no tamanho certo na mesa. Leva 2 minutos.</p>
+          <ol className="grid gap-4">
+            {PASSOS.map(({ Icone, titulo, texto }, indice) => (
+              <li key={titulo} className="flex gap-3">
+                <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-controle bg-marca-superficie-2">
+                  <Icone className="size-5 text-marca-foco" />
+                </span>
+                <div>
+                  <p className="font-semibold">{indice + 1}. {titulo}</p>
+                  <p className="text-sm text-marca-texto-suave">{texto}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section aria-labelledby={`${id}-pergunta`} className={`${css.secao} grid gap-4`}>
+          <h3 id={`${id}-pergunta`} className="text-lg leading-6 font-semibold">O tamanho bateu com o prato real?</h3>
+          <div className={css.acoes}>
+            <button type="button" className={css.botao}
+              aria-pressed={resposta === "sim"} disabled={Boolean(motivo)} onClick={() => responder(true)}>
+              <Check aria-hidden="true" className="size-5" />Sim, bateu
+            </button>
+            <button type="button" className={css.secundario} aria-pressed={resposta === "nao"}
+              disabled={Boolean(motivo)} onClick={() => responder(false)}>
+              <X aria-hidden="true" className="size-5" />Não, ficou diferente
+            </button>
+          </div>
+          <div role="status">
+            {motivo ? <p className={css.mensagem}>{motivo}</p>
+              : resposta === "sim" ? (
+                <AvisoStatus tom="sucesso" titulo="Testado no celular">
+                  Toque em “Salvar produto” para guardar o resultado.
+                </AvisoStatus>
+              ) : resposta === "nao" ? (
+                <AvisoStatus tom="atencao" titulo="Ficou diferente">
+                  O “Ver na minha mesa” foi desligado e o prato continua no cardápio com a foto. Anote quanto
+                  ficou diferente (ex.: “ficou maior”), peça um arquivo corrigido e salve o produto.
+                </AvisoStatus>
+              ) : (
+                <p className={css.mensagem}>
+                  Se ficou diferente, anote quanto (ex.: “ficou maior”) e peça um arquivo corrigido. O prato continua no cardápio com a foto.
+                </p>
+              )}
+          </div>
+        </section>
+      </div>
+
+      <section aria-labelledby={`${id}-qr`} className={`${css.secao} grid justify-items-center gap-4 text-center`}>
+        <h3 id={`${id}-qr`} className="justify-self-start text-lg leading-6 font-semibold">Abra no celular</h3>
+        {qr ? (
+          <>
+            {qr.imagem ? (
+              <Image src={qr.imagem} alt="QR Code da página pública do produto" width={180} height={180} unoptimized
+                className="rounded-controle border border-marca-borda bg-white" />
+            ) : <p role="status" className={css.mensagem}>QR Code indisponível. Abra o link do produto.</p>}
+            <p className="text-sm break-all text-marca-texto-suave">{semProtocolo(qr.url)}</p>
+            <a href={qr.url} target="_blank" rel="noopener noreferrer"
+              className="inline-flex min-h-toque items-center font-semibold underline decoration-marca-foco underline-offset-4">
+              Abrir página pública do produto<span className="sr-only"> (abre em nova aba)</span>
+            </a>
+          </>
+        ) : (
+          <p className={`${css.mensagem} grid min-h-45 place-items-center`}>
+            {caminho ? "Gerando QR Code do produto…"
+              : publicado ? "O QR Code aparece quando o produto tiver um endereço público."
+                : "Salve o produto para gerar o QR Code."}
+          </p>
+        )}
+        <div className="w-full text-left">
+          <AvisoStatus tom="info" titulo="Precisa de HTTPS">
+            A câmera só abre em endereço seguro (https://). No computador não dá para testar.
+          </AvisoStatus>
         </div>
-      ) : (
-        <p className="text-sm">
-          {caminho ? "Gerando QR Code do produto…" : "O QR Code estará disponível quando o produto tiver um endereço público."}
-        </p>
-      )}
-      <ol className="list-decimal space-y-1 pl-5 text-sm">
-        <li>Abra a página pública em HTTPS e confira se ela já usa o arquivo que você quer testar.</li>
-        <li>No Android compatível ou no Safari do iPhone, toque em “Ver na minha mesa” e aponte a câmera para uma mesa.</li>
-        <li>Coloque o modelo sobre a mesa e compare com um prato real medido.</li>
-        <li>Ande em volta para conferir se o modelo permanece no lugar e volte ao cardápio.</li>
-      </ol>
-    </details>
+      </section>
+    </div>
   );
 }
