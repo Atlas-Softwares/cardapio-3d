@@ -28,3 +28,11 @@ npm run start
 Em produção, configure `DATABASE_URL` para um Postgres com o catálogo publicado antes do build. A semente é exclusiva da demonstração local. Ela valida e referencia os modelos de `public/modelos/<slug>/`. Novos arquivos enviados pelo painel usam chaves do armazenamento.
 
 O AR só funciona em HTTPS e num endereço que o celular alcance.
+
+## Segurança do painel e arquivos
+
+- O login reserva a tentativa no banco antes de verificar a senha. Cada janela de 15 minutos permite até cinco tentativas por e-mail e 30 por IP. Ao atingir o limite, o contador fica bloqueado por 15 minutos a partir da última tentativa permitida. Um login bem-sucedido libera o contador do e-mail quando ele não recebeu outra tentativa nesse intervalo.
+- Configure `LOGIN_IP_HEADER` com o nome de um cabeçalho de IP que o proxy confiável sempre sobrescreve com um único IP do cliente. Rejeite acessos diretos ao app que contornem esse proxy. Cabeçalho ausente, IP inválido ou configuração ausente usam um contador compartilhado de IP desconhecido.
+- O Next 16 aceita Server Actions por POST e compara o host de `Origin` com `X-Forwarded-Host` ou `Host`. Uma divergência é rejeitada com a configuração atual, que mantém `serverActions.allowedOrigins` no padrão. O Next permite ausência de `Origin` e emite um aviso. A sessão do painel usa cookies `HttpOnly`, `SameSite=Lax` e `Secure` em produção. O proxy precisa sobrescrever `X-Forwarded-Host` com o host público. Referência local em `node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/serverActions.md`.
+- `/arquivos/[...chave]` implementa GET de leitura. HEAD e OPTIONS, quando respondidos pelo framework, também são operações de leitura. Os uploads usam Server Actions autenticadas.
+- USDZ aceita apenas entradas ZIP armazenadas sem compressão, até 1.024 por pacote, com 15 MB de limite para o arquivo e para a soma do conteúdo descompactado. Os nomes são relativos ao pacote.
