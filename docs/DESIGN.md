@@ -131,7 +131,7 @@ Valores conferidos nas 4 marcas do Figma, onde todo par de texto fica ≥ 4,5:1:
 | 3 | **3D carregando** | O progresso aparece dentro do visualizador e a barra continua disponível. | "Preparando o prato em 3D… 64%" |
 | 4 | **3D pronto** | Aparece uma dica de gesto, que some depois de 4 s ou no primeiro toque. | "Arraste para girar · pince para aproximar" |
 | 5 | **Antes da câmera** | Uma folha "Como funciona", **só na primeira vez** (lembrada no `localStorage`). | título "Ver o prato na sua mesa"; passos "1. Permita a câmera · O celular vai pedir. É só para mostrar o prato." / "2. Aponte para a mesa · Mova o celular devagar até aparecer a marcação." / "3. Toque para colocar o prato · Ele aparece no tamanho real. Ande em volta para ver."; botões "Abrir a câmera" e "Agora não" |
-| 6 | **AR indisponível** | A barra some, o 3D continua e aparece um aviso Info. | "Este celular não abre a câmera em 3D" / "Tudo bem: gire o prato aqui com o dedo e veja o tamanho real abaixo." |
+| 6 | **AR indisponível** | A barra some, o 3D continua e aparece um aviso Info. | "Este aparelho não abre a câmera em 3D" / "Tudo bem: gire o prato aqui com o dedo e veja o tamanho real abaixo." |
 | — | **AR falhou ao abrir** | Mesmo layout da tela 6. | "Não foi possível abrir a câmera" / "Gire o prato aqui com o dedo. Você pode tentar de novo depois." |
 | 7 | **Erro ao carregar** | Aviso de erro e o botão secundário de 52 px. A foto e as medidas continuam. | "Não foi possível carregar o 3D" / "Pode ser a internet. A foto e as medidas continuam aqui." / "Tentar de novo" |
 | 8 | **Busca sem resultado** | Estado vazio com uma saída. | "Nenhum prato com “{busca}”" / "Confira a escrita ou veja o cardápio completo." / "Ver cardápio completo" |
