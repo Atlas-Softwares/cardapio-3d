@@ -60,8 +60,10 @@ describe("layout /[restaurante]", () => {
   });
 
   it("título com o nome do restaurante", async () => {
-    expect(await metadataRestaurante({ params: params({ restaurante: "demo" }) })).toEqual({
+    expect(await metadataRestaurante({ params: params({ restaurante: "demo" }) })).toMatchObject({
       title: "Cardápio — Restaurante Demonstração",
+      description: "Cardápio de demonstração com pratos em 3D e realidade aumentada.",
+      openGraph: { siteName: "Restaurante Demonstração", locale: "pt_BR" },
     });
     expect(await metadataRestaurante({ params: params({ restaurante: "nao-existe" }) })).toEqual({});
   });
@@ -114,8 +116,9 @@ describe("página /[restaurante]/[produto]", () => {
   });
 
   it("título com produto e restaurante", async () => {
-    expect(await metadataProduto({ params: params({ restaurante: "demo", produto: "pao-de-queijo" }) })).toEqual({
+    expect(await metadataProduto({ params: params({ restaurante: "demo", produto: "pao-de-queijo" }) })).toMatchObject({
       title: "Pão de queijo (porção) — Restaurante Demonstração",
+      description: "Porção com 6 unidades. Produto sem modelo 3D: aparece só com foto.",
     });
     expect(await metadataProduto({ params: params({ restaurante: "demo", produto: "pudim" }) })).toEqual({});
   });
