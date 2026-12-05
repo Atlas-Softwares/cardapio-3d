@@ -35,7 +35,7 @@ export function EditorModelo3D(props: PropsEditorModelo3D) {
 /** Cartão com título, no padrão do painel. */
 function Cartao({ titulo, id, children }: { titulo: string; id: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className={`${css.secao} grid gap-4`}>
+    <section aria-labelledby={id} className={`${css.secao} grid grid-cols-1 gap-4 max-sm:p-4`}>
       <h3 id={id} className="text-lg leading-6 font-semibold">{titulo}</h3>
       {children}
     </section>
@@ -48,7 +48,7 @@ function Cartao({ titulo, id, children }: { titulo: string; id: string; children
  */
 function TabelaMedidas({ conferencia }: { conferencia: Conferencia }) {
   return (
-    <table className="w-full text-sm tabular-nums">
+    <table className="w-full table-fixed text-xs wrap-anywhere tabular-nums sm:table-auto sm:text-sm">
       <caption className="mb-2 text-left text-marca-texto-suave">Aceitamos até 2% de diferença em cada medida.</caption>
       <thead className="text-marca-texto-suave">
         <tr className="border-b border-marca-borda">
@@ -66,8 +66,8 @@ function TabelaMedidas({ conferencia }: { conferencia: Conferencia }) {
             <td className={`pr-2 ${aprovado ? "" : "font-bold"}`}>{formatarCm(medidoCm)}</td>
             <td className={aprovado ? "text-marca-texto-suave" : "font-semibold text-status-erro-texto"}>
               <span className="inline-flex items-center gap-1">
-                {aprovado ? <Check aria-hidden="true" className="size-4" /> : <X aria-hidden="true" className="size-4" />}
-                {aprovado ? "igual" : "diferente"} · {formatarPercentual(erroRelativo)}
+                {aprovado ? <Check aria-hidden="true" className="size-4 shrink-0" /> : <X aria-hidden="true" className="size-4 shrink-0" />}
+                <span>{aprovado ? "igual" : "diferente"} · {formatarPercentual(erroRelativo)}</span>
               </span>
             </td>
           </tr>
@@ -104,32 +104,32 @@ function Editor(props: PropsEditorModelo3D) {
   );
 
   return (
-    <div aria-label="Modelo 3D" role="group" className="grid items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-      <div className="grid min-w-0 gap-5">
+    <div aria-label="Modelo 3D" role="group" className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <div className="grid min-w-0 grid-cols-1 gap-5">
         <Cartao titulo="Arquivo 3D do prato" id={`${id}-arquivo`}>
           {modelo ? (
             <div className="flex flex-wrap items-center gap-3 rounded-controle border-2 border-status-sucesso-icone bg-status-sucesso-fundo p-4 text-status-sucesso-texto">
               <Box aria-hidden="true" className="size-6 shrink-0 text-status-sucesso-icone" />
-              <div className="min-w-0 flex-1 break-all">
+              <div className="min-w-0 flex-1 wrap-anywhere">
                 <p className="font-semibold">{vm.glb?.nome ?? "Arquivo 3D salvo"}</p>
                 <p id={`${id}-glb`} className="text-sm">
                   {vm.glb ? `${megabytes.format(vm.glb.arquivo.size / 1_000_000)} MB · enviado agora` : "Já está no cardápio"}
                 </p>
               </div>
-              <label className={`${linkAcao} text-status-sucesso-texto`}>
+              <label className={`${linkAcao} shrink-0 text-status-sucesso-texto`}>
                 Trocar<span className="sr-only"> arquivo GLB</span>
                 {entrada("GLB", `${id}-glb`)}
               </label>
             </div>
           ) : (
-            <div className="grid justify-items-start gap-3 rounded-controle border-2 border-dashed border-marca-borda-campo p-5">
+            <div className="grid justify-items-start gap-3 rounded-controle border-2 border-dashed border-marca-borda-campo p-3 sm:p-5">
               <p id={`${id}-glb`} className="text-sm text-marca-texto-suave">
                 {vm.glbExpirado
                   ? "O arquivo escolhido antes expirou ou pertence a outro restaurante. Escolha o arquivo de novo."
                   : "Arquivo .glb de até 15 MB. Sem modelo, o prato fica no cardápio só com a foto."}
               </p>
               <label className={`${botaoArquivo} ${lendo ? "opacity-60" : ""}`}>
-                <Upload aria-hidden="true" className="size-5" />
+                <Upload aria-hidden="true" className="size-5 shrink-0" />
                 Selecionar arquivo GLB
                 {entrada("GLB", `${id}-glb`)}
               </label>
@@ -138,7 +138,7 @@ function Editor(props: PropsEditorModelo3D) {
 
           {modelo && (
             <div className="grid gap-1 text-sm">
-              <p id={`${id}-usdz`} className="break-words text-marca-texto-suave">
+              <p id={`${id}-usdz`} className="wrap-anywhere text-marca-texto-suave">
                 {vm.usdzExpirado ? "O arquivo do iPhone expirou ou pertence a outro restaurante. Troque ou remova o arquivo."
                   : vm.usdz ? `iPhone: ${vm.usdz.nome}. A escala do USDZ só é conferida no iPhone.`
                     : modelo.usdzUrl ? "iPhone: arquivo .usdz salvo. A escala do USDZ só é conferida no iPhone."
@@ -173,11 +173,11 @@ function Editor(props: PropsEditorModelo3D) {
                 <div className={css.acoes}>
                   {props.aoCorrigirMedidas && (
                     <button type="button" className={css.secundario} onClick={props.aoCorrigirMedidas}>
-                      <Ruler aria-hidden="true" className="size-5" />Corrigir as medidas
+                      <Ruler aria-hidden="true" className="size-5 shrink-0" />Corrigir as medidas
                     </button>
                   )}
                   <label className={`${botaoArquivo} ${lendo ? "opacity-60" : ""}`}>
-                    <Upload aria-hidden="true" className="size-5" />Trocar o arquivo
+                    <Upload aria-hidden="true" className="size-5 shrink-0" />Trocar o arquivo
                     {entrada("GLB")}
                   </label>
                 </div>
@@ -192,12 +192,12 @@ function Editor(props: PropsEditorModelo3D) {
           </Cartao>
         )}
 
-        <section className={`${css.secao} flex items-center justify-between gap-4`}>
+        <section className={`${css.secao} flex items-center justify-between gap-3 max-sm:p-4 sm:gap-4`}>
           <div className="grid gap-1">
             <label htmlFor={`${id}-ar`} className="font-semibold">Mostrar “Ver na minha mesa” no cardápio</label>
             <p id={`${id}-ar-texto`} className={css.mensagem}>{textoAr}</p>
           </div>
-          <span className="relative inline-flex shrink-0">
+          <span className="relative inline-flex min-h-toque shrink-0 items-center">
             <input id={`${id}-ar`} type="checkbox" role="switch" className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
               aria-describedby={`${id}-ar-texto`} checked={arLigado} disabled={Boolean(vm.motivoAr) || lendo}
               onChange={(evento) => vm.alterarAr(evento.currentTarget.checked)} />
@@ -226,7 +226,7 @@ function Editor(props: PropsEditorModelo3D) {
                   {(Object.keys(ABREVIACAO) as (keyof DimensoesFisicas)[]).map((eixo) => (
                     <div key={eixo} className="rounded-controle bg-marca-superficie-2 px-2 py-2.5">
                       <dt className="text-xs text-marca-texto-suave">{ABREVIACAO[eixo]}</dt>
-                      <dd className="text-lg font-bold tabular-nums">{formatarCm(medidasLidas[eixo])}</dd>
+                      <dd className="text-base font-bold wrap-anywhere tabular-nums sm:text-lg">{formatarCm(medidasLidas[eixo])}</dd>
                     </div>
                   ))}
                 </dl>
