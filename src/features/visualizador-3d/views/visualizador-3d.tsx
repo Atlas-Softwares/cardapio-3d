@@ -13,6 +13,7 @@ type PropsVisualizador3D = {
   nome: string;
 };
 
+/** Estilo compartilhado pelas ações do visualizador, com foco visível. */
 const classeBotao = "rounded-md bg-marca-primaria px-4 py-2 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-primaria";
 
 /** Exibe a capa e reinicia o visualizador quando os arquivos ou a permissão mudam. */

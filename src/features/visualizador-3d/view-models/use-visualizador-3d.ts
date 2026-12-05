@@ -7,6 +7,7 @@ type Carga = "capa" | "carregando" | "pronto" | "erro";
 /** Estado da ativação de AR reportado pelo elemento. */
 type Ar = "ar-indisponivel" | "ar-falhou" | "disponivel" | "verificando";
 
+/** Gera um identificador de cache exclusivo a cada nova tentativa de carga. */
 let repeticoes = 0;
 
 /** Carrega o visualizador após a interação e acompanha os eventos do elemento. */
@@ -23,6 +24,14 @@ export function useVisualizador3D(glbUrl: string, arPermitido: boolean) {
 
     let ativo = true;
     let verificacao: ReturnType<typeof setInterval> | undefined;
+    let limiteVerificacao: ReturnType<typeof setTimeout> | undefined;
+
+    /** Encerra a consulta de suporte e cancela seu prazo. */
+    function encerrarVerificacao() {
+      clearInterval(verificacao);
+      clearTimeout(limiteVerificacao);
+      verificacao = undefined;
+    }
 
     /** Atualiza o percentual durante a carga inicial do GLB. */
     function aoProgresso(evento: Event) {
@@ -41,7 +50,7 @@ export function useVisualizador3D(glbUrl: string, arPermitido: boolean) {
     function verificarAr() {
       if (!arPermitido || !elemento?.canActivateAR) return;
       setAr((atual) => atual === "ar-falhou" ? atual : "disponivel");
-      clearInterval(verificacao);
+      encerrarVerificacao();
     }
 
     /** Conclui o carregamento e atualiza o suporte disponível. */
@@ -49,18 +58,22 @@ export function useVisualizador3D(glbUrl: string, arPermitido: boolean) {
       setCarga("pronto");
       verificarAr();
       setAr((atual) => atual === "verificando" ? "ar-indisponivel" : atual);
+      // DECISÃO: aguarda suporte tardio por até 5 segundos após a carga do GLB.
+      if (verificacao !== undefined && limiteVerificacao === undefined) {
+        limiteVerificacao = setTimeout(encerrarVerificacao, 5000);
+      }
     }
 
     /** Mantém a opção de repetir a carga em caso de erro. */
     function aoErro() {
-      clearInterval(verificacao);
+      encerrarVerificacao();
       setCarga("erro");
     }
 
     /** Preserva o 3D após falhas de abertura no visualizador de AR. */
     function aoEstadoAr(evento: Event) {
       if ((evento as CustomEvent<{ status: string }>).detail.status === "failed") {
-        clearInterval(verificacao);
+        encerrarVerificacao();
         setAr("ar-falhou");
       }
     }
@@ -87,7 +100,7 @@ export function useVisualizador3D(glbUrl: string, arPermitido: boolean) {
 
     return () => {
       ativo = false;
-      clearInterval(verificacao);
+      encerrarVerificacao();
       elemento.removeEventListener("progress", aoProgresso);
       elemento.removeEventListener("load", aoCarregar);
       elemento.removeEventListener("error", aoErro);

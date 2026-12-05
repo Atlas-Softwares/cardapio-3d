@@ -37,3 +37,40 @@ it("carrega sob demanda e acompanha progresso, conclusão e falha de AR", async 
   expect(result.current.ar).toBe("ar-falhou");
   expect(result.current.carga).toBe("pronto");
 });
+
+it("encerra a consulta cinco segundos após a carga e preserva o aviso de AR indisponível", async () => {
+  vi.useFakeTimers();
+  try {
+    const { result } = renderHook(() => useVisualizador3D("/prato.glb", true));
+    const elemento = document.createElement("model-viewer");
+    const consultarSuporte = vi.fn(() => false);
+    Object.defineProperty(elemento, "canActivateAR", { get: consultarSuporte });
+    result.current.elementoRef.current = elemento as ModelViewerElement;
+
+    await act(async () => {
+      result.current.carregar();
+    });
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    expect(elemento).toHaveAttribute("src", "/prato.glb");
+
+    act(() => { vi.advanceTimersByTime(6000); });
+    act(() => { elemento.dispatchEvent(new Event("load")); });
+    expect(result.current.ar).toBe("ar-indisponivel");
+
+    consultarSuporte.mockClear();
+    act(() => { vi.advanceTimersByTime(4750); });
+    expect(consultarSuporte).toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(250); });
+
+    consultarSuporte.mockClear();
+    consultarSuporte.mockReturnValue(true);
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(consultarSuporte).not.toHaveBeenCalled();
+    expect(result.current.ar).toBe("ar-indisponivel");
+    expect(result.current.carga).toBe("pronto");
+  } finally {
+    vi.useRealTimers();
+  }
+});
