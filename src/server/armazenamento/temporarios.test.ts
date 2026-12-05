@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const sdk = vi.hoisted(() => {
   class BlobNotFoundError extends Error {}
-  return { BlobNotFoundError, head: vi.fn(), del: vi.fn() };
+  return { BlobNotFoundError, get: vi.fn(), del: vi.fn() };
 });
 vi.mock("@vercel/blob", () => sdk);
 
@@ -14,12 +14,14 @@ import { apagarTemporarios, receberArquivos } from "./temporarios";
 const id = "11111111-1111-4111-8111-111111111111";
 const glb = { temporario: `temporarios/casa-a/${id}.glb`, nome: "prato.glb", tipo: "model/gltf-binary" };
 const foto = { temporario: `temporarios/casa-a/${id}.webp`, nome: "foto.webp", tipo: "image/webp" };
+/** Resultado de get() com um conteúdo do tamanho informado. */
+const encontrado = (tamanho: number, declarado = tamanho) =>
+  ({ statusCode: 200, stream: new Response(new Uint8Array(tamanho).fill(1)).body, blob: { size: declarado } });
 const valor = {} as Extract<EdicaoPainel, { tipo: "produto" }>["valor"];
 
 beforeEach(() => {
-  sdk.head.mockReset().mockImplementation(async (caminho: string) => ({ url: `https://loja.public.blob.vercel-storage.com/${caminho}`, size: 3 }));
+  sdk.get.mockReset().mockImplementation(async () => encontrado(3));
   sdk.del.mockReset().mockResolvedValue(undefined);
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(new Uint8Array([1, 2, 3]))));
 });
 
 describe("receberArquivos", () => {
@@ -30,10 +32,10 @@ describe("receberArquivos", () => {
     if (edicao.tipo !== "produto") throw new Error("tipo");
     expect(edicao.foto).toBeInstanceOf(File);
     expect(edicao.foto?.type).toBe("image/webp");
-    expect(new Uint8Array(await edicao.modelo!.glb!.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
+    expect(new Uint8Array(await edicao.modelo!.glb!.arrayBuffer())).toEqual(new Uint8Array([1, 1, 1]));
     expect(edicao.modelo).toMatchObject({ presente: true, manterUsdz: true, usdz: undefined });
     expect(caminhos).toEqual([foto.temporario, glb.temporario]);
-    expect(sdk.head).toHaveBeenCalledWith(glb.temporario, { token: "token" });
+    expect(sdk.get).toHaveBeenCalledWith(glb.temporario, { access: "private", token: "token", useCache: false });
   });
 
   it("deixa File comum e edições sem arquivo passarem iguais (disco local)", async () => {
@@ -42,7 +44,7 @@ describe("receberArquivos", () => {
     expect((await receberArquivos("casa-a", identidade, undefined)).edicao).toEqual(identidade);
     const categoria = { tipo: "categoria", nome: "Pratos" } as const;
     expect(await receberArquivos("casa-a", categoria, undefined)).toEqual({ edicao: categoria, caminhos: [] });
-    expect(sdk.head).not.toHaveBeenCalled();
+    expect(sdk.get).not.toHaveBeenCalled();
   });
 
   it("recusa referência de outro restaurante, fora do formato ou com URL", async () => {
@@ -55,24 +57,27 @@ describe("receberArquivos", () => {
       await expect(receberArquivos("casa-a", { tipo: "identidade", valor: {} as never, logo: logo as never }, "token"))
         .rejects.toThrow("Envie o arquivo de novo");
     }
-    expect(sdk.head).not.toHaveBeenCalled();
+    expect(sdk.get).not.toHaveBeenCalled();
   });
 
   it("recusa ausente ou grande demais e apaga o que já tinha sido lido", async () => {
-    sdk.head.mockImplementationOnce(async () => ({ url: "https://loja.public.blob.vercel-storage.com/f", size: 3 }))
-      .mockImplementationOnce(async () => ({ url: "https://loja.public.blob.vercel-storage.com/g", size: 16 * 1024 * 1024 }));
+    sdk.get.mockImplementationOnce(async () => encontrado(3)).mockImplementationOnce(async () => encontrado(1, 16 * 1024 * 1024));
     await expect(receberArquivos("casa-a", { tipo: "produto", valor, foto, modelo: { presente: true, glb } }, "token"))
       .rejects.toThrow("Envie o arquivo de novo");
     expect(sdk.del).toHaveBeenCalledWith([foto.temporario, glb.temporario], { token: "token" });
 
-    sdk.head.mockRejectedValueOnce(new sdk.BlobNotFoundError());
-    await expect(receberArquivos("casa-a", { tipo: "produto", valor, foto }, "token")).rejects.toThrow("Envie o arquivo de novo");
-    sdk.head.mockRejectedValueOnce(new Error("rede"));
+    for (const resposta of [
+      () => Promise.reject(new sdk.BlobNotFoundError()),
+      async () => null,
+      async () => ({ statusCode: 304, stream: null, blob: {} }),
+      // O tamanho declarado mente: o limite vale também durante a leitura.
+      async () => encontrado(6 * 1024 * 1024, 10),
+    ]) {
+      sdk.get.mockImplementationOnce(resposta);
+      await expect(receberArquivos("casa-a", { tipo: "produto", valor, foto }, "token")).rejects.toThrow("Envie o arquivo de novo");
+    }
+    sdk.get.mockRejectedValueOnce(new Error("rede"));
     await expect(receberArquivos("casa-a", { tipo: "produto", valor, foto }, "token")).rejects.toThrow("rede");
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 403 })));
-    await expect(receberArquivos("casa-a", { tipo: "produto", valor, foto }, "token")).rejects.toThrow("Envie o arquivo de novo");
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(new Uint8Array(6 * 1024 * 1024))));
-    await expect(receberArquivos("casa-a", { tipo: "produto", valor, foto }, "token")).rejects.toThrow("Envie o arquivo de novo");
   });
 
   it("sem token configurado, recusa a referência", async () => {

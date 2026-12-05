@@ -45,7 +45,7 @@ export function EstatisticasView({ restaurante }: {
   return <section aria-labelledby="titulo-estatisticas" className="grid gap-5">
     <div>
       <h2 id="titulo-estatisticas" ref={titulo} tabIndex={-1} className={css.titulo}>Estatísticas</h2>
-      <p className={`mt-1 ${css.mensagem}`}>Uso do cardápio e do 3D, por dia em UTC.</p>
+      <p className={`mt-1 ${css.mensagem}`}>Uso do cardápio e do 3D, por dia no horário de Brasília.</p>
     </div>
     <fieldset className="grid gap-2">
       <legend className="mb-2 text-sm font-semibold">Período</legend>
@@ -63,8 +63,9 @@ export function EstatisticasView({ restaurante }: {
         <p role="alert" className={css.erro}>Não foi possível carregar as estatísticas.</p>
         <button type="button" className={css.secundario} onClick={vm.tentarNovamente}>Tentar novamente</button>
       </div>}
-      {vm.pratos?.length === 0 && <p role="status" className={css.secao}>Ainda não há dados nesse período.</p>}
-      {vm.totais && !!vm.pratos?.length && <>
+      {vm.pratos?.length === 0 && <p role="status" className={css.secao}>Cadastre pratos para ver as estatísticas.</p>}
+      {vm.semDados && <p role="status" className={css.secao}>Ainda não há dados nesse período.</p>}
+      {vm.totais && !!vm.pratos?.length && !vm.semDados && <>
         <section className={css.secao} aria-labelledby="totais-estatisticas">
           <h3 id="totais-estatisticas" className={css.subtitulo}>Totais dos últimos {vm.periodo} dias</h3>
           <Metricas dados={vm.totais} resumo />
