@@ -1,6 +1,7 @@
 "use server";
 
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { updateTag } from "next/cache";
 import { validarLinkAvaliacao } from "../../features/cardapio/models/avaliacao";
@@ -9,11 +10,15 @@ import { normalizarCor, TEMA_PADRAO } from "../../features/cardapio/models/resta
 import { conferirDimensoes } from "../../features/modelos-3d/models/escala";
 import { LIMITE_GLB_BYTES } from "../../features/modelos-3d/models/arquivo";
 import type { DimensoesFisicas, OrigemModelo, ValidacaoEscala } from "../../shared/types/modelo-3d";
-import { armazenamento } from "../armazenamento/local";
+import { prepararImagem } from "../armazenamento/imagem";
+import { armazenamento, interpretarChave } from "../armazenamento/local";
 import { exigirAdminDe } from "../auth/sessao";
 import { obterBanco } from "../db/cliente";
 import { categorias, modelos3d, produtos, restaurantes } from "../db/schema";
 import { validarUploadGlb, validarUploadUsdz } from "../modelos/validar-upload";
+
+/** Transação comum aos drivers do painel. */
+type Transacao = Parameters<Parameters<Awaited<ReturnType<typeof obterBanco>>["transaction"]>[0]>[0];
 
 /** Campos editáveis de uma categoria. */
 type CategoriaEditavel = Pick<typeof categorias.$inferInsert, "slug" | "nome" | "ordem" | "publicado">;
@@ -57,12 +62,39 @@ function validarMedidas(medidas: DimensoesFisicas) {
 }
 
 /** Restringe as URLs do cadastro a caminhos locais ou HTTPS sem credenciais. */
-function validarUrlImagem(valor: string) {
+function validarUrlImagem(valor: string, restauranteId: string) {
   if (typeof valor !== "string" || /[\\\s]/u.test(valor)) throw new Error("URL de imagem inválida.");
-  if (valor.startsWith("/") && !valor.startsWith("//")) return valor;
+  if (valor.startsWith("/") && !valor.startsWith("//")) {
+    const caminho = new URL(valor, "https://local.invalid").pathname;
+    if (caminho.startsWith("/arquivos/") &&
+        interpretarChave(caminho.slice("/arquivos/".length))?.restauranteId !== restauranteId) {
+      throw new Error("Use arquivos do restaurante ativo.");
+    }
+    return valor;
+  }
   const url = new URL(valor);
   if (url.protocol !== "https:" || url.username || url.password) throw new Error("URL de imagem inválida.");
   return url.href;
+}
+
+/** Troca a posição de duas categorias do mesmo restaurante na mesma transação. */
+export async function moverCategoria(slug: string, id: string, sentido: -1 | 1) {
+  const { restauranteId } = await exigirAdminDe(slug);
+  if (sentido !== -1 && sentido !== 1) throw new Error("Ordem inválida.");
+  await (await obterBanco()).transaction(async (tx) => {
+    const lista = await tx.select().from(categorias).where(eq(categorias.restauranteId, restauranteId))
+      .orderBy(categorias.ordem, categorias.id).for("update");
+    const indice = lista.findIndex((categoria) => categoria.id === id);
+    if (indice < 0) throw new Error("Categoria não encontrada.");
+    const destino = indice + sentido;
+    if (destino < 0 || destino >= lista.length) return;
+    [lista[indice], lista[destino]] = [lista[destino], lista[indice]];
+    for (const [ordem, categoria] of lista.entries()) {
+      if (categoria.ordem !== ordem + 1) await tx.update(categorias).set({ ordem: ordem + 1 })
+        .where(and(eq(categorias.id, categoria.id), eq(categorias.restauranteId, restauranteId)));
+    }
+  });
+  invalidar(slug);
 }
 
 /** Lista o cadastro completo de um restaurante administrado pelo usuário. */
@@ -94,6 +126,9 @@ export async function salvarCategoria(slug: string, entrada: CategoriaEditavel, 
 /** Exclui uma categoria vazia do restaurante autorizado. */
 export async function excluirCategoria(slug: string, id: string) {
   const { restauranteId } = await exigirAdminDe(slug);
+  const [emUso] = await (await obterBanco()).select({ id: produtos.id }).from(produtos)
+    .where(and(eq(produtos.restauranteId, restauranteId), eq(produtos.categoriaId, id))).limit(1);
+  if (emUso) throw new Error("Mova ou exclua os produtos desta categoria antes de removê-la.");
   const [excluida] = await (await obterBanco()).delete(categorias)
     .where(and(eq(categorias.id, id), eq(categorias.restauranteId, restauranteId))).returning();
   if (!excluida) throw new Error("Categoria não encontrada.");
@@ -103,46 +138,48 @@ export async function excluirCategoria(slug: string, id: string) {
 /** Cria ou atualiza um produto, invalidando a escala e desligando AR se as medidas mudarem. */
 export async function salvarProduto(slug: string, entrada: ProdutoEditavel, id?: string) {
   const { restauranteId } = await exigirAdminDe(slug);
+  const produto = await (await obterBanco()).transaction((tx) => gravarProduto(tx, restauranteId, entrada, id));
+  invalidar(slug);
+  return produto;
+}
+
+/** Grava os campos de um produto dentro de uma transação do restaurante. */
+async function gravarProduto(tx: Transacao, restauranteId: string, entrada: ProdutoEditavel, id?: string, novoId?: string) {
   validarSlug(entrada.slug);
   if (!Number.isInteger(entrada.precoCentavos) || entrada.precoCentavos < 0) throw new Error("Preço inválido.");
   const medidas = entrada.dimensoes;
   if (medidas) validarMedidas(medidas);
   const valores = {
     categoriaId: entrada.categoriaId, slug: entrada.slug, nome: entrada.nome, descricao: entrada.descricao,
-    precoCentavos: entrada.precoCentavos, fotoUrl: validarUrlImagem(entrada.fotoUrl), fotoDescricao: entrada.fotoDescricao,
+    precoCentavos: entrada.precoCentavos, fotoUrl: validarUrlImagem(entrada.fotoUrl, restauranteId), fotoDescricao: entrada.fotoDescricao,
     fotoIlustrativa: entrada.fotoIlustrativa, publicado: entrada.publicado,
     larguraCm: medidas === undefined ? undefined : medidas?.larguraCm ?? null,
     profundidadeCm: medidas === undefined ? undefined : medidas?.profundidadeCm ?? null,
     alturaCm: medidas === undefined ? undefined : medidas?.alturaCm ?? null,
   };
-  const banco = await obterBanco();
-  const produto = await banco.transaction(async (tx) => {
-    const [categoria] = await tx.select({ id: categorias.id }).from(categorias)
-      .where(and(eq(categorias.id, valores.categoriaId), eq(categorias.restauranteId, restauranteId)));
-    if (!categoria) throw new Error("Categoria não encontrada.");
-    if (id === undefined) {
-      const [criado] = await tx.insert(produtos).values({ ...valores, restauranteId }).returning();
-      return criado;
+  const [categoria] = await tx.select({ id: categorias.id }).from(categorias)
+    .where(and(eq(categorias.id, valores.categoriaId), eq(categorias.restauranteId, restauranteId)));
+  if (!categoria) throw new Error("Categoria não encontrada.");
+  if (id === undefined) {
+    const [criado] = await tx.insert(produtos).values({ ...valores, restauranteId, id: novoId }).returning();
+    return criado;
+  }
+  const filtro = and(eq(produtos.id, id), eq(produtos.restauranteId, restauranteId));
+  const [atual] = await tx.select().from(produtos).where(filtro).for("update");
+  if (!atual) throw new Error("Produto não encontrado.");
+  const [salvo] = await tx.update(produtos).set(valores).where(filtro).returning();
+  if (atual.larguraCm !== salvo.larguraCm || atual.profundidadeCm !== salvo.profundidadeCm || atual.alturaCm !== salvo.alturaCm) {
+    const filtroModelo = and(eq(modelos3d.produtoId, id), eq(modelos3d.restauranteId, restauranteId));
+    const [modelo] = await tx.select().from(modelos3d).where(filtroModelo);
+    if (modelo) {
+      const validacao = medidas ? conferirDimensoes(modelo.medidasArquivo, medidas).status : "pendente";
+      await tx.update(modelos3d).set({
+        validacaoEscala: validacao === "validada-arquivo" && modelo.usdzChave ? "pendente" : validacao,
+        validadoAparelhoPor: null, validadoAparelhoEm: null, arHabilitado: false, atualizadoEm: new Date(),
+      }).where(filtroModelo);
     }
-    const filtro = and(eq(produtos.id, id), eq(produtos.restauranteId, restauranteId));
-    const [atual] = await tx.select().from(produtos).where(filtro).for("update");
-    if (!atual) throw new Error("Produto não encontrado.");
-    const [salvo] = await tx.update(produtos).set(valores).where(filtro).returning();
-    if (atual.larguraCm !== salvo.larguraCm || atual.profundidadeCm !== salvo.profundidadeCm || atual.alturaCm !== salvo.alturaCm) {
-      const filtroModelo = and(eq(modelos3d.produtoId, id), eq(modelos3d.restauranteId, restauranteId));
-      const [modelo] = await tx.select().from(modelos3d).where(filtroModelo);
-      if (modelo) {
-        const validacao = medidas ? conferirDimensoes(modelo.medidasArquivo, medidas).status : "pendente";
-        await tx.update(modelos3d).set({
-          validacaoEscala: validacao === "validada-arquivo" && modelo.usdzChave ? "pendente" : validacao,
-          validadoAparelhoPor: null, validadoAparelhoEm: null, arHabilitado: false, atualizadoEm: new Date(),
-        }).where(filtroModelo);
-      }
-    }
-    return salvo;
-  });
-  invalidar(slug);
-  return produto;
+  }
+  return salvo;
 }
 
 /** Exclui o produto e retira as referências públicas aos arquivos associados. */
@@ -155,7 +192,7 @@ export async function excluirProduto(slug: string, id: string) {
 }
 
 /** Atualiza a identidade e valida o link de avaliação no servidor. */
-export async function salvarIdentidade(slug: string, entrada: IdentidadeEditavel) {
+export async function salvarIdentidade(slug: string, entrada: IdentidadeEditavel, logo?: File) {
   const { restauranteId } = await exigirAdminDe(slug);
   const avaliacaoGoogleUrl = validarLinkAvaliacao(entrada.avaliacaoGoogleUrl);
   if (entrada.avaliacaoGoogleUrl !== null && !avaliacaoGoogleUrl) throw new Error("Informe um link HTTPS de avaliação do Google.");
@@ -165,8 +202,10 @@ export async function salvarIdentidade(slug: string, entrada: IdentidadeEditavel
     fundo: normalizarCor(entrada.tema.fundo, TEMA_PADRAO.fundo),
     texto: normalizarCor(entrada.tema.texto, TEMA_PADRAO.texto),
   };
+  const logoUrl = logo ? armazenamento.url(await armazenamento.salvar(restauranteId, restauranteId, "webp", await prepararImagem(logo)))
+    : validarUrlImagem(entrada.logoUrl, restauranteId);
   await (await obterBanco()).update(restaurantes).set({
-    nome: entrada.nome, logoUrl: validarUrlImagem(entrada.logoUrl), tema, avaliacaoGoogleUrl, publicado: entrada.publicado,
+    nome: entrada.nome, logoUrl, tema, avaliacaoGoogleUrl, publicado: entrada.publicado,
   }).where(eq(restaurantes.id, restauranteId));
   invalidar(slug);
   updateTag("restaurantes");
@@ -188,6 +227,108 @@ type ModeloEditavel = {
   credito?: string;
 };
 
+/** Alteração explícita de arquivos ou opções na ficha do produto. */
+type EdicaoModelo = {
+  /** Sem modelo, o cadastro perde a referência anterior. */
+  presente: boolean;
+  /** GLB selecionado para substituição. */
+  glb?: File;
+  /** USDZ selecionado para substituição. */
+  usdz?: File;
+  /** Conserva o USDZ atual se outro arquivo não foi selecionado. */
+  manterUsdz?: boolean;
+  /** Pede a ativação de AR após a validação. */
+  arHabilitado?: boolean;
+  /** Confirmação expressa de teste físico. */
+  confirmarAparelho?: boolean;
+  /** Origem inicial do novo modelo. */
+  origem?: OrigemModelo;
+  /** Crédito de um novo modelo. */
+  credito?: string;
+};
+
+/** Arquivos enviados junto da edição de produto. */
+type ArquivosProduto = {
+  /** Nova foto de capa. */
+  foto?: File;
+  /** Mudança do modelo ou de suas opções. */
+  modelo?: EdicaoModelo;
+};
+
+/** Lê arquivos enviados com limite individual antes de abrir a transação. */
+async function lerArquivoModelo(arquivo?: File) {
+  if (arquivo === undefined) return undefined;
+  if (!(arquivo instanceof Blob) || arquivo.size === 0 || arquivo.size > LIMITE_GLB_BYTES) {
+    throw new Error("Envie GLB e USDZ com até 15 MB por arquivo.");
+  }
+  return new Uint8Array(await arquivo.arrayBuffer());
+}
+
+/** Persiste a ficha e as referências de seus arquivos na mesma transação. */
+export async function salvarProdutoComArquivos(slug: string, entrada: ProdutoEditavel, arquivos: ArquivosProduto, id?: string) {
+  const { restauranteId, usuarioId } = await exigirAdminDe(slug);
+  const destino = id ?? randomUUID();
+  const [imagem, glb, usdz] = await Promise.all([
+    arquivos.foto ? prepararImagem(arquivos.foto) : undefined,
+    lerArquivoModelo(arquivos.modelo?.glb),
+    lerArquivoModelo(arquivos.modelo?.usdz),
+  ]);
+  if (usdz) validarUploadUsdz(usdz);
+  await (await obterBanco()).transaction(async (tx) => {
+    if (id !== undefined) {
+      const [atual] = await tx.select({ id: produtos.id }).from(produtos)
+        .where(and(eq(produtos.id, id), eq(produtos.restauranteId, restauranteId))).for("update");
+      if (!atual) throw new Error("Produto não encontrado.");
+    }
+    const fotoUrl = imagem ? armazenamento.url(await armazenamento.salvar(restauranteId, destino, "webp", imagem)) : entrada.fotoUrl;
+    const salvo = await gravarProduto(tx, restauranteId, { ...entrada, fotoUrl }, id, destino);
+    if (arquivos.modelo) {
+      await gravarModeloDaFicha(tx, restauranteId, usuarioId, salvo, arquivos.modelo, glb, usdz);
+    }
+  });
+  invalidar(slug);
+}
+
+/** Atualiza o modelo e trata confirmações de escala somente com as medidas validadas no servidor. */
+async function gravarModeloDaFicha(
+  tx: Transacao, restauranteId: string, usuarioId: string, produto: typeof produtos.$inferSelect,
+  edicao: EdicaoModelo, glb?: Uint8Array, usdz?: Uint8Array,
+) {
+  const filtro = and(eq(modelos3d.produtoId, produto.id), eq(modelos3d.restauranteId, restauranteId));
+  if (!edicao.presente) {
+    await tx.delete(modelos3d).where(filtro);
+    return;
+  }
+  const [anterior] = await tx.select().from(modelos3d).where(filtro);
+  if (!glb && !anterior) throw new Error("Envie o GLB do produto.");
+  const { larguraCm, profundidadeCm, alturaCm } = produto;
+  if (larguraCm === null || profundidadeCm === null || alturaCm === null) throw new Error("Cadastre as medidas do produto.");
+  const dimensoes = { larguraCm, profundidadeCm, alturaCm };
+  const medidasArquivo = glb ? (await validarUploadGlb(glb, dimensoes)).medidasArquivo : anterior.medidasArquivo;
+  const resultado = conferirDimensoes(medidasArquivo, dimensoes).status;
+  const usdzExistente = edicao.manterUsdz ? anterior?.usdzChave : undefined;
+  const temUsdz = Boolean(usdz || usdzExistente);
+  const confirmado = edicao.confirmarAparelho === true && resultado === "validada-arquivo";
+  if (edicao.confirmarAparelho && !confirmado) throw new Error("O GLB precisa ser compatível com as medidas cadastradas.");
+  const validacaoEscala: ValidacaoEscala = confirmado ? "validada-aparelho" :
+    temUsdz && resultado === "validada-arquivo" ? "pendente" : resultado;
+  const arHabilitado = edicao.arHabilitado === true &&
+    (validacaoEscala === "validada-arquivo" || validacaoEscala === "validada-aparelho");
+  const glbChave = glb ? await armazenamento.salvar(restauranteId, produto.id, "glb", glb) : anterior.glbChave;
+  const usdzChave = usdz ? await armazenamento.salvar(restauranteId, produto.id, "usdz", usdz) : usdzExistente ?? null;
+  const agora = new Date();
+  const mesmoArquivoConfirmado = confirmado && !glb && !usdz && usdzChave === anterior?.usdzChave;
+  const valores = {
+    glbChave, usdzChave, posterUrl: produto.fotoUrl, medidasArquivo, validacaoEscala, arHabilitado,
+    origem: edicao.origem ?? anterior?.origem ?? "restaurante" as const, credito: edicao.credito ?? anterior?.credito ?? null,
+    validadoAparelhoPor: confirmado ? mesmoArquivoConfirmado && anterior?.validadoAparelhoPor || usuarioId : null,
+    validadoAparelhoEm: confirmado ? mesmoArquivoConfirmado && anterior?.validadoAparelhoEm || agora : null,
+    atualizadoEm: agora,
+  };
+  await tx.insert(modelos3d).values({ ...valores, restauranteId, produtoId: produto.id })
+    .onConflictDoUpdate({ target: modelos3d.produtoId, set: valores, setWhere: eq(modelos3d.restauranteId, restauranteId) });
+}
+
 /** Publica arquivos validados pelo servidor e reinicia a auditoria do modelo substituído. */
 export async function salvarModelo(slug: string, produtoId: string, entrada: ModeloEditavel) {
   const { restauranteId } = await exigirAdminDe(slug);
@@ -197,7 +338,7 @@ export async function salvarModelo(slug: string, produtoId: string, entrada: Mod
   }
   const glb = new Uint8Array(await entrada.glb.arrayBuffer());
   const usdz = entrada.usdz && new Uint8Array(await entrada.usdz.arrayBuffer());
-  const posterUrl = validarUrlImagem(entrada.posterUrl);
+  const posterUrl = validarUrlImagem(entrada.posterUrl, restauranteId);
   if (usdz) validarUploadUsdz(usdz);
   const banco = await obterBanco();
   await banco.transaction(async (tx) => {

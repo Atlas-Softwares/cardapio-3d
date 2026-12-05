@@ -1,6 +1,9 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { obterDadosPainel } from "../services/dados-iniciais";
+import { TEMA_PADRAO } from "@/features/cardapio/models/restaurante";
+import { guardarArquivo } from "@/features/admin-modelo-3d/services/arquivos-sessao";
+import type { DadosPainel } from "../models/painel";
+import { editarPainel } from "../services/acoes-painel";
 import { EntrarView } from "./entrar-view";
 import { PainelView } from "./painel-view";
 import type { PropsEditorModeloPainel } from "./produtos-view";
@@ -9,23 +12,35 @@ vi.mock("../services/acoes-sessao", () => ({
   entrarNoPainel: async () => "E-mail ou senha inválidos.",
   sairDoPainel: async () => {},
 }));
+vi.mock("../services/acoes-painel", () => ({ editarPainel: vi.fn() }));
 
-const usuario = { restauranteSlug: "demo" };
+const base: DadosPainel = {
+  restaurante: { slug: "demo", nome: "Casa de teste", logo: "", tema: TEMA_PADRAO },
+  categorias: [
+    { id: "pratos-id", slug: "pratos", restauranteSlug: "demo", nome: "Pratos", ordem: 1 },
+    { id: "bebidas-id", slug: "bebidas", restauranteSlug: "demo", nome: "Bebidas", ordem: 2 },
+  ],
+  produtos: [],
+};
 
-beforeEach(() => localStorage.clear());
-afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => {
+  localStorage.clear();
+  vi.mocked(editarPainel).mockReset();
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+});
+afterEach(() => vi.restoreAllMocks());
 
 /** Simula um editor integrado que devolve um modelo para ser guardado no produto. */
 function EditorTeste({ dimensoes, valor, restauranteSlug, onChange }: PropsEditorModeloPainel) {
   return <button type="button" onClick={() => onChange({
-    glbUrl: "blob:editor-glb",
+    glbUrl: guardarArquivo(restauranteSlug, new File(["GLB de teste"], "modelo.glb"), dimensoes),
     posterUrl: `/modelos/${restauranteSlug}/foto-abacate.svg`,
     dimensoes, origem: "demonstrativo", validacaoEscala: "validada-arquivo", arHabilitado: false,
   })} data-modelo-url={valor?.glbUrl}>{valor ? "Modelo recebido" : "Anexar modelo"}</button>;
 }
 
 describe("telas do painel", () => {
-  it("renderiza classes de estilo no login e nos controles das três seções", async () => {
+  it("renderiza classes de estilo no login e nos controles das três seções", () => {
     const login = render(<EntrarView />);
     for (const elemento of [
       screen.getByRole("main"), screen.getByRole("heading", { name: "Entrar no painel" }),
@@ -35,8 +50,7 @@ describe("telas do painel", () => {
     }
     login.unmount();
 
-    const base = await obterDadosPainel(usuario, "demo");
-    render(<PainelView usuario={usuario} base={base} EditorModelo3D={EditorTeste} />);
+    render(<PainelView base={base} EditorModelo3D={EditorTeste} />);
     for (const elemento of [
       screen.getByRole("main"), screen.getByRole("navigation", { name: "Seções do painel" }),
       screen.getByRole("button", { name: "Identidade" }), screen.getByLabelText("Nome do restaurante"),
@@ -53,16 +67,23 @@ describe("telas do painel", () => {
   });
 
   it("mostra os campos e o erro de autenticação", async () => {
+    localStorage.setItem("cardapio3d:painel:v1:demo", "dados antigos");
+    localStorage.setItem("outra-feature", "preservar");
     render(<EntrarView />);
     fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: "admin@demo.example" } });
     fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "incorreta" } });
     fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("E-mail ou senha inválidos.");
+    expect(screen.getByLabelText("E-mail")).toHaveValue("admin@demo.example");
+    expect(screen.getByLabelText("Senha")).toHaveValue("");
+    expect(localStorage.getItem("cardapio3d:painel:v1:demo")).toBeNull();
+    expect(localStorage.getItem("outra-feature")).toBe("preservar");
   });
 
   it("atualiza a prévia, alerta de contraste e valida o QR de avaliação", async () => {
-    const base = await obterDadosPainel(usuario, "demo");
-    render(<PainelView usuario={usuario} base={base} />);
+    vi.mocked(editarPainel).mockResolvedValueOnce({ erro: "Informe um link HTTPS de avaliação do Google." })
+      .mockResolvedValueOnce({ dados: { ...base, restaurante: { ...base.restaurante, nome: "Mesa Verde" } } });
+    render(<PainelView base={base} />);
     fireEvent.change(screen.getByLabelText("Nome do restaurante"), { target: { value: "Mesa Verde" } });
     expect(within(screen.getByRole("region", { name: "Prévia do cardápio" })).getByText("Mesa Verde")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Texto"), { target: { value: base.restaurante.tema.fundo } });
@@ -71,16 +92,15 @@ describe("telas do painel", () => {
     fireEvent.change(link, { target: { value: "http://g.page/r/exemplo/review" } });
     expect(screen.queryByRole("img", { name: "QR Code de avaliação" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Salvar identidade" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Informe um link HTTPS");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Informe um link HTTPS");
     fireEvent.change(link, { target: { value: "https://g.page/r/exemplo/review" } });
     expect(await screen.findByRole("img", { name: "QR Code de avaliação" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Salvar identidade" }));
-    expect(screen.getByRole("heading", { name: "Mesa Verde" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Mesa Verde" })).toBeInTheDocument();
   });
 
-  it("usa o editor de modelo 3D real no formulário do produto quando nenhum é informado", async () => {
-    const base = await obterDadosPainel(usuario, "demo");
-    const view = render(<PainelView usuario={usuario} base={base} />);
+  it("usa o editor de modelo 3D real no formulário do produto quando nenhum é informado", () => {
+    const view = render(<PainelView base={base} />);
     fireEvent.click(screen.getByRole("button", { name: "Produtos" }));
     fireEvent.click(screen.getByRole("button", { name: "Novo produto" }));
     const slot = view.container.querySelector('[data-slot="editor-modelo-3d"]') as HTMLElement;
@@ -88,27 +108,43 @@ describe("telas do painel", () => {
   });
 
   it("cria, reordena, edita e exclui uma categoria", async () => {
-    const base = await obterDadosPainel(usuario, "demo");
-    render(<PainelView usuario={usuario} base={base} />);
+    const [pratos, bebidas] = base.categorias;
+    const doces = { id: "doces-id", restauranteSlug: "demo", slug: "doces", nome: "Doces", ordem: 3 };
+    vi.mocked(editarPainel)
+      .mockResolvedValueOnce({ dados: { ...base, categorias: [pratos, bebidas, doces] } })
+      .mockResolvedValueOnce({ dados: { ...base, categorias: [pratos, { ...doces, ordem: 2 }, { ...bebidas, ordem: 3 }] } })
+      .mockResolvedValueOnce({ dados: { ...base, categorias: [...base.categorias, { ...doces, nome: "Sobremesas" }] } })
+      .mockResolvedValueOnce({ dados: base });
+    render(<PainelView base={base} />);
     fireEvent.click(screen.getByRole("button", { name: "Categorias" }));
     const nome = screen.getByLabelText("Nome da categoria");
     const salvar = screen.getByRole("button", { name: "Salvar categoria" });
     fireEvent.change(nome, { target: { value: "Doces" } });
     fireEvent.click(salvar);
-    fireEvent.click(screen.getByRole("button", { name: "Subir Doces" }));
-    expect(screen.getAllByRole("listitem").at(-2)).toHaveTextContent("Doces");
+    fireEvent.click(await screen.findByRole("button", { name: "Subir Doces" }));
+    await waitFor(() => expect(screen.getAllByRole("listitem").at(-2)).toHaveTextContent("Doces"));
     fireEvent.click(screen.getByRole("button", { name: "Editar Doces" }));
     fireEvent.change(nome, { target: { value: "Sobremesas" } });
     fireEvent.click(salvar);
-    fireEvent.click(screen.getByRole("button", { name: "Excluir Sobremesas" }));
-    expect(screen.queryByText("Sobremesas")).not.toBeInTheDocument();
+    const excluir = await screen.findByRole("button", { name: "Excluir Sobremesas" });
+    vi.mocked(window.confirm).mockReturnValueOnce(false);
+    fireEvent.click(excluir);
+    expect(editarPainel).toHaveBeenCalledTimes(3);
+    fireEvent.click(excluir);
+    expect(await screen.findByText("Categoria excluída.")).toBeInTheDocument();
+    expect(editarPainel).toHaveBeenLastCalledWith("demo", { tipo: "excluir-categoria", id: doces.id });
   });
 
-  it("cadastra produto com foto e dimensões e devolve o modelo ao reabrir o editor", async () => {
-    const lerBlob = vi.fn(async () => ({ ok: true, blob: async () => new Blob(["modelo de teste"]) }));
-    vi.stubGlobal("fetch", lerBlob);
-    const base = await obterDadosPainel(usuario, "demo");
-    const view = render(<PainelView usuario={usuario} base={base} EditorModelo3D={EditorTeste} />);
+  it("envia a foto e o GLB e usa o status do modelo devolvido pelo servidor", async () => {
+    const foto = { url: "/arquivos/foto.webp", descricao: "Salada", ilustrativa: false };
+    const dimensoes = { larguraCm: 20, profundidadeCm: 18, alturaCm: 4.5 };
+    vi.mocked(editarPainel).mockResolvedValueOnce({ dados: { ...base, produtos: [{
+      id: "salada-id", slug: "salada", restauranteSlug: "demo", categoriaSlug: "pratos",
+      nome: "Salada", descricao: "Salada da casa", precoCentavos: 1290, foto, dimensoes,
+      modelo: { glbUrl: "/arquivos/modelo.glb", posterUrl: foto.url, dimensoes,
+        validacaoEscala: "reprovada", arHabilitado: false, origem: "restaurante" },
+    }] } }).mockResolvedValueOnce({ dados: base });
+    const view = render(<PainelView base={base} EditorModelo3D={EditorTeste} />);
     fireEvent.click(screen.getByRole("button", { name: "Produtos" }));
     fireEvent.click(screen.getByRole("button", { name: "Novo produto" }));
     expect(view.container.querySelector('[data-slot="editor-modelo-3d"]')).toBeInTheDocument();
@@ -123,12 +159,19 @@ describe("telas do painel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Anexar modelo" }));
     fireEvent.click(screen.getByRole("button", { name: "Salvar produto" }));
     fireEvent.click(await screen.findByRole("button", { name: "Editar Salada" }));
-    expect(lerBlob).toHaveBeenCalledWith("blob:editor-glb");
-    expect(screen.getByRole("button", { name: "Modelo recebido" })).toHaveAttribute("data-modelo-url", expect.stringMatching(/^blob:teste-/));
-    expect(localStorage.getItem("cardapio3d:painel:v1:demo")).not.toContain("blob:");
+    expect(editarPainel).toHaveBeenCalledWith("demo", expect.objectContaining({
+      tipo: "produto", foto: expect.objectContaining({ name: "capa.png" }),
+      modelo: expect.objectContaining({ glb: expect.objectContaining({ name: "modelo.glb" }) }),
+    }));
+    expect(screen.getByText("Escala reprovada")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Modelo recebido" })).toHaveAttribute("data-modelo-url", "/arquivos/modelo.glb");
+    expect(localStorage.getItem("cardapio3d:painel:v1:demo")).toBeNull();
     expect(screen.getByLabelText("Altura (cm)")).toHaveValue(4.5);
-    expect(screen.getByRole("img", { name: "Salada" })).toHaveAttribute("src", expect.stringContaining("blob:"));
+    expect(screen.getByRole("img", { name: "Salada" })).toHaveAttribute("src", "/arquivos/foto.webp");
+    vi.mocked(window.confirm).mockReturnValueOnce(false);
     fireEvent.click(screen.getByRole("button", { name: "Excluir Salada" }));
-    expect(screen.queryByRole("button", { name: "Editar Salada" })).not.toBeInTheDocument();
+    expect(editarPainel).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Excluir Salada" }));
+    expect(await screen.findByText("Produto excluído.")).toBeInTheDocument();
   });
 });

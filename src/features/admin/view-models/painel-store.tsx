@@ -1,126 +1,97 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { Modelo3D } from "@/shared/types/modelo-3d";
-import type { DadosPainel, UsuarioPainel } from "../models/painel";
-import { aplicarEdicao, type EdicaoPainel } from "../services/edicoes-painel";
-import { gravarStorePainel, lerStorePainel } from "../services/store-painel";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { limparArquivosSessao } from "@/features/admin-modelo-3d/services/arquivos-sessao";
+import type { DadosPainel, EdicaoPainel } from "../models/painel";
+import { editarPainel } from "../services/acoes-painel";
 
-/** Dados e operações disponíveis às telas do painel. */
+/** Dados carregados do banco e rascunhos temporários da aba. */
 type StorePainel = {
-  /** Estado do restaurante em edição. */
+  /** Último estado confirmado pelo servidor. */
   dados: DadosPainel;
-  /** Aplica uma edição e devolve a mensagem de erro ou uma confirmação vazia. */
-  editar: (edicao: EdicaoPainel) => string | undefined;
-  /** Cria uma URL de objeto durante a sessão. */
+  /** Envia uma edição para o restaurante ativo. */
+  editar: (edicao: EdicaoPainel) => Promise<string | undefined>;
+  /** Cria a prévia de um arquivo selecionado. */
   carregarImagem: (arquivo: File) => string;
-  /** Mantém no painel os arquivos do modelo antes de desmontar o editor. */
-  reterModelo: (modelo: Modelo3D) => Promise<Modelo3D>;
-  /** Indica que a edição só está disponível na aba atual. */
-  somenteNestaSessao: boolean;
+  /** Identifica uma gravação em andamento. */
+  salvando: boolean;
 };
 
-/** Entradas para criar o store de um restaurante. */
+/** Entradas do painel autenticado. */
 type PropsStore = {
-  /** Conta autenticada no servidor. */
-  usuario: UsuarioPainel;
-  /** Estado publicado que serve de ponto de partida. */
+  /** Cadastro inicial autorizado. */
   base: DadosPainel;
-  /** Telas que recebem a edição local. */
+  /** Conteúdo da administração. */
   children: ReactNode;
 };
 
 const ContextoPainel = createContext<StorePainel | null>(null);
 
-/** A disponibilidade do navegador muda somente durante a hidratação. */
-function inscreverNavegador() {
-  return () => {};
-}
-
-/** Disponibiliza o store depois da hidratação, com escopo por restaurante. */
-export function PainelProvider(props: PropsStore) {
-  const hidratado = useSyncExternalStore(inscreverNavegador, () => true, () => false);
-  return hidratado
-    ? <StoreLocal key={props.usuario.restauranteSlug} {...props} />
-    : <p role="status">Carregando edições neste navegador…</p>;
-}
-
-/** Mantém os arquivos em memória e persiste as demais alterações após cada operação. */
-function StoreLocal({ usuario, base, children }: PropsStore) {
-  const { restauranteSlug } = usuario;
-  const [dados, setDados] = useState(() => {
+/** Apaga as cópias criadas pela versão anterior em qualquer passagem pelo painel. */
+export function useLimparDadosLocaisAntigos() {
+  useEffect(() => {
     try {
-      return lerStorePainel(usuario, restauranteSlug, base, window.localStorage);
+      const storage = window.localStorage;
+      for (let indice = storage.length - 1; indice >= 0; indice--) {
+        const chave = storage.key(indice);
+        if (chave?.startsWith("cardapio3d:painel:v1:")) storage.removeItem(chave);
+      }
     } catch {
-      return base;
+      // O painel funciona mesmo com o armazenamento do navegador bloqueado.
     }
-  });
-  const [somenteNestaSessao, setSomenteNestaSessao] = useState(false);
+  }, []);
+}
+
+/** Mantém o resultado confirmado e revoga prévias locais ao sair ou trocar de restaurante. */
+export function PainelProvider({ base, children }: PropsStore) {
+  const [atualizado, setAtualizado] = useState<DadosPainel>();
+  const [salvando, setSalvando] = useState(false);
+  const ocupado = useRef(false);
   const urls = useRef(new Set<string>());
-  const dadosAtuais = useRef(dados);
+  const slug = base.restaurante.slug;
+  useLimparDadosLocaisAntigos();
 
   useEffect(() => {
     const arquivos = urls.current;
     return () => {
+      limparArquivosSessao(slug);
       for (const url of arquivos) URL.revokeObjectURL(url);
       arquivos.clear();
     };
-  }, []);
+  }, [slug]);
 
-  /** Aplica CRUD e atualiza a cópia persistida se o navegador permitir. */
-  function editar(edicao: EdicaoPainel) {
-    let alterado: DadosPainel;
+  /** Envia a mutação e atualiza a tela com o resultado autorizado do banco. */
+  async function editar(edicao: EdicaoPainel) {
+    if (ocupado.current) return "Aguarde a alteração anterior terminar.";
+    ocupado.current = true;
+    setSalvando(true);
     try {
-      alterado = aplicarEdicao(usuario, restauranteSlug, dadosAtuais.current, edicao);
-    } catch (erro) {
-      return erro instanceof Error ? erro.message : "A edição não pôde ser salva.";
-    }
-    dadosAtuais.current = alterado;
-    setDados(alterado);
-    try {
-      gravarStorePainel(usuario, restauranteSlug, alterado, base, window.localStorage);
-      setSomenteNestaSessao(false);
+      const resultado = await editarPainel(slug, edicao);
+      if (resultado.dados) setAtualizado(resultado.dados);
+      return resultado.erro;
     } catch {
-      setSomenteNestaSessao(true);
+      return "Não foi possível salvar. Confira a conexão e o tamanho dos arquivos.";
+    } finally {
+      ocupado.current = false;
+      setSalvando(false);
     }
   }
 
-  /** Cria e registra uma URL de objeto de propriedade do painel. */
-  function registrarArquivo(arquivo: Blob) {
+  /** Cria uma prévia da imagem que será enviada ao servidor. */
+  function carregarImagem(arquivo: File) {
     const url = URL.createObjectURL(arquivo);
     urls.current.add(url);
     return url;
   }
 
-  /** Copia um arquivo do editor, que pode revogar sua própria URL ao fechar. */
-  async function lerArquivoDoEditor(url?: string) {
-    if (!url?.startsWith("blob:") || urls.current.has(url)) return undefined;
-    const resposta = await fetch(url);
-    if (!resposta.ok) throw new Error("Arquivo do editor indisponível.");
-    return resposta.blob();
-  }
-
-  /** Retém os arquivos temporários do editor pelo tempo de vida do painel. */
-  async function reterModelo(modelo: Modelo3D): Promise<Modelo3D> {
-    const [glb, poster, usdz] = await Promise.all([
-      lerArquivoDoEditor(modelo.glbUrl), lerArquivoDoEditor(modelo.posterUrl), lerArquivoDoEditor(modelo.usdzUrl),
-    ]);
-    return {
-      ...modelo,
-      glbUrl: glb ? registrarArquivo(glb) : modelo.glbUrl,
-      posterUrl: poster ? registrarArquivo(poster) : modelo.posterUrl,
-      usdzUrl: usdz ? registrarArquivo(usdz) : modelo.usdzUrl,
-    };
-  }
-
-  return <ContextoPainel.Provider value={{ dados, editar, carregarImagem: registrarArquivo, reterModelo, somenteNestaSessao }}>
+  return <ContextoPainel.Provider value={{ dados: atualizado ?? base, editar, carregarImagem, salvando }}>
     {children}
   </ContextoPainel.Provider>;
 }
 
-/** Lê o store do restaurante que envolve a tela atual. */
+/** Lê o cadastro e as operações do restaurante ativo. */
 export function usePainel() {
   const store = useContext(ContextoPainel);
-  if (!store) throw new Error("O editor precisa do store do painel.");
+  if (!store) throw new Error("O editor precisa do contexto do painel.");
   return store;
 }

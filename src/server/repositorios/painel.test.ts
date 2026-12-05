@@ -5,13 +5,19 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { eq } from "drizzle-orm";
 import { updateTag } from "next/cache";
+import { NextRequest } from "next/server";
+import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "../../app/arquivos/[...chave]/route";
+import { editarPainel } from "../../features/admin/services/acoes-painel";
+import { entrarNoPainel, sairDoPainel } from "../../features/admin/services/acoes-sessao";
+import { proxy } from "../../proxy";
 import { TEMA_PADRAO } from "../../features/cardapio/models/restaurante";
 import { interpretarChave } from "../armazenamento/local";
 import { arquivoPublicado } from "../armazenamento/publicacao";
 import { entrar } from "../auth/login";
 import { criarSessao, encerrarSessao, lerSessao } from "../auth/sessao";
+import { COOKIE_SESSAO } from "../auth/sessao";
 import { gerarHashSenha, verificarSenha } from "../auth/senha";
 import { fecharBanco, obterBanco } from "../db/cliente";
 import { categorias, membros, modelos3d, produtos, restaurantes, sessoes, usuarios } from "../db/schema";
@@ -32,6 +38,8 @@ vi.mock("next/headers", () => ({
   }),
 }));
 vi.mock("next/cache", () => ({ cacheTag: vi.fn(), updateTag: vi.fn() }));
+const navega = vi.hoisted(() => ({ redirect: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect: navega.redirect }));
 
 const disco = vi.hoisted(() => ({ raiz: "" }));
 vi.mock("../armazenamento/local", async (carregarOriginal) => {
@@ -116,6 +124,26 @@ describe("sessão e senha", () => {
     await expect(lerSessao()).resolves.toBeNull();
   });
 
+  it("integra login e logout do painel ao proxy e à sessão ativa do banco", async () => {
+    const entrada = new NextRequest("https://cardapio.test/painel/entrar");
+    expect((await proxy(entrada)).headers.get("x-middleware-next")).toBe("1");
+    const formulario = new FormData();
+    formulario.set("email", "admin@casa-a.test");
+    formulario.set("senha", "incorreta");
+    await expect(entrarNoPainel("", formulario)).resolves.toBe("E-mail ou senha inválidos.");
+    expect(cookie.valor).toBeUndefined();
+    formulario.set("senha", senha);
+    await entrarNoPainel("", formulario);
+    const requisicao = new NextRequest("https://cardapio.test/painel", {
+      headers: { cookie: `${COOKIE_SESSAO}=${cookie.valor}` },
+    });
+    expect(navega.redirect).toHaveBeenCalledWith("/painel");
+    expect((await proxy(requisicao)).headers.get("x-middleware-next")).toBe("1");
+    await sairDoPainel();
+    expect(navega.redirect).toHaveBeenCalledWith("/painel/entrar");
+    expect((await proxy(requisicao)).headers.get("location")).toBe("https://cardapio.test/painel/entrar");
+  });
+
   it("limita a sexta tentativa de login por e-mail", async () => {
     for (let tentativa = 0; tentativa < 5; tentativa++) {
       await expect(entrar("inexistente@casa-a.test", senha)).rejects.toThrow(/credenciais/i);
@@ -182,8 +210,58 @@ describe("painel", () => {
 
     await salvarProduto("casa-a", { ...produto, publicado: false }, produtoA);
     await expect(arquivoPublicado(chave)).resolves.toBeNull();
+    const previa = await GET(requisicao, contexto);
+    expect(previa.status).toBe(200);
+    expect(previa.headers.get("Cache-Control")).toBe("private, no-store");
+    const token = cookie.valor;
+    cookie.valor = undefined;
     expect((await GET(requisicao, contexto)).status).toBe(404);
+    cookie.valor = token;
     await salvarProduto("casa-a", { ...produto, publicado: true }, produtoA);
+  });
+});
+
+describe("ações integradas do painel", () => {
+  it("rejeita edição fora do restaurante e faz CRUD de categoria no banco", async () => {
+    await criarSessao(adminA);
+    await expect(editarPainel("casa-b", { tipo: "categoria", nome: "Extra" })).resolves.toMatchObject({ erro: "Acesso administrativo negado." });
+    const criada = await editarPainel("casa-a", { tipo: "categoria", nome: "Extra" });
+    const categoria = criada.dados?.categorias.find(({ slug }) => slug === "extra");
+    expect(categoria?.nome).toBe("Extra");
+    const movida = await editarPainel("casa-a", { tipo: "ordenar-categoria", id: categoria!.id, sentido: -1 });
+    expect(movida.dados?.categorias.at(-2)?.id).toBe(categoria?.id);
+    const renomeada = await editarPainel("casa-a", { tipo: "categoria", id: categoria!.id, nome: "Extra nova" });
+    expect(renomeada.dados?.categorias.find(({ id }) => id === categoria!.id)?.nome).toBe("Extra nova");
+    const excluida = await editarPainel("casa-a", { tipo: "excluir-categoria", id: categoria!.id });
+    expect(excluida.dados?.categorias.some(({ id }) => id === categoria!.id)).toBe(false);
+  });
+
+  it("grava a capa e o GLB validados, desfaz uma edição inválida e permite remover o modelo", async () => {
+    await criarSessao(adminA);
+    const foto = new File([Uint8Array.from(await sharp({
+      create: { width: 8, height: 8, channels: 3, background: "#446644" },
+    }).png().toBuffer())], "capa.png");
+    const glb = new File([Uint8Array.from(await readFile("public/modelos/demo/prato-teste-28cm.glb"))], "prato.glb");
+    const valor = {
+      restauranteSlug: "casa-a", categoriaSlug: "pratos", slug: "produto-integrado", nome: "Produto integrado",
+      descricao: "Cadastro de teste", precoCentavos: 100, foto: { url: "", descricao: "", ilustrativa: false },
+      dimensoes: { larguraCm: 28, profundidadeCm: 28, alturaCm: 2.5 },
+    };
+    const salvo = await editarPainel("casa-a", { tipo: "produto", valor, foto, modelo: { presente: true, glb, arHabilitado: true } });
+    const produto = salvo.dados?.produtos.find(({ slug }) => slug === "produto-integrado");
+    expect(produto?.modelo).toMatchObject({ validacaoEscala: "validada-arquivo", arHabilitado: true });
+    expect(produto?.foto.url).toMatch(/^\/arquivos\/.+\.webp$/);
+    const id = produto!.id;
+    const invalido = await editarPainel("casa-a", {
+      tipo: "produto", id, valor: { ...valor, nome: "Falha de upload" },
+      modelo: { presente: true, glb: new File(["inválido"], "quebrado.glb") },
+    });
+    expect(invalido.erro).toMatch(/GLB inválido/);
+    await expect(obterProduto("casa-a", "produto-integrado")).resolves.toMatchObject({ nome: "Produto integrado" });
+    const removido = await editarPainel("casa-a", { tipo: "produto", id, valor, modelo: { presente: false } });
+    expect(removido.dados?.produtos.find((item) => item.id === id)?.modelo).toBeUndefined();
+    await editarPainel("casa-a", { tipo: "excluir-produto", id });
+    await expect(obterProduto("casa-a", "produto-integrado")).resolves.toBeNull();
   });
 });
 

@@ -38,8 +38,9 @@ function MatrizQr({ link }: { /** Link HTTPS do Google. */ link: string }) {
 
 /** Edita identidade, cores e link de avaliação com prévia instantânea do tema. */
 export function IdentidadeView() {
-  const { dados, editar, carregarImagem } = usePainel();
+  const { dados, editar, carregarImagem, salvando } = usePainel();
   const [rascunho, setRascunho] = useState(dados.restaurante);
+  const [logo, setLogo] = useState<File>();
   const [resultado, setResultado] = useState<{ erro?: string }>();
   const linkDigitado = rascunho.avaliacaoGoogleUrl ?? "";
   const link = validarLinkAvaliacao(linkDigitado);
@@ -47,9 +48,10 @@ export function IdentidadeView() {
   const contraste = contrasteDoTema(rascunho.tema);
 
   /** Confere e salva a identidade no store local. */
-  function salvar(evento: FormEvent<HTMLFormElement>) {
+  async function salvar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    setResultado({ erro: editar({ tipo: "identidade", valor: rascunho }) });
+    const erro = await editar({ tipo: "identidade", valor: rascunho, logo });
+    setResultado({ erro });
   }
 
   return <div className={classesPainel.colunas}>
@@ -61,9 +63,12 @@ export function IdentidadeView() {
             onChange={(evento) => setRascunho({ ...rascunho, nome: evento.target.value })} />
         </label>
         <label className={classesPainel.rotulo}>Logo
-          <input className={classesPainel.arquivo} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={(evento) => {
+          <input className={classesPainel.arquivo} type="file" accept="image/png,image/jpeg,image/webp" onChange={(evento) => {
             const arquivo = evento.target.files?.[0];
-            if (arquivo) setRascunho({ ...rascunho, logo: carregarImagem(arquivo) });
+            if (arquivo) {
+              setLogo(arquivo);
+              setRascunho({ ...rascunho, logo: carregarImagem(arquivo) });
+            }
           }} />
         </label>
         <fieldset>
@@ -81,10 +86,10 @@ export function IdentidadeView() {
         <p id="link-google-ajuda" className={linkDigitado && !link ? classesPainel.erro : classesPainel.mensagem}>
           {linkDigitado && !link ? "Use um endereço HTTPS do Google." : "O link é opcional."}
         </p>
-        <button className={classesPainel.botao}>Salvar identidade</button>
+        <button className={classesPainel.botao} disabled={salvando}>Salvar identidade</button>
         {resultado && (resultado.erro
           ? <p role="alert" className={classesPainel.erro}>{resultado.erro}</p>
-          : <p role="status">Identidade salva neste painel.</p>)}
+          : <p role="status">Identidade salva.</p>)}
       </form>
     </section>
     <section className={classesPainel.secao} aria-labelledby="previa-titulo">
