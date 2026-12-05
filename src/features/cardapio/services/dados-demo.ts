@@ -57,12 +57,11 @@ export const PRODUTOS_DEMO: readonly Produto[] = [
     },
     modelo: {
       glbUrl: "/modelos/demo/prato-teste-28cm.glb",
-      // DECISÃO: a capa do modelo usa a ilustração deste cardápio até o preparo dos
-      // modelos entregar /modelos/demo/<nome>-capa.*; o maestro troca na integração.
+      // DECISÃO: a capa do modelo é a foto do produto (ESCOPO item 5: "foto de capa").
       posterUrl: "/modelos/demo/foto-prato-referencia.svg",
       dimensoes: { larguraCm: 28, profundidadeCm: 28, alturaCm: 2.5 },
-      // Nada foi medido em aparelho ainda; o preparo dos modelos atualiza este estado.
-      validacaoEscala: "pendente",
+      // Conferido no arquivo (npm run modelos:validar); falta o teste em celular com prato real.
+      validacaoEscala: "validada-arquivo",
       arHabilitado: true,
       origem: "modelagem",
       credito: "Recurso de teste gerado para o projeto (não é um prato do cardápio).",
@@ -85,10 +84,9 @@ export const PRODUTOS_DEMO: readonly Produto[] = [
     modelo: {
       glbUrl: "/modelos/demo/abacate.glb",
       posterUrl: "/modelos/demo/foto-abacate.svg",
-      // Medidas provisórias: trocar pelas de public/modelos/demo/medidas.json
-      // quando o preparo dos modelos (Codex #2) entregar a calibração.
-      dimensoes: { larguraCm: 10, profundidadeCm: 7, alturaCm: 4 },
-      validacaoEscala: "pendente",
+      // Medidas calibradas no arquivo (public/modelos/demo/medidas.json).
+      dimensoes: { larguraCm: 10, profundidadeCm: 6.8, alturaCm: 4.4 },
+      validacaoEscala: "validada-arquivo",
       arHabilitado: true,
       origem: "demonstrativo",
       credito: CREDITO_ABACATE,

@@ -4,6 +4,8 @@ import { ArrowLeft } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
+import { Visualizador3D } from "@/features/visualizador-3d/views/visualizador-3d";
+
 import type { DetalheProdutoViewModel, ModeloProdutoViewModel } from "../view-models/produto-view-model";
 
 /** Props da página do produto. */
@@ -28,25 +30,10 @@ function SecaoModelo({ nome, modelo }: SecaoModeloProps) {
         Veja em 3D
       </h2>
 
-      {/*
-        PONTO DE ENCAIXE DO VISUALIZADOR 3D (feat/visualizador-ar).
-        O maestro troca o conteúdo deste div pelo componente Visualizador3D, passando
-        `modelo.modelo` (Modelo3D: glbUrl, usdzUrl, posterUrl, dimensoes, arHabilitado),
-        `modelo.arDisponivel` e o nome do produto. Até lá mostra só a capa do modelo,
-        que também é o que deve aparecer antes do GLB carregar (docs/ESCOPO.md, item 6).
-      */}
-      <div
-        data-slot="visualizador-3d"
-        data-glb={modelo.modelo.glbUrl}
-        className="relative aspect-square w-full overflow-hidden rounded-xl bg-marca-texto/5"
-      >
-        <Image
-          src={modelo.modelo.posterUrl}
-          alt={`Capa do modelo 3D: ${nome}`}
-          width={400}
-          height={300}
-          className="h-full w-full object-contain"
-        />
+      {/* Visualizador 3D + AR (features/visualizador-3d): mostra a capa primeiro e só
+          baixa o GLB quando o cliente toca em "Ver em 3D" (docs/ESCOPO.md, item 6). */}
+      <div data-slot="visualizador-3d" data-glb={modelo.modelo.glbUrl}>
+        <Visualizador3D modelo={modelo.modelo} nome={nome} />
       </div>
 
       <div>

@@ -91,7 +91,7 @@ describe("montarDetalheProduto", () => {
       { rotulo: "Profundidade", valor: "28 cm" },
       { rotulo: "Altura", valor: "2,5 cm" },
     ]);
-    expect(detalhe.modelo?.situacaoEscala).toBe("Escala ainda em conferência");
+    expect(detalhe.modelo?.situacaoEscala).toBe("Escala conferida no arquivo 3D");
     expect(detalhe.modelo?.arDisponivel).toBe(true);
     expect(detalhe.modelo?.demonstrativo).toBe(false);
   });

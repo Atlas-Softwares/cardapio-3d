@@ -98,10 +98,12 @@ describe("ProdutoView", () => {
     const slot = document.querySelector('[data-slot="visualizador-3d"]');
     expect(slot).toBeInTheDocument();
     expect(slot).toHaveAttribute("data-glb", "/modelos/demo/prato-teste-28cm.glb");
+    // O visualizador começa pela capa e só carrega o GLB quando o cliente pede.
+    expect(screen.getByRole("button", { name: "Ver em 3D" })).toBeInTheDocument();
 
     expect(screen.getByText("Largura").nextElementSibling).toHaveTextContent("28 cm");
     expect(screen.getByText("Altura").nextElementSibling).toHaveTextContent("2,5 cm");
-    expect(screen.getByText(/Escala ainda em conferência/)).toBeInTheDocument();
+    expect(screen.getByText(/Escala conferida no arquivo 3D/)).toBeInTheDocument();
   });
 
   it("modelo demonstrativo mostra o aviso e o crédito", () => {
