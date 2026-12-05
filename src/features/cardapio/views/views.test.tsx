@@ -1,5 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { CATEGORIAS_DEMO, PRODUTOS_DEMO, RESTAURANTES_DEMO } from "../services/dados-demo";
 import { montarCardapio } from "../view-models/cardapio-view-model";
@@ -10,6 +10,8 @@ import { CardapioView } from "./cardapio-view";
 import { ListaRestaurantesView } from "./lista-restaurantes-view";
 import { ProdutoView } from "./produto-view";
 import { TemaRestaurante } from "./tema-restaurante";
+
+afterEach(() => window.history.replaceState(null, "", "/"));
 
 /** Busca um produto da demo pelo slug. */
 function produtoDemo(slug: string) {
@@ -34,7 +36,9 @@ describe("CabecalhoRestaurante", () => {
     // O QR abre um diálogo (detalhes em qr-avaliacao.test.tsx); o link fica dentro dele.
     const qr = screen.getByRole("button", { name: "Avalie no Google" });
     expect(within(qr).getByTestId("qr")).toBeInTheDocument();
-    const link = screen.getByRole("link", { name: /Abrir avaliação no Google/, hidden: true });
+    expect(screen.getAllByTestId("qr")).toHaveLength(1);
+    fireEvent.click(qr);
+    const link = screen.getByRole("link", { name: /Abrir avaliação no Google/ });
     expect(link).toHaveAttribute("href", "https://g.page/r/abc/review");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
@@ -94,7 +98,7 @@ describe("ProdutoView", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Prato de referência — teste de escala" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Voltar ao cardápio" })).toHaveAttribute(
       "href",
-      "/demo#categoria-teste-de-escala",
+      "/demo#produto-prato-referencia-28cm",
     );
     expect(screen.getByText("Imagem ilustrativa")).toBeInTheDocument();
 
@@ -109,6 +113,14 @@ describe("ProdutoView", () => {
     expect(screen.getByText("Largura").nextElementSibling).toHaveTextContent("28 cm");
     expect(screen.getByText("Altura").nextElementSibling).toHaveTextContent("2,5 cm");
     expect(screen.getByText(/Escala conferida no arquivo 3D/)).toBeInTheDocument();
+  });
+
+  it("volta ao card do produto preservando a busca e o filtro 3D", () => {
+    window.history.replaceState(null, "", "/demo/abacate-demonstrativo?q=Abacate&3d=1");
+    render(<ProdutoView produto={montarDetalheProduto("demo", produtoDemo("abacate-demonstrativo"))} />);
+    expect(screen.getByRole("link", { name: "Voltar ao cardápio" })).toHaveAttribute(
+      "href", "/demo?q=Abacate&3d=1#produto-abacate-demonstrativo",
+    );
   });
 
   it("modelo demonstrativo mostra o aviso e o crédito", () => {

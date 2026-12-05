@@ -10,8 +10,12 @@ import { FotoEmTransicao } from "./transicoes-cardapio";
 type CardProdutoProps = {
   /** Dados prontos do produto. */
   produto: CardProdutoViewModel;
+  /** Link com os filtros atuais para restaurar a lista na volta. */
+  href?: string;
   /** Carrega a foto já (cards visíveis ao abrir a página); os demais ficam lazy. */
   prioritario?: boolean;
+  /** Dá prioridade de rede à primeira foto da lista. */
+  primeiraFoto?: boolean;
 };
 
 /**
@@ -31,10 +35,11 @@ function Selo3D() {
  * Card inteiro clicável (mín. 120 px de altura): foto de 112 px à esquerda; nome em
  * até 2 linhas, descrição em 1, preço e o selo à direita.
  */
-export function CardProduto({ produto, prioritario = false }: CardProdutoProps) {
+export function CardProduto({ produto, href = produto.href, prioritario = false, primeiraFoto = false }: CardProdutoProps) {
   return (
     <Link
-      href={produto.href}
+      href={href}
+      prefetch={href === produto.href ? undefined : false}
       transitionTypes={["abrir-produto"]}
       className="flex min-h-30 overflow-hidden rounded-cartao border border-marca-borda bg-marca-superficie shadow-cartao focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"
     >
@@ -45,6 +50,7 @@ export function CardProduto({ produto, prioritario = false }: CardProdutoProps) 
             alt={produto.foto.descricao}
             fill
             loading={prioritario ? "eager" : "lazy"}
+            fetchPriority={primeiraFoto ? "high" : undefined}
             // A foto ocupa sempre 112 px de largura (w-28), em qualquer tela.
             sizes="112px"
             className="object-cover"

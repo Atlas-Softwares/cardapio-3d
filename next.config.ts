@@ -24,7 +24,11 @@ const nextConfig: NextConfig = {
   },
   /** Aplica os headers de segurança em todas as rotas. */
   async headers() {
-    return [{ source: "/:path*", headers: montarCabecalhosSeguranca(process.env.NODE_ENV) }];
+    return [
+      { source: "/:path*", headers: montarCabecalhosSeguranca(process.env.NODE_ENV) },
+      // DECISÃO: os modelos estáticos têm nomes estáveis, então o cache tem validade limitada.
+      { source: "/modelos/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=3600" }] },
+    ];
   },
 };
 

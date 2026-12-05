@@ -2,11 +2,10 @@
 
 import { useDeferredValue, useRef, useState, ViewTransition, type FormEvent } from "react";
 import { ordenarCategorias } from "@/features/cardapio/models/categoria";
-import { useConfirmacao } from "../view-models/use-confirmacao";
+import { DialogoConfirmacao, useConfirmacao } from "../view-models/use-confirmacao";
 import { usePainel } from "../view-models/painel-store";
 import type { EdicaoPainel } from "../models/painel";
 import { classesPainel } from "./classes-painel";
-import { DialogoConfirmacao } from "./dialogo-confirmacao";
 
 /** Edita, remove e reposiciona categorias na ordem em que aparecem. */
 export function CategoriasView() {

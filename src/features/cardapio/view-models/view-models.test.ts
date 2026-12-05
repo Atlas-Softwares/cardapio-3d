@@ -85,7 +85,7 @@ describe("montarCardapio", () => {
 describe("montarDetalheProduto", () => {
   it("produto com modelo traz medidas, situação da escala e link de volta à categoria", () => {
     const detalhe = montarDetalheProduto("demo", produtoDemo("prato-referencia-28cm"));
-    expect(detalhe.hrefVoltar).toBe("/demo#categoria-teste-de-escala");
+    expect(detalhe.hrefVoltar).toBe("/demo#produto-prato-referencia-28cm");
     expect(detalhe.modelo?.resumoMedidas).toBe("28 × 28 × 2,5 cm");
     expect(detalhe.modelo?.medidas).toEqual([
       { rotulo: "Largura", valor: "28 cm" },

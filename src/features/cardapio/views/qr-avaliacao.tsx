@@ -21,7 +21,7 @@ type QrAvaliacaoProps = {
  * dar acesso à página de origem (noopener noreferrer).
  */
 export function QrAvaliacao({ avaliacao }: QrAvaliacaoProps) {
-  const { aberto, dialogoRef, gatilhoRef, abrir, fechar, aoClicarNoDialogo, aoCancelar, aoTeclar } = useDialogoAvaliacao();
+  const { aberto, conteudoSolicitado, dialogoRef, gatilhoRef, abrir, fechar, aoClicarNoDialogo, aoCancelar, aoTeclar } = useDialogoAvaliacao();
   // Ids únicos para ligar título e descrição ao diálogo (aria-labelledby/describedby).
   const titulo = useId();
   const descricao = useId();
@@ -71,7 +71,7 @@ export function QrAvaliacao({ avaliacao }: QrAvaliacaoProps) {
         onClose={fechar}
         className="movimento-dialogo m-auto w-[calc(100%-2rem)] max-w-sm rounded-folha bg-marca-superficie p-0 text-marca-texto shadow-flutuante outline-none backdrop:bg-black/60"
       >
-        <div className="flex flex-col items-center gap-4 p-6 text-center">
+        {conteudoSolicitado && <div className="flex flex-col items-center gap-4 p-6 text-center">
           <h2 id={titulo} className="text-lg leading-6 font-semibold">
             Avalie a gente no Google
           </h2>
@@ -104,7 +104,7 @@ export function QrAvaliacao({ avaliacao }: QrAvaliacaoProps) {
               Fechar
             </button>
           </div>
-        </div>
+        </div>}
       </dialog>
     </>
   );

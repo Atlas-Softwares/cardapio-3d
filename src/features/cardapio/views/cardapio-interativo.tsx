@@ -9,6 +9,7 @@ import { useLayoutEffect, useRef } from "react";
 import type { SecaoCardapioViewModel } from "../view-models/cardapio-view-model";
 import { useCategoriaAtiva } from "../view-models/use-categoria-ativa";
 import { useFiltroCardapio } from "../view-models/use-filtro-cardapio";
+import { ancoraDoProduto, comFiltroDoCardapio } from "../view-models/navegacao-cardapio";
 import { BuscaSemResultado } from "./busca-sem-resultado";
 import { CardProduto } from "./card-produto";
 
@@ -165,10 +166,13 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
                     largura da descrição (truncate não quebra linha) e estoura a tela. */}
                 <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   {secao.produtos.map((produto, indiceProduto) => (
-                    <li key={produto.id}>
+                    <li key={produto.id} id={ancoraDoProduto(produto.href)}
+                      className="scroll-mt-[calc(var(--altura-cabecalho,0px)+4.5rem)]">
                       <CardProduto
                         produto={produto}
+                        href={comFiltroDoCardapio(produto.href, busca, so3d)}
                         prioritario={indiceSecao === 0 && indiceProduto < CARDS_PRIORITARIOS}
+                        primeiraFoto={indiceSecao === 0 && indiceProduto === 0}
                       />
                     </li>
                   ))}
