@@ -18,6 +18,8 @@ type EntradaVerNaMesa = {
   carregar: () => void;
   /** Abre o AR (precisa vir de um toque). */
   abrirAr: () => void;
+  /** Palco do 3D: recebe o foco quando a folha fecha e o botão não existe mais. */
+  palcoRef: RefObject<HTMLElement | null>;
 };
 
 /** O que a view recebe do hook. */
@@ -59,26 +61,31 @@ function armazenamentoLocal(): Storage | null {
  * DECISÃO: a folha só conta como vista ao tocar em "Abrir a câmera"; "Agora não" a mantém
  * para a próxima vez.
  */
-export function useVerNaMesa({ situacao, naCapa, carregado, carregar, abrirAr }: EntradaVerNaMesa): VerNaMesa {
+export function useVerNaMesa({ situacao, naCapa, carregado, carregar, abrirAr, palcoRef }: EntradaVerNaMesa): VerNaMesa {
   const folhaRef = useRef<HTMLDialogElement>(null);
   const gatilhoRef = useRef<HTMLButtonElement>(null);
   const [folhaAberta, setFolhaAberta] = useState(false);
 
-  /** Fecha a folha (se aberta) e devolve o foco ao botão. */
+  /** Fecha a folha (se aberta) e devolve o foco ao botão (ou ao palco, se o botão sumiu). */
   function fecharFolha() {
     const folha = folhaRef.current;
     if (folha?.open) folha.close();
     setFolhaAberta(false);
-    gatilhoRef.current?.focus();
+    (gatilhoRef.current ?? palcoRef.current)?.focus();
   }
 
   // Se o aparelho não abre AR (ou a carga falhou) com a folha aberta, ela fecha:
   // o aviso aparece na página e o 3D continua.
+  // DECISÃO: nessa situação o botão "Ver na minha mesa" deixa de existir, então o foco
+  // vai para o palco do 3D (que anuncia o aviso pelo aria-describedby), e não para o
+  // <body> (achado A3 do teste no navegador 3).
   useEffect(() => {
     if (situacao !== "oculto") return;
     const folha = folhaRef.current;
-    if (folha?.open) folha.close();
-  }, [situacao]);
+    if (!folha?.open) return;
+    folha.close();
+    (gatilhoRef.current ?? palcoRef.current)?.focus();
+  }, [situacao, palcoRef]);
 
   /** Abre a folha como modal, com o foco nela. */
   function abrirFolha() {

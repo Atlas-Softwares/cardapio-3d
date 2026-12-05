@@ -16,6 +16,9 @@ afterEach(() => vi.useRealTimers());
 /** Botão "Ver na minha mesa" (ou null). */
 const botaoMesa = () => screen.queryByRole("button", { name: /Ver na minha mesa/ });
 
+/** Palco do 3D (grupo focável que recebe o foco quando o botão tocado some). */
+const palco = () => screen.getByRole("group", { name: `${nome} em 3D` });
+
 /** Monta a view, toca em "Girar em 3D" e aguarda o src ser aplicado ao elemento falso. */
 async function montarVisualizador(arHabilitado = true, props: { barraFixa?: boolean } = {}) {
   const { container } = render(<Visualizador3D modelo={{ ...modelo, arHabilitado }} nome={nome} {...props} />);
@@ -160,6 +163,32 @@ describe("Visualizador3D", () => {
       expect(novaTentativa).toHaveAttribute("src", expect.stringMatching(/\.glb#tentativa-3d=\d+$/)),
     );
     expect(screen.getByRole("progressbar")).toHaveValue(0);
+    // "Tentar de novo" também some: o foco vai para o palco (achado A3).
+    expect(palco()).toHaveFocus();
+  });
+
+  it("'Girar em 3D' some ao tocar e o foco vai para o palco, não para o <body>", async () => {
+    await montarVisualizador();
+    expect(screen.queryByRole("button", { name: "Girar em 3D" })).toBeNull();
+    expect(palco()).toHaveFocus();
+    expect(palco()).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("folha aberta e o aparelho sem AR: a folha fecha e o foco vai para o palco, descrito pelo aviso", async () => {
+    const { container } = render(<Visualizador3D modelo={modelo} nome={nome} />);
+    fireEvent.click(botaoMesa()!);
+    const folha = screen.getByRole("dialog", { hidden: true }) as HTMLDialogElement;
+    expect(folha.open).toBe(true);
+    const elemento = container.querySelector("model-viewer")!;
+    await waitFor(() => expect(elemento).toHaveAttribute("src", modelo.glbUrl));
+
+    fireEvent.load(elemento);
+    expect(folha.open).toBe(false);
+    expect(botaoMesa()).toBeNull();
+    expect(palco()).toHaveFocus();
+    const aviso = screen.getByRole("status");
+    expect(palco()).toHaveAttribute("aria-describedby", aviso.id);
+    expect(palco()).toHaveAccessibleDescription(/não abre a câmera em 3D/);
   });
 
   it("mostra a dica de gesto ao ficar pronto e a esconde no primeiro toque", async () => {
