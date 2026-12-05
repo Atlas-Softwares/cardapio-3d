@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { obterBanco } from "../db/cliente";
 import { membros, restaurantes, sessoes } from "../db/schema";
 
-const cookieSessao = "cardapio_sessao";
+export const COOKIE_SESSAO = "cardapio_sessao";
 const duracaoSegundos = 7 * 24 * 60 * 60;
 
 /** Transforma o token do cookie na chave armazenada. */
@@ -16,7 +16,7 @@ function hashToken(token: string) {
 /** Cria uma sessão para um usuário já autenticado e substitui o token anterior. */
 export async function criarSessao(usuarioId: string) {
   const jar = await cookies();
-  const anterior = jar.get(cookieSessao)?.value;
+  const anterior = jar.get(COOKIE_SESSAO)?.value;
   const banco = await obterBanco();
   const token = randomBytes(32).toString("base64url");
   const expiraEm = new Date(Date.now() + duracaoSegundos * 1000);
@@ -24,7 +24,7 @@ export async function criarSessao(usuarioId: string) {
     if (anterior) await tx.delete(sessoes).where(eq(sessoes.tokenHash, hashToken(anterior)));
     await tx.insert(sessoes).values({ usuarioId, tokenHash: hashToken(token), expiraEm });
   });
-  jar.set(cookieSessao, token, {
+  jar.set(COOKIE_SESSAO, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -35,8 +35,12 @@ export async function criarSessao(usuarioId: string) {
 
 /** Retorna apenas sessões válidas e ainda não expiradas. */
 export async function lerSessao() {
-  const token = (await cookies()).get(cookieSessao)?.value;
-  if (!token) return null;
+  return lerSessaoPorToken((await cookies()).get(COOKIE_SESSAO)?.value);
+}
+
+/** Resolve um token recebido no proxy ou nas rotas para a sessão vigente no banco. */
+export async function lerSessaoPorToken(token: string | undefined) {
+  if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
   const [sessao] = await (await obterBanco()).select({
     usuarioId: sessoes.usuarioId,
     expiraEm: sessoes.expiraEm,
@@ -47,9 +51,19 @@ export async function lerSessao() {
 /** Revoga a sessão do servidor e apaga o cookie. */
 export async function encerrarSessao() {
   const jar = await cookies();
-  const token = jar.get(cookieSessao)?.value;
+  const token = jar.get(COOKIE_SESSAO)?.value;
   if (token) await (await obterBanco()).delete(sessoes).where(eq(sessoes.tokenHash, hashToken(token)));
-  jar.delete(cookieSessao);
+  jar.delete(COOKIE_SESSAO);
+}
+
+/** Lista os vínculos administrativos da sessão na ordem usada pelo painel. */
+export async function listarRestaurantesAdministrados() {
+  const sessao = await lerSessao();
+  if (!sessao) return [];
+  return (await obterBanco()).select({ slug: restaurantes.slug, nome: restaurantes.nome })
+    .from(membros).innerJoin(restaurantes, eq(restaurantes.id, membros.restauranteId))
+    .where(and(eq(membros.usuarioId, sessao.usuarioId), eq(membros.papel, "admin")))
+    .orderBy(restaurantes.slug);
 }
 
 /** Resolve o restaurante exclusivamente pelo vínculo do usuário autenticado. */

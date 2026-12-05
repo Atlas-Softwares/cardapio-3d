@@ -6,8 +6,9 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   poweredByHeader: false,
   experimental: {
-    // Dois modelos de até 15 MB e a sobrecarga do formulário.
-    serverActions: { bodySizeLimit: 31_000_000 },
+    // Dois modelos de até 15 MB, capa de 5 MB e margem para o multipart.
+    serverActions: { bodySizeLimit: 36_000_000 },
+    proxyClientMaxBodySize: 36_000_000,
   },
   turbopack: {
     rules: {

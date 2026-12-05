@@ -1,26 +1,22 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { autenticar, COOKIE_PAINEL, criarSessao, DURACAO_SESSAO } from "./autenticacao";
+import { entrar, sair } from "@/server/auth/login";
 
-/** Autentica o formulário, grava a sessão HTTP-only e abre o painel. */
+/** Autentica o usuário pelo banco e abre o painel. */
 export async function entrarNoPainel(_estado: string, formulario: FormData): Promise<string> {
-  const usuario = autenticar(String(formulario.get("email") ?? ""), String(formulario.get("senha") ?? ""));
-  if (!usuario) return "E-mail ou senha inválidos.";
-  const sessao = criarSessao(usuario);
-  if (!sessao) return "A sessão do painel precisa ser configurada.";
-  (await cookies()).set(COOKIE_PAINEL, sessao, {
-    httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax",
-    path: "/painel", maxAge: DURACAO_SESSAO,
-  });
+  try {
+    await entrar(String(formulario.get("email") ?? ""), String(formulario.get("senha") ?? ""));
+  } catch (erro) {
+    if (erro instanceof Error && erro.message.startsWith("Limite de tentativas")) return erro.message;
+    if (erro instanceof Error && erro.message === "Credenciais inválidas.") return "E-mail ou senha inválidos.";
+    return "Não foi possível entrar agora. Tente novamente.";
+  }
   redirect("/painel");
 }
 
-/** Expira o cookie no mesmo caminho em que foi criado. */
+/** Revoga a sessão real no banco e retorna à entrada. */
 export async function sairDoPainel() {
-  (await cookies()).set(COOKIE_PAINEL, "", {
-    httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/painel", maxAge: 0,
-  });
+  await sair();
   redirect("/painel/entrar");
 }
