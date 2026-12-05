@@ -5,6 +5,15 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
+/** Suítes que acessam a semente pelo serviço público, incluindo consumidores do painel. */
+const testesCatalogo = [
+  "src/app/page.test.tsx",
+  "src/app/*/rotas.test.tsx",
+  "src/features/cardapio/services/cardapio-service.test.ts",
+  "src/features/admin/services/painel.test.ts",
+  "src/features/admin/views/painel-view.test.tsx",
+];
+
 export default defineConfig({
   // Transforma JSX/TSX dos componentes React.
   plugins: [react()],
@@ -25,7 +34,20 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
 
     // Os testes ficam ao lado do código: arquivo.test.ts(x).
-    include: ["src/**/*.test.{ts,tsx}"],
+    projects: [
+      {
+        extends: true,
+        test: { name: "unitarios", include: ["src/**/*.test.{ts,tsx}"], exclude: testesCatalogo },
+      },
+      {
+        extends: true,
+        test: {
+          name: "catalogo-pglite",
+          include: testesCatalogo,
+          setupFiles: ["./src/test/setup.ts", "./src/test/setup-cardapio-db.ts"],
+        },
+      },
+    ],
 
     // Testes de tela digitam vários campos; com a suíte rodando em paralelo
     // (OneDrive/Windows), 5s padrão é pouco. 15s evita falsos "timeout".

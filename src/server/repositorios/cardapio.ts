@@ -10,7 +10,18 @@ import { categorias, modelos3d, produtos, restaurantes } from "../db/schema";
 
 /** Converte a identidade persistida no contrato público. */
 function paraRestaurante(r: typeof restaurantes.$inferSelect): Restaurante {
-  return { slug: r.slug, nome: r.nome, logo: r.logoUrl, tema: r.tema, avaliacaoGoogleUrl: r.avaliacaoGoogleUrl ?? undefined };
+  return {
+    slug: r.slug, nome: r.nome, descricao: r.descricao ?? undefined, logo: r.logoUrl,
+    tema: r.tema, avaliacaoGoogleUrl: r.avaliacaoGoogleUrl ?? undefined,
+  };
+}
+
+/** Resolve os modelos estáticos da semente e as chaves versionadas de uploads. */
+function urlModelo(chave: string, restauranteSlug: string, formato: "glb" | "usdz") {
+  const prefixo = `/modelos/${restauranteSlug}/`;
+  if (chave.startsWith(prefixo) && /^[\w-]+\.(glb|usdz)$/.test(chave.slice(prefixo.length)) &&
+      chave.endsWith(`.${formato}`)) return chave;
+  return armazenamento.url(chave);
 }
 
 /** Lista as identidades publicadas. */
@@ -65,8 +76,8 @@ async function consultarProdutos(restauranteSlug: string, produtoSlug?: string):
     precoCentavos: p.precoCentavos,
     foto: { url: p.fotoUrl, descricao: p.fotoDescricao, ilustrativa: p.fotoIlustrativa },
     modelo: m && p.larguraCm !== null && p.profundidadeCm !== null && p.alturaCm !== null ? {
-      glbUrl: armazenamento.url(m.glbChave),
-      usdzUrl: m.usdzChave ? armazenamento.url(m.usdzChave) : undefined,
+      glbUrl: urlModelo(m.glbChave, restauranteSlug, "glb"),
+      usdzUrl: m.usdzChave ? urlModelo(m.usdzChave, restauranteSlug, "usdz") : undefined,
       posterUrl: m.posterUrl,
       dimensoes: { larguraCm: p.larguraCm, profundidadeCm: p.profundidadeCm, alturaCm: p.alturaCm },
       validacaoEscala: m.validacaoEscala,

@@ -35,7 +35,9 @@ async function conectar() {
     }
     return { banco, fechar: () => pool.end() };
   }
-  if (process.env.NODE_ENV === "production") throw new Error("Configure DATABASE_URL em produção.");
+  if (process.env.NODE_ENV === "production" && process.env.CARDAPIO_BANCO_LOCAL !== "1") {
+    throw new Error("Configure DATABASE_URL em produção ou habilite CARDAPIO_BANCO_LOCAL=1 para a demonstração local.");
+  }
   const caminho = process.env.NODE_ENV === "test" ? undefined : resolve(".dados/pglite");
   if (caminho) await mkdir(dirname(caminho), { recursive: true });
   const cliente = new PGlite(caminho);

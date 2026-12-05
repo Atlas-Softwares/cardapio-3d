@@ -18,6 +18,8 @@ export const restaurantes = pgTable("restaurantes", {
   id: uuid().defaultRandom().primaryKey(),
   slug: text().notNull().unique(),
   nome: text().notNull(),
+  /** Texto da apresentação e dos metadados do restaurante. */
+  descricao: text(),
   logoUrl: text("logo_url").notNull(),
   tema: jsonb().$type<TemaRestaurante>().notNull(),
   avaliacaoGoogleUrl: text("avaliacao_google_url"),
