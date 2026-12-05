@@ -13,8 +13,8 @@ describe("destinoDaSessao", () => {
     expect(destinoDaSessao(sessao("plataforma"))).toBe("/plataforma");
   });
 
-  it("senha temporária vai para a troca antes de qualquer área", () => {
+  it("restringe a troca de senha temporária às contas de restaurante", () => {
     expect(destinoDaSessao(sessao("restaurante", true))).toBe("/painel/trocar-senha");
-    expect(destinoDaSessao(sessao("plataforma", true))).toBe("/painel/trocar-senha");
+    expect(destinoDaSessao(sessao("plataforma", true))).toBe("/painel/entrar");
   });
 });

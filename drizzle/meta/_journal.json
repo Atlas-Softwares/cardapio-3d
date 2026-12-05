@@ -29,6 +29,13 @@
       "when": 1796477399434,
       "tag": "0003_papel_plataforma",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796496709119,
+      "tag": "0004_validade_senha_temporaria",
+      "breakpoints": true
     }
   ]
 }

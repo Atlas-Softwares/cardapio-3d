@@ -1,17 +1,46 @@
 import "server-only";
 
 import { randomBytes } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, lt, lte, or, sql } from "drizzle-orm";
 import { validarSlugRestaurante, lerTemaInicial, type RestaurantePlataforma } from "@/features/plataforma/models/plataforma";
 import { lerSessao } from "../auth/sessao";
 import { gerarHashSenha } from "../auth/senha";
 import { obterBanco } from "../db/cliente";
-import { membros, restaurantes, usuarios } from "../db/schema";
+import { membros, restaurantes, tentativasLogin, usuarios } from "../db/schema";
+
+/** Recusa IDs em formato inválido antes de consultar o banco. */
+function validarIdRestaurante(id: string) {
+  if (typeof id !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
+    throw new Error("Restaurante indisponível.");
+  }
+}
 
 /** Exige uma sessão com o papel global de plataforma. */
 async function exigirPlataforma() {
   const sessao = await lerSessao();
   if (sessao?.papel !== "plataforma") throw new Error("Acesso à plataforma negado.");
+  return sessao;
+}
+
+/** Reserva uma tentativa antes do cálculo do hash e da consulta da conta convidada. */
+async function reservarConvite(usuarioId: string) {
+  // DECISÃO: cinco tentativas por operador em uma janela de um minuto, inclusive convites recusados pelo banco.
+  const limite = 5;
+  const agora = new Date();
+  const expiraEm = new Date(agora.getTime() + 60_000);
+  const venceu = lte(tentativasLogin.expiraEm, agora);
+  const novaExpiracao = sql.param(expiraEm, tentativasLogin.expiraEm);
+  const [reserva] = await (await obterBanco()).insert(tentativasLogin)
+    .values({ chave: `convite:${usuarioId}`, total: 1, expiraEm })
+    .onConflictDoUpdate({
+      target: tentativasLogin.chave,
+      set: {
+        total: sql`case when ${venceu} then 1 else ${tentativasLogin.total} + 1 end`,
+        expiraEm: sql`case when ${venceu} then cast(${novaExpiracao} as timestamptz) else ${tentativasLogin.expiraEm} end`,
+      },
+      setWhere: or(venceu, lt(tentativasLogin.total, limite)),
+    }).returning();
+  if (!reserva) throw new Error("Limite de convites atingido. Tente novamente mais tarde.");
 }
 
 /** Lista todos os restaurantes, inclusive os que ainda estão em preparação. */
@@ -41,6 +70,8 @@ export async function criarRestauranteDaPlataforma(dados: FormData) {
 /** Publica ou retira o cardápio, devolvendo o slug para atualizar o cache. */
 export async function publicarRestauranteDaPlataforma(id: string, publicado: boolean) {
   await exigirPlataforma();
+  validarIdRestaurante(id);
+  if (typeof publicado !== "boolean") throw new Error("Estado de publicação inválido.");
   const [atualizado] = await (await obterBanco()).update(restaurantes).set({ publicado })
     .where(eq(restaurantes.id, id)).returning();
   if (!atualizado) throw new Error("Restaurante indisponível.");
@@ -49,9 +80,11 @@ export async function publicarRestauranteDaPlataforma(id: string, publicado: boo
 
 /** Cria uma conta provisória ou vincula uma conta existente sem redefinir a senha. */
 export async function convidarAdminDaPlataforma(restauranteId: string, entrada: string) {
-  await exigirPlataforma();
+  const { usuarioId } = await exigirPlataforma();
+  validarIdRestaurante(restauranteId);
   const email = entrada.trim().toLowerCase();
   if (email.length > 254 || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)) throw new Error("Informe um e-mail válido.");
+  await reservarConvite(usuarioId);
 
   const banco = await obterBanco();
   const senhaTemporaria = randomBytes(24).toString("base64url");
@@ -61,6 +94,8 @@ export async function convidarAdminDaPlataforma(restauranteId: string, entrada: 
     if (!restaurante) throw new Error("Restaurante indisponível.");
     const [criado] = await tx.insert(usuarios).values({
       email, nome: email, senhaHash, papel: "restaurante", trocaObrigatoria: true,
+      // DECISÃO: o convite tem validade de 72 horas a partir da emissão.
+      senhaTemporariaExpiraEm: new Date(Date.now() + 72 * 60 * 60 * 1000),
     }).onConflictDoNothing({ target: usuarios.email }).returning();
     const conta = criado ?? (await tx.select({ id: usuarios.id, papel: usuarios.papel }).from(usuarios)
       .where(eq(usuarios.email, email)))[0];

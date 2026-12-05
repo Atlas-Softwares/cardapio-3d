@@ -22,8 +22,8 @@ export async function entrar(email: string, senha: string) {
   const [usuario] = await (await obterBanco()).select().from(usuarios).where(eq(usuarios.email, chave));
   const corresponde = await verificarSenha(senha, usuario?.senhaHash ?? hashAlternativo);
   if (!corresponde || !usuario) throw new Error("Credenciais inválidas.");
+  await criarSessao(usuario.id, usuario.senhaHash);
   await limparTentativasEmail(reserva);
-  await criarSessao(usuario.id);
 }
 
 /** Encerra a sessão pela ação de logout do painel. */

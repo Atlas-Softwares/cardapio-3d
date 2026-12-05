@@ -39,6 +39,8 @@ export const usuarios = pgTable("usuarios", {
   papel: papelUsuario().default("restaurante").notNull(),
   /** Exige a substituição de uma senha entregue pela plataforma. */
   trocaObrigatoria: boolean("troca_obrigatoria").default(false).notNull(),
+  /** Prazo para autenticar e concluir a troca da senha provisória. */
+  senhaTemporariaExpiraEm: timestamp("senha_temporaria_expira_em", { withTimezone: true }),
 });
 
 /** Vínculos administrativos, com acesso a vários restaurantes por usuário. */
@@ -55,9 +57,9 @@ export const sessoes = pgTable("sessoes", {
   expiraEm: timestamp("expira_em", { withTimezone: true }).notNull(),
 });
 
-/** Contadores compartilhados por e-mail ou IP, sem armazenar os valores em claro. */
+/** Contadores compartilhados de tentativas de login e de convite. */
 export const tentativasLogin = pgTable("tentativas_login", {
-  /** Tipo do contador seguido do hash da chave. */
+  /** Tipo do contador seguido do hash ou do identificador interno do operador. */
   chave: text().primaryKey(),
   /** Número de tentativas na janela corrente. */
   total: integer().notNull(),

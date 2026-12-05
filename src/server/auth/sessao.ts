@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, or, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { obterBanco } from "../db/cliente";
 import { membros, restaurantes, sessoes, usuarios } from "../db/schema";
@@ -13,14 +13,27 @@ function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
-/** Cria uma sessão para um usuário já autenticado e substitui o token anterior. */
-export async function criarSessao(usuarioId: string) {
+/** Restringe credenciais provisórias ao prazo de troca pelo relógio do banco. */
+export function senhaTemporariaVigente() {
+  return gt(usuarios.senhaTemporariaExpiraEm, sql`clock_timestamp()`);
+}
+
+/** Cria uma sessão, conferindo se a credencial verificada no login ainda é válida. */
+export async function criarSessao(usuarioId: string, senhaHashVerificada?: string) {
   const jar = await cookies();
   const anterior = jar.get(COOKIE_SESSAO)?.value;
   const banco = await obterBanco();
   const token = randomBytes(32).toString("base64url");
   const expiraEm = new Date(Date.now() + duracaoSegundos * 1000);
   await banco.transaction(async (tx) => {
+    if (senhaHashVerificada !== undefined) {
+      // Serializa a emissão de sessão com a atualização da senha e a revogação das sessões.
+      const [conta] = await tx.select({ id: usuarios.id }).from(usuarios)
+        .where(and(eq(usuarios.id, usuarioId), eq(usuarios.senhaHash, senhaHashVerificada),
+          or(eq(usuarios.trocaObrigatoria, false), senhaTemporariaVigente())))
+        .for("update");
+      if (!conta) throw new Error("Credenciais inválidas.");
+    }
     if (anterior) await tx.delete(sessoes).where(eq(sessoes.tokenHash, hashToken(anterior)));
     await tx.insert(sessoes).values({ usuarioId, tokenHash: hashToken(token), expiraEm });
   });
@@ -48,7 +61,8 @@ export async function lerSessaoPorToken(token: string | undefined) {
     papel: usuarios.papel,
     trocaObrigatoria: usuarios.trocaObrigatoria,
   }).from(sessoes).innerJoin(usuarios, eq(usuarios.id, sessoes.usuarioId))
-    .where(and(eq(sessoes.tokenHash, hashToken(token)), gt(sessoes.expiraEm, new Date())));
+    .where(and(eq(sessoes.tokenHash, hashToken(token)), gt(sessoes.expiraEm, new Date()),
+      or(eq(usuarios.trocaObrigatoria, false), senhaTemporariaVigente())));
   return sessao ?? null;
 }
 
