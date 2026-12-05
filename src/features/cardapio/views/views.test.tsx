@@ -31,18 +31,19 @@ describe("CabecalhoRestaurante", () => {
       />,
     );
     expect(screen.getByRole("link", { name: "Restaurante R" })).toHaveAttribute("href", "/r");
-    const qr = screen.getByRole("link", { name: /Avalie-nos no Google/ });
-    expect(qr).toHaveAttribute("href", "https://g.page/r/abc/review");
-    expect(qr).toHaveAttribute("target", "_blank");
-    expect(qr).toHaveAttribute("rel", "noopener noreferrer");
+    // O QR abre um diálogo (detalhes em qr-avaliacao.test.tsx); o link fica dentro dele.
+    const qr = screen.getByRole("button", { name: "Avalie-nos no Google" });
     expect(within(qr).getByTestId("qr")).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: /Abrir avaliação no Google/, hidden: true });
+    expect(link).toHaveAttribute("href", "https://g.page/r/abc/review");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 
   it("não mostra o QR quando não há avaliação", () => {
     render(
       <CabecalhoRestaurante cabecalho={{ nome: "R", logo: "/modelos/r/logo.svg", hrefCardapio: "/r", avaliacao: null }} />,
     );
-    expect(screen.queryByRole("link", { name: /Avalie-nos/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Avalie-nos/ })).not.toBeInTheDocument();
   });
 });
 
