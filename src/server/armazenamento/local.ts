@@ -2,6 +2,8 @@ import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+// Import circular seguro: blob.ts só usa interpretarChave e tiposArquivo dentro de funções.
+import { criarArmazenamentoBlob } from "./blob";
 
 /** Formatos de arquivos servidos pelo adaptador. */
 export const tiposArquivo = {
@@ -69,4 +71,7 @@ export function criarArmazenamentoLocal(raiz = resolve(".dados/arquivos")): Arma
   };
 }
 
-export const armazenamento: Armazenamento = criarArmazenamentoLocal();
+/** Escolhe o provedor: Vercel Blob quando o token existe (produção), disco no resto. */
+export const armazenamento: Armazenamento = process.env.BLOB_READ_WRITE_TOKEN
+  ? criarArmazenamentoBlob()
+  : criarArmazenamentoLocal();

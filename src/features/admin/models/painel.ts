@@ -50,13 +50,13 @@ export function validarNomeRestaurante(entrada: string): string {
 }
 
 /** Alteração dos arquivos e opções do modelo no cadastro de produto. */
-type EdicaoModeloPainel = {
+type EdicaoModeloPainel<A = File> = {
   /** Indica se a ficha mantém um modelo. */
   presente: boolean;
   /** GLB selecionado para upload. */
-  glb?: File;
+  glb?: A;
   /** USDZ selecionado para upload. */
-  usdz?: File;
+  usdz?: A;
   /** Conserva o USDZ cadastrado sem substituir o arquivo. */
   manterUsdz?: boolean;
   /** Pede para mostrar AR quando a validação do servidor permitir. */
@@ -65,11 +65,14 @@ type EdicaoModeloPainel = {
   confirmarAparelho?: boolean;
 };
 
-/** Operações aceitas pela ação do painel do restaurante ativo. */
-export type EdicaoPainel =
-  | { tipo: "identidade"; valor: Restaurante; logo?: File }
+/**
+ * Operações aceitas pela ação do painel do restaurante ativo. `A` é File no navegador e
+ * vira ArquivoTemporario quando o arquivo foi enviado direto ao Vercel Blob.
+ */
+export type EdicaoPainel<A = File> =
+  | { tipo: "identidade"; valor: Restaurante; logo?: A }
   | { tipo: "categoria"; id?: string; nome: string }
   | { tipo: "excluir-categoria"; id: string }
   | { tipo: "ordenar-categoria"; id: string; sentido: -1 | 1 }
-  | { tipo: "produto"; id?: string; valor: Omit<ProdutoPainel, "id" | "modelo">; foto?: File; modelo?: EdicaoModeloPainel }
+  | { tipo: "produto"; id?: string; valor: Omit<ProdutoPainel, "id" | "modelo">; foto?: A; modelo?: EdicaoModeloPainel<A> }
   | { tipo: "excluir-produto"; id: string };

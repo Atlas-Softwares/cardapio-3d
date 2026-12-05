@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { limparArquivosSessao } from "@/features/admin-modelo-3d/services/arquivos-sessao";
 import type { DadosPainel, EdicaoPainel } from "../models/painel";
 import { editarPainel } from "../services/acoes-painel";
+import { enviarArquivosDaEdicao } from "../services/envio-direto";
 
 /** Dados carregados do banco e rascunhos temporários da aba. */
 type StorePainel = {
@@ -23,6 +24,8 @@ type PropsStore = {
   base: DadosPainel;
   /** Conteúdo da administração. */
   children: ReactNode;
+  /** Envia os arquivos direto ao Vercel Blob antes de salvar (produção). */
+  envioDireto?: boolean;
 };
 
 const ContextoPainel = createContext<StorePainel | null>(null);
@@ -43,7 +46,7 @@ export function useLimparDadosLocaisAntigos() {
 }
 
 /** Mantém o resultado confirmado e revoga prévias locais ao sair ou trocar de restaurante. */
-export function PainelProvider({ base, children }: PropsStore) {
+export function PainelProvider({ base, children, envioDireto = false }: PropsStore) {
   const [atualizado, setAtualizado] = useState<DadosPainel>();
   const [salvando, setSalvando] = useState(false);
   const ocupado = useRef(false);
@@ -66,7 +69,13 @@ export function PainelProvider({ base, children }: PropsStore) {
     ocupado.current = true;
     setSalvando(true);
     try {
-      const resultado = await editarPainel(slug, edicao);
+      let pedido;
+      try {
+        pedido = envioDireto ? await enviarArquivosDaEdicao(slug, edicao) : edicao;
+      } catch {
+        return "Não foi possível enviar o arquivo. Confira a conexão e tente de novo.";
+      }
+      const resultado = await editarPainel(slug, pedido);
       if (resultado.dados) setAtualizado(resultado.dados);
       return resultado.erro;
     } catch {

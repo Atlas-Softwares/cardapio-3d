@@ -12,7 +12,8 @@ async function PainelAutenticado({ busca }: { /** Restaurante pedido na URL. */ 
   if (!opcoes.length) redirect("/painel/entrar");
   const ativo = opcoes.find(({ slug }) => slug === restaurante) ?? opcoes[0];
   const base = await obterDadosPainel(ativo.slug);
-  return <PainelView key={ativo.slug} base={base} restaurantes={opcoes} />;
+  // Com o token do Vercel Blob, o navegador envia os arquivos direto (limite de 4,5 MB por requisição).
+  return <PainelView key={ativo.slug} base={base} restaurantes={opcoes} envioDireto={!!process.env.BLOB_READ_WRITE_TOKEN} />;
 }
 
 /** Expõe o painel com um limite de carregamento para o acesso ao cookie. */
