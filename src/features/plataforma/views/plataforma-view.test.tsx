@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { convidarAdmin } from "../services/acoes-plataforma";
+import { alterarPublicacao, convidarAdmin, criarRestaurante } from "../services/acoes-plataforma";
 import { PlataformaView } from "./plataforma-view";
 
 vi.mock("@/features/admin/services/acoes-sessao", () => ({ sairDoPainel: async () => {} }));
@@ -23,11 +23,15 @@ describe("PlataformaView", () => {
     expect(screen.getByText("2 cadastros")).toBeInTheDocument();
     const [aberta, nova] = screen.getAllByRole("listitem");
     expect(within(aberta).getByText("Publicado")).toBeInTheDocument();
-    expect(within(aberta).getByRole("link", { name: "/casa-aberta" })).toHaveAttribute("href", "/casa-aberta");
-    expect(within(aberta).getByRole("button", { name: "Despublicar cardápio" })).toBeInTheDocument();
+    expect(within(aberta).getByRole("link", { name: "Ver cardápio público de Casa Aberta (/casa-aberta)" })).toHaveAttribute("href", "/casa-aberta");
+    expect(within(aberta).getByRole("button", { name: "Despublicar cardápio de Casa Aberta" })).toBeInTheDocument();
     expect(within(nova).getByText("Em preparação")).toBeInTheDocument();
     expect(within(nova).queryByRole("link")).not.toBeInTheDocument();
-    expect(within(nova).getByRole("button", { name: "Publicar cardápio" })).toBeInTheDocument();
+    expect(within(nova).getByRole("button", { name: "Publicar cardápio de Casa Nova" })).toBeInTheDocument();
+    expect(within(nova).getByText("Em preparação")).toHaveClass("bg-status-info-fundo", "text-status-info-texto");
+    expect(screen.getByRole("heading", { name: "Plataforma", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Restaurantes", level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Casa Nova", level: 3 })).toBeInTheDocument();
   });
 
   it("mostra o estado vazio e o formulário de cadastro", () => {
@@ -41,19 +45,42 @@ describe("PlataformaView", () => {
   it("exibe a senha temporária uma vez e a descarta ao fechar", async () => {
     vi.mocked(convidarAdmin).mockResolvedValueOnce({ convite: { email: "dono@casa.test", senhaTemporaria: "senha-provisoria-123" } });
     render(<PlataformaView restaurantes={[restaurantes[1]]} />);
+    const resumo = screen.getByText("Convidar administrador");
+    fireEvent.click(resumo);
     fireEvent.change(screen.getByLabelText("E-mail do administrador"), { target: { value: "dono@casa.test" } });
     fireEvent.click(screen.getByRole("button", { name: "Liberar acesso" }));
     await waitFor(() => expect(screen.getByText("senha-provisoria-123")).toBeInTheDocument());
     expect(convidarAdmin).toHaveBeenCalledWith("r2", expect.any(FormData));
+    expect(screen.getByText("Acesso liberado para dono@casa.test.")).toHaveAttribute("role", "status");
     fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
     expect(screen.queryByText("senha-provisoria-123")).not.toBeInTheDocument();
+    expect(resumo).toHaveFocus();
   });
 
   it("mostra o erro do convite", async () => {
     vi.mocked(convidarAdmin).mockResolvedValueOnce({ erro: "Informe um e-mail válido." });
     render(<PlataformaView restaurantes={[restaurantes[1]]} />);
+    fireEvent.click(screen.getByText("Convidar administrador"));
     fireEvent.change(screen.getByLabelText("E-mail do administrador"), { target: { value: "x@y.test" } });
     fireEvent.click(screen.getByRole("button", { name: "Liberar acesso" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Informe um e-mail válido.");
+    expect(await screen.findByText("Informe um e-mail válido.")).toHaveAttribute("role", "alert");
+    expect(screen.getByLabelText("E-mail do administrador")).toHaveAccessibleDescription("Informe um e-mail válido.");
+    expect(screen.getByLabelText("E-mail do administrador")).toBeInvalid();
+  });
+
+  it("associa o erro de endereço ao campo e anuncia a publicação", async () => {
+    vi.mocked(criarRestaurante).mockResolvedValueOnce({ erro: "Este endereço é reservado." });
+    render(<PlataformaView restaurantes={[restaurantes[1]]} />);
+    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Casa" } });
+    const endereco = screen.getByLabelText("Endereço do cardápio");
+    fireEvent.change(endereco, { target: { value: "painel" } });
+    fireEvent.click(screen.getByRole("button", { name: "Criar restaurante" }));
+    expect(await screen.findByText("Este endereço é reservado.")).toHaveAttribute("role", "alert");
+    expect(endereco).toHaveAccessibleDescription("Este endereço é reservado.");
+    expect(endereco).toBeInvalid();
+    expect(screen.getByLabelText("Nome")).toBeValid();
+    fireEvent.click(screen.getByRole("button", { name: "Publicar cardápio de Casa Nova" }));
+    expect(await screen.findByText("Cardápio publicado.")).toHaveAttribute("role", "status");
+    expect(alterarPublicacao).toHaveBeenCalledWith("r2", true, expect.anything(), expect.any(FormData));
   });
 });
