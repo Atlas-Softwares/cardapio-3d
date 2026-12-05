@@ -15,7 +15,7 @@ import { proxy } from "../../proxy";
 import { TEMA_PADRAO } from "../../features/cardapio/models/restaurante";
 import { zipArmazenado } from "../../test/zip-armazenado";
 import { armazenamento, interpretarChave } from "../armazenamento/local";
-import { arquivoPublicado } from "../armazenamento/publicacao";
+import { arquivoAdministrado, arquivoPublicado } from "../armazenamento/publicacao";
 import { entrar, sair } from "../auth/login";
 import { criarSessao, encerrarSessao, lerSessao } from "../auth/sessao";
 import { COOKIE_SESSAO } from "../auth/sessao";
@@ -224,6 +224,40 @@ describe("painel", () => {
 });
 
 describe("ações integradas do painel", () => {
+  it("recusa dados incompletos do produto sem publicar um cadastro parcial", async () => {
+    await criarSessao(adminA);
+    const valor = {
+      restauranteSlug: "casa-a", categoriaSlug: "pratos", slug: "produto-incompleto", nome: "Produto incompleto",
+      descricao: "Descrição de teste", precoCentavos: 100, foto: { url: "", descricao: "", ilustrativa: false },
+      dimensoes: { larguraCm: 28, profundidadeCm: 28, alturaCm: 2.5 },
+    };
+    await expect(editarPainel("casa-a", { tipo: "produto", id: idAusente, valor })).resolves.toEqual({ erro: "Produto indisponível." });
+    for (const [alteracoes, erro] of [
+      [{ categoriaSlug: "ausente" }, "Selecione uma categoria do restaurante."],
+      [{ descricao: " " }, "Informe nome e descrição válidos."],
+      [{ dimensoes: undefined }, "Informe as três medidas físicas."],
+      [{}, "Selecione uma foto de capa."],
+    ] as const) {
+      await expect(editarPainel("casa-a", { tipo: "produto", valor: { ...valor, ...alteracoes } })).resolves.toEqual({ erro });
+    }
+    await expect(obterProduto("casa-a", "produto-incompleto")).resolves.toBeNull();
+  });
+
+  it("valida o nome da identidade e preserva o logo e o estado de publicação ao salvar", async () => {
+    await criarSessao(adminA);
+    const atual = (await lerPainel("casa-a")).identidade;
+    const valor = { slug: "casa-a", nome: " ", logo: atual.logoUrl, tema: atual.tema };
+    await expect(editarPainel("casa-a", { tipo: "identidade", valor })).resolves.toEqual({ erro: "Informe um nome de até 100 caracteres." });
+    const nome = atual.nome;
+    const resultado = await editarPainel("casa-a", { tipo: "identidade", valor: {
+      ...valor, nome: ` ${nome} `, avaliacaoGoogleUrl: atual.avaliacaoGoogleUrl ?? undefined,
+    } });
+    expect(resultado.dados?.restaurante.nome).toBe(nome);
+    expect((await lerPainel("casa-a")).identidade).toMatchObject({
+      logoUrl: atual.logoUrl, publicado: atual.publicado, avaliacaoGoogleUrl: atual.avaliacaoGoogleUrl,
+    });
+  });
+
   it("rejeita edição fora do restaurante e faz CRUD de categoria no banco", async () => {
     await criarSessao(adminA);
     await expect(editarPainel("casa-b", { tipo: "categoria", nome: "Extra" })).resolves.toMatchObject({ erro: "Acesso administrativo negado." });
@@ -382,5 +416,42 @@ describe("operações do cadastro", () => {
     expect(() => armazenamento.url("fora")).toThrow("Chave");
     expect(() => armazenamento.ler("fora")).toThrow("Chave");
     await excluirProduto("casa-a", produto.id);
+  });
+
+  it("reserva o logo privado ao administrador vinculado até publicar o restaurante", async () => {
+    const banco = await obterBanco();
+    const [restaurante] = await banco.insert(restaurantes).values({
+      ...identidade, slug: "casa-logo-privado", publicado: false,
+    }).returning();
+    const chave = await armazenamento.salvar(restaurante.id, restaurante.id, "png", Uint8Array.of(1, 2, 3));
+    const modelo = await armazenamento.salvar(restaurante.id, restaurante.id, "glb", Uint8Array.of(4));
+    await banco.update(restaurantes).set({ logoUrl: armazenamento.url(chave) }).where(eq(restaurantes.id, restaurante.id));
+    await expect(arquivoPublicado(chave)).resolves.toBeNull();
+    await expect(arquivoAdministrado(chave)).resolves.toBeNull();
+
+    await criarSessao(adminA);
+    await expect(arquivoAdministrado(chave)).resolves.toBeNull();
+    await banco.insert(membros).values({ usuarioId: adminA, restauranteId: restaurante.id });
+    await expect(arquivoAdministrado(chave)).resolves.toMatchObject({ extensao: "png" });
+    await expect(arquivoAdministrado(modelo)).resolves.toBeNull();
+    await banco.update(restaurantes).set({ publicado: true }).where(eq(restaurantes.id, restaurante.id));
+    await expect(arquivoPublicado(chave)).resolves.toMatchObject({ extensao: "png" });
+  });
+
+  it("responde 404 sem cache quando a referência existe mas o arquivo sumiu do disco", async () => {
+    const chave = `${restauranteA}/${restauranteA}/${"0".repeat(64)}.png`;
+    const banco = await obterBanco();
+    const [anterior] = await banco.select({ logoUrl: restaurantes.logoUrl }).from(restaurantes).where(eq(restaurantes.id, restauranteA));
+    await banco.update(restaurantes).set({ logoUrl: armazenamento.url(chave) }).where(eq(restaurantes.id, restauranteA));
+    try {
+      await expect(arquivoPublicado(chave)).resolves.toMatchObject({ extensao: "png" });
+      const resposta = await GET(new Request(`https://cardapio.test/arquivos/${chave}`), {
+        params: Promise.resolve({ chave: chave.split("/") }),
+      });
+      expect(resposta.status).toBe(404);
+      expect(resposta.headers.get("Cache-Control")).toBe("no-store");
+    } finally {
+      await banco.update(restaurantes).set(anterior).where(eq(restaurantes.id, restauranteA));
+    }
   });
 });

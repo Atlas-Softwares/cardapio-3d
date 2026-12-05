@@ -34,6 +34,29 @@ describe("proxy", () => {
     expect(dublês.existe).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["restaurante", false, "/painel/qr-mesas", null],
+    ["restaurante", false, "/painel/trocar-senha", "/painel"],
+    ["restaurante", true, "/painel/trocar-senha/", null],
+    ["restaurante", true, "/painel/qr-mesas", "/painel/trocar-senha"],
+    ["plataforma", false, "/plataforma/restaurantes", null],
+    ["plataforma", false, "/painel", "/plataforma"],
+    ["plataforma", true, "/plataforma", "/painel/entrar"],
+  ] as const)("aplica papel %s e troca obrigatória %s em %s", async (papel, trocaObrigatoria, caminho, destino) => {
+    dublês.sessao.mockResolvedValue({ papel, trocaObrigatoria });
+    const resposta = await proxy(new NextRequest(`https://cardapio.test${caminho}`, {
+      headers: { cookie: "cardapio_sessao=token-de-teste" },
+    }));
+    expect(dublês.sessao).toHaveBeenCalledWith("token-de-teste");
+    expect(dublês.existe).not.toHaveBeenCalled();
+    if (destino) {
+      expect(resposta.status).toBe(307);
+      expect(resposta.headers.get("location")).toBe(`https://cardapio.test${destino}`);
+    } else {
+      expect(resposta.headers.get("x-middleware-next")).toBe("1");
+    }
+  });
+
   it("produto existente segue; inexistente vira 404 por rewrite", async () => {
     expect((await proxy(requisicao("/demo/abacate-demonstrativo"))).headers.get("x-middleware-next")).toBe("1");
     dublês.existe.mockResolvedValue(false);

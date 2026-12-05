@@ -98,6 +98,25 @@ describe("Visualizador3D", () => {
     expect(localStorage.getItem(CHAVE_COMO_FUNCIONA_AR)).toBeNull();
   });
 
+  it.each(["fundo", "Escape", "cancel"] as const)("fecha a folha por %s sem ativar a câmera", async (forma) => {
+    const { elemento } = await montarVisualizador();
+    const ativar = permitirAr(elemento);
+    fireEvent.load(elemento);
+    fireEvent.click(botaoMesa()!);
+    const folha = screen.getByRole("dialog", { name: "Ver o prato na sua mesa" }) as HTMLDialogElement;
+    fireEvent.click(within(folha).getByText("1. Permita a câmera"));
+    fireEvent.keyDown(folha, { key: "Enter" });
+    expect(folha.open).toBe(true);
+
+    if (forma === "fundo") fireEvent.click(folha);
+    else if (forma === "Escape") fireEvent.keyDown(folha, { key: forma });
+    else fireEvent(folha, new Event("cancel", { cancelable: true }));
+    expect(folha.open).toBe(false);
+    expect(botaoMesa()).toHaveFocus();
+    expect(ativar).not.toHaveBeenCalled();
+    expect(localStorage.getItem(CHAVE_COMO_FUNCIONA_AR)).toBeNull();
+  });
+
   it("tocar em 'Ver na minha mesa' na capa começa a carga e a folha espera o 3D", async () => {
     const { container } = render(<Visualizador3D modelo={modelo} nome={nome} />);
     fireEvent.click(botaoMesa()!);
