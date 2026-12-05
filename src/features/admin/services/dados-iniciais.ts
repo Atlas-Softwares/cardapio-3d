@@ -1,17 +1,34 @@
-import { listarCategorias, listarProdutos, obterRestaurante } from "@/features/cardapio/services/cardapio-service";
-import { exigirAcesso, type DadosPainel, type UsuarioPainel } from "../models/painel";
+import "server-only";
 
-/** Carrega uma cópia dos mocks publicados para o restaurante autorizado. */
-export async function obterDadosPainel(usuario: UsuarioPainel | null, restauranteSlug: string): Promise<DadosPainel> {
-  exigirAcesso(usuario, restauranteSlug);
-  const [restaurante, categorias, produtos] = await Promise.all([
-    obterRestaurante(restauranteSlug), listarCategorias(restauranteSlug), listarProdutos(restauranteSlug),
-  ]);
-  const identidade = restaurante;
-  if (!identidade) throw new Error("Restaurante indisponível.");
-  return structuredClone({
-    restaurante: identidade,
-    categorias,
-    produtos: produtos.map((produto) => ({ ...produto, dimensoes: produto.modelo?.dimensoes })),
-  });
+import { armazenamento } from "@/server/armazenamento/local";
+import { lerPainel } from "@/server/repositorios/painel";
+import { type DadosPainel } from "../models/painel";
+
+/** Adapta o cadastro autorizado do banco para as telas cliente. */
+export async function obterDadosPainel(restauranteSlug: string): Promise<DadosPainel> {
+  const { identidade, categorias, produtos } = await lerPainel(restauranteSlug);
+  return {
+    restaurante: {
+      slug: identidade.slug, nome: identidade.nome, logo: identidade.logoUrl, tema: identidade.tema,
+      avaliacaoGoogleUrl: identidade.avaliacaoGoogleUrl ?? undefined,
+    },
+    categorias: categorias.map(({ id, slug, nome, ordem }) => ({ id, slug, nome, ordem, restauranteSlug })),
+    produtos: produtos.map(({ produtos: produto, modelos_3d: modelo }) => {
+      const { larguraCm, profundidadeCm, alturaCm } = produto;
+      const dimensoes = larguraCm !== null && profundidadeCm !== null && alturaCm !== null
+        ? { larguraCm, profundidadeCm, alturaCm } : undefined;
+      return {
+        id: produto.id, slug: produto.slug, restauranteSlug, nome: produto.nome, descricao: produto.descricao,
+        categoriaSlug: categorias.find(({ id }) => id === produto.categoriaId)?.slug ?? "",
+        precoCentavos: produto.precoCentavos, dimensoes,
+        foto: { url: produto.fotoUrl, descricao: produto.fotoDescricao, ilustrativa: produto.fotoIlustrativa },
+        modelo: modelo && dimensoes ? {
+          dimensoes, glbUrl: armazenamento.url(modelo.glbChave),
+          usdzUrl: modelo.usdzChave ? armazenamento.url(modelo.usdzChave) : undefined,
+          posterUrl: modelo.posterUrl, validacaoEscala: modelo.validacaoEscala,
+          arHabilitado: modelo.arHabilitado, origem: modelo.origem, credito: modelo.credito ?? undefined,
+        } : undefined,
+      };
+    }),
+  };
 }

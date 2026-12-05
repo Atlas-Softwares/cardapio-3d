@@ -4,8 +4,10 @@ import Image from "next/image";
 import { useEffect, useRef, useState, type ComponentType, type FormEvent } from "react";
 import type { Categoria } from "@/features/cardapio/models/categoria";
 import { formatarPreco } from "@/features/cardapio/models/preco";
+import { TEXTO_VALIDACAO_ESCALA } from "@/features/cardapio/models/produto";
+import { consultarArquivo } from "@/features/admin-modelo-3d/services/arquivos-sessao";
 import type { DimensoesFisicas, Modelo3D } from "@/shared/types/modelo-3d";
-import { criarIdLocal, slugDoNome, type ProdutoPainel } from "../models/painel";
+import { slugDoNome, type ProdutoPainel } from "../models/painel";
 import { usePainel } from "../view-models/painel-store";
 import { classesPainel } from "./classes-painel";
 
@@ -17,6 +19,8 @@ export type PropsEditorModeloPainel = {
   dimensoes: DimensoesFisicas;
   /** Slug da ficha do produto para o QR de teste no celular. */
   produtoSlug?: string;
+  /** Capa usada na prévia do modelo. */
+  posterUrl?: string;
   /** Modelo associado ao rascunho, quando existe. */
   valor?: Modelo3D;
   /** Atualiza o modelo do rascunho, inclusive quando removido. */
@@ -37,6 +41,8 @@ type PropsFormulario = PropsProdutos & {
   categorias: Categoria[];
   /** Fecha o formulário depois de gravar ou cancelar. */
   concluir: () => void;
+  /** Atualiza a lista após o servidor confirmar a gravação. */
+  salvo: () => void;
 };
 
 const camposMedida = [
@@ -45,14 +51,14 @@ const camposMedida = [
 const medidasVazias: DimensoesFisicas = { larguraCm: 0, profundidadeCm: 0, alturaCm: 0 };
 
 /** Exibe e edita um produto, mantendo o rascunho do modelo 3D junto ao formulário. */
-function FormularioProduto({ produto, categorias, concluir, EditorModelo3D }: PropsFormulario) {
-  const { dados, editar, carregarImagem, reterModelo } = usePainel();
+function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3D }: PropsFormulario) {
+  const { dados, editar, carregarImagem, salvando } = usePainel();
   const [nome, setNome] = useState(produto?.nome ?? "");
   const [dimensoes, setDimensoes] = useState(produto?.dimensoes ?? medidasVazias);
   const [foto, setFoto] = useState(produto?.foto);
+  const [arquivoFoto, setArquivoFoto] = useState<File>();
   const [modelo, setModelo] = useState(produto?.modelo);
   const [erro, setErro] = useState<string>();
-  const [salvando, setSalvando] = useState(false);
   const titulo = useRef<HTMLHeadingElement>(null);
   const categoriaInicial = produto?.categoriaSlug ?? "";
   const restauranteSlug = dados.restaurante.slug;
@@ -66,27 +72,25 @@ function FormularioProduto({ produto, categorias, concluir, EditorModelo3D }: Pr
     if (salvando) return;
     const campos = new FormData(evento.currentTarget);
     const precoCentavos = Math.round(Number(campos.get("preco")) * 100);
-    // DECISÃO: a confirmação anterior expira se as medidas físicas forem editadas.
-    const medidasMudaram = modelo && camposMedida.some(([eixo]) => modelo.dimensoes[eixo] !== dimensoes[eixo]);
-    const modeloAtualizado: Modelo3D | undefined = modelo && medidasMudaram
-      ? { ...modelo, dimensoes, validacaoEscala: "pendente", arHabilitado: false }
-      : modelo;
-    setSalvando(true);
-    try {
-      const modeloSalvo = modeloAtualizado && await reterModelo(modeloAtualizado);
-      const falha = editar({ tipo: "produto", valor: {
-        id: produto?.id ?? criarIdLocal(), restauranteSlug, slug: produtoSlug ?? "",
-        nome, descricao: String(campos.get("descricao")), precoCentavos,
-        categoriaSlug: String(campos.get("categoria")), dimensoes, modelo: modeloSalvo,
-        foto: foto ?? { url: "", descricao: "", ilustrativa: false },
-      } });
-      if (falha) setErro(falha);
-      else concluir();
-    } catch {
+    const glb = consultarArquivo(restauranteSlug, modelo?.glbUrl)?.arquivo;
+    const usdz = consultarArquivo(restauranteSlug, modelo?.usdzUrl)?.arquivo;
+    if (modelo && ((!glb && modelo.glbUrl.startsWith("blob:")) || (!usdz && modelo.usdzUrl?.startsWith("blob:")))) {
       setErro("Selecione novamente os arquivos do modelo 3D antes de salvar.");
-    } finally {
-      setSalvando(false);
+      return;
     }
+    const falha = await editar({ tipo: "produto", id: produto?.id, foto: arquivoFoto,
+      modelo: modelo ? {
+        presente: true, glb, usdz, manterUsdz: Boolean(modelo.usdzUrl && !usdz),
+        arHabilitado: modelo.arHabilitado, confirmarAparelho: modelo.validacaoEscala === "validada-aparelho",
+      } : produto?.modelo ? { presente: false } : undefined,
+      valor: {
+        restauranteSlug, slug: produtoSlug ?? "", nome, descricao: String(campos.get("descricao")), precoCentavos,
+        categoriaSlug: String(campos.get("categoria")), dimensoes,
+        foto: produto?.foto ?? { url: "", descricao: "", ilustrativa: false },
+      },
+    });
+    if (falha) setErro(falha);
+    else salvo();
   }
 
   return <section className={classesPainel.secao} aria-labelledby="produto-form">
@@ -109,9 +113,12 @@ function FormularioProduto({ produto, categorias, concluir, EditorModelo3D }: Pr
         </select>
       </label>
       <label className={classesPainel.rotulo}>Foto de capa
-        <input className={classesPainel.arquivo} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" required={!foto?.url} onChange={(evento) => {
+        <input className={classesPainel.arquivo} type="file" accept="image/png,image/jpeg,image/webp" required={!foto?.url} onChange={(evento) => {
           const arquivo = evento.target.files?.[0];
-          if (arquivo) setFoto({ url: carregarImagem(arquivo), descricao: nome || "Foto de capa", ilustrativa: false });
+          if (arquivo) {
+            setArquivoFoto(arquivo);
+            setFoto({ url: carregarImagem(arquivo), descricao: nome || "Foto de capa", ilustrativa: false });
+          }
         }} />
       </label>
       {foto?.url && <Image className={classesPainel.miniatura} unoptimized src={foto.url} alt={foto.descricao || "Foto de capa"}
@@ -125,7 +132,7 @@ function FormularioProduto({ produto, categorias, concluir, EditorModelo3D }: Pr
       <section aria-labelledby="produto-modelo">
         <h3 id="produto-modelo">Modelo 3D</h3>
         <div data-slot="editor-modelo-3d">{EditorModelo3D &&
-          <EditorModelo3D restauranteSlug={restauranteSlug} produtoSlug={produtoSlug}
+          <EditorModelo3D restauranteSlug={restauranteSlug} produtoSlug={produtoSlug} posterUrl={foto?.url}
             dimensoes={dimensoes} valor={modelo} onChange={setModelo} />}
         </div>
       </section>
@@ -140,7 +147,7 @@ function FormularioProduto({ produto, categorias, concluir, EditorModelo3D }: Pr
 
 /** Lista os produtos e abre o cadastro para inclusão ou edição. */
 export function ProdutosView({ EditorModelo3D }: PropsProdutos) {
-  const { dados, editar } = usePainel();
+  const { dados, editar, salvando } = usePainel();
   const [selecionado, setSelecionado] = useState<string>();
   const [adicionando, setAdicionando] = useState(false);
   const [mensagem, setMensagem] = useState<{ texto: string; erro?: boolean }>();
@@ -161,15 +168,18 @@ export function ProdutosView({ EditorModelo3D }: PropsProdutos) {
       {dados.produtos.length === 0 && <p>Nenhum produto cadastrado.</p>}
       <ul className={classesPainel.lista}>{dados.produtos.map((item) =>
         <li key={item.id} className={classesPainel.linha}>
-          <div><strong>{item.nome}</strong><p>{formatarPreco(item.precoCentavos)}</p></div>
+          <div><strong>{item.nome}</strong><p>{formatarPreco(item.precoCentavos)}</p>
+            {item.modelo && <p className={classesPainel.mensagem}>{TEXTO_VALIDACAO_ESCALA[item.modelo.validacaoEscala]}</p>}
+          </div>
           <div className={classesPainel.acoes}>
             <button className={classesPainel.secundario} aria-label={`Editar ${item.nome}`} onClick={() => {
               setAdicionando(false);
               setSelecionado(item.id);
               setMensagem(undefined);
             }}>Editar</button>
-            <button className={classesPainel.excluir} aria-label={`Excluir ${item.nome}`} onClick={() => {
-              const erro = editar({ tipo: "excluir-produto", id: item.id });
+            <button className={classesPainel.excluir} aria-label={`Excluir ${item.nome}`} disabled={salvando} onClick={async () => {
+              if (!window.confirm(`Excluir o produto “${item.nome}”?`)) return;
+              const erro = await editar({ tipo: "excluir-produto", id: item.id });
               setMensagem({ texto: erro ?? "Produto excluído.", erro: Boolean(erro) });
               if (!erro && selecionado === item.id) fechar();
             }}>Excluir</button>
@@ -178,6 +188,7 @@ export function ProdutosView({ EditorModelo3D }: PropsProdutos) {
       {mensagem && <p role={mensagem.erro ? "alert" : "status"}>{mensagem.texto}</p>}
     </section>
     {(produto || adicionando) && <FormularioProduto key={produto?.id ?? "novo"} produto={produto}
-      categorias={dados.categorias} EditorModelo3D={EditorModelo3D} concluir={fechar} />}
+      categorias={dados.categorias} EditorModelo3D={EditorModelo3D} concluir={fechar}
+      salvo={() => { fechar(); setMensagem({ texto: "Produto salvo." }); }} />}
   </div>;
 }

@@ -41,7 +41,7 @@ function Editor(props: PropsEditorModelo3D) {
     <section aria-labelledby={`${id}-titulo`} className="space-y-5 border-y border-stone-300 py-5">
       <header>
         <h3 id={`${id}-titulo`} className="text-lg font-semibold">Modelo 3D</h3>
-        <p className="mt-1 text-sm">Arquivos adicionados aqui ficam nesta sessão do navegador. O cardápio público mantém os arquivos publicados.</p>
+        <p className="mt-1 text-sm">Ao salvar o produto, o servidor recebe os arquivos e confere a escala do GLB.</p>
       </header>
 
       <div className="grid gap-5 lg:grid-cols-2">
