@@ -9,7 +9,11 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "modelos:medir": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/modelos/cli.mjs medir",
+    "modelos:calibrar": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/modelos/cli.mjs calibrar",
+    "modelos:validar": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/modelos/cli.mjs validar",
+    "modelos:gerar-prato-teste": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/modelos/gerar-prato-teste.mjs"
   },
   "dependencies": {
     "@google/model-viewer": "^4.1.0",
@@ -40,6 +44,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "jsdom": "^31.0.1",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^4.1.11"
