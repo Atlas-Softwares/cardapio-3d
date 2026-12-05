@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cardápio 3D — Protótipo</title>
+<style>
+/*
+  Cardápio 3D — tokens de design (proposta, Fase 1).
+  Fonte da verdade visual: Figma "Cardápio 3D" (b7UHJA6EuWFcj54XwLktpq), coleções
+  Primitivos, Marca (3 modos), Status e Medidas. Nomes iguais às variáveis do Figma
+  (barra "/" vira "-"). Contraste conferido (WCAG 2.2): todo par texto/fundo >= 4,5:1.
+
+  Psicologia das cores (resumo; detalhes em docs/DESIGN.md):
+  - Brasa (laranja-avermelhado): apetite, calor, ação → ação principal do cliente.
+  - Mel (dourado): recompensa, aprovação → estrelas e QR de avaliação no Google.
+  - Areia (neutros quentes): acolhimento, ambiente de restaurante → fundos e textos.
+  - Folha (verde): frescor, "está certo" → escala conferida, sucesso.
+  - Tomate (vermelho): pare, corrija → erro. Usado pouco para não assustar.
+  - Céu (azul): calma, confiança → ação principal do PAINEL (ferramenta de trabalho).
+*/
+
+/* Primitivos (não usar direto nas telas) */
+:root {
+  --areia-50: #fbf8f3;  --areia-100: #f4eee4; --areia-200: #e7ddcf; --areia-400: #b5a898;
+  --areia-600: #6e6357; --areia-800: #3a332c; --areia-900: #221e1a;
+  --brasa-100: #fde7da; --brasa-500: #e4572e; --brasa-600: #b83a0a; --brasa-700: #8f2d08;
+  --mel-100: #fdf3d0;   --mel-500: #f2b705;   --mel-800: #6b4e00;
+  --folha-100: #e3f3e8; --folha-600: #2f7d4f; --folha-800: #1e5233;
+  --tomate-100: #fbe4e1; --tomate-600: #c2362b; --tomate-800: #8a2219;
+  --ceu-100: #e2ecf7;   --ceu-600: #2563a6;   --ceu-700: #1d4f8a;   --ceu-800: #173e6b;
+  --branco: #ffffff;    --tinta: #1c1917;
+}
+
+/* Marca (white-label). Modo padrão = "Padrão · Brasa". Cada restaurante troca só
+   primaria, secundaria, fundo e texto; o resto é DERIVADO no código com contraste
+   garantido (ver DESIGN.md › "Cores da marca"). */
+:root,
+[data-marca="brasa"] {
+  --marca-primaria: #b83a0a;        --marca-sobre-primaria: #ffffff;
+  --marca-secundaria: #f2b705;      --marca-sobre-secundaria: #221e1a;
+  --marca-fundo: #fbf8f3;           --marca-superficie: #ffffff;   --marca-superficie-2: #f4eee4;
+  --marca-texto: #221e1a;           --marca-texto-suave: #6e6357;  --marca-borda: #e7ddcf;
+  --marca-foco: #8f2d08;        --marca-borda-campo: #8c8176;
+}
+[data-marca="cantina-verde"] {
+  --marca-primaria: #1e5631;        --marca-sobre-primaria: #ffffff;
+  --marca-secundaria: #f59e0b;      --marca-sobre-secundaria: #1c1917;
+  --marca-fundo: #f7f7f2;           --marca-superficie: #ffffff;   --marca-superficie-2: #eeeee6;
+  --marca-texto: #1c1917;           --marca-texto-suave: #57534e;  --marca-borda: #e2e2d8;
+  --marca-foco: #14532d;        --marca-borda-campo: #8a857c;
+}
+[data-marca="bistro-aurora"] {
+  --marca-primaria: #e8834a;        --marca-sobre-primaria: #1a1614;
+  --marca-secundaria: #f2c14e;      --marca-sobre-secundaria: #1a1614;
+  --marca-fundo: #1a1614;           --marca-superficie: #26201c;   --marca-superficie-2: #332b26;
+  --marca-texto: #f5efe8;           --marca-texto-suave: #bdb2a6;  --marca-borda: #433a33;
+  --marca-foco: #f2c14e;        --marca-borda-campo: #7d7168;
+}
+/* Painel: não é white-label (é a ferramenta do restaurante). Mesmo conjunto de
+   variáveis, com azul "céu" (calma, confiança) como ação principal. */
+[data-marca="painel"] {
+  --marca-primaria: #1d4f8a;        --marca-sobre-primaria: #ffffff;
+  --marca-secundaria: #f2b705;      --marca-sobre-secundaria: #221e1a;
+  --marca-fundo: #fbf8f3;           --marca-superficie: #ffffff;   --marca-superficie-2: #f4eee4;
+  --marca-texto: #221e1a;           --marca-texto-suave: #6e6357;  --marca-borda: #e7ddcf;
+  --marca-foco: #173e6b;            --marca-borda-campo: #8c8176;
+}
+
+/* Status: pares fundo/texto com contraste próprio, iguais em qualquer marca. */
+:root {
+  --status-sucesso-fundo: var(--folha-100);  --status-sucesso-texto: var(--folha-800);  --status-sucesso-icone: var(--folha-600);
+  --status-atencao-fundo: var(--mel-100);    --status-atencao-texto: var(--mel-800);    --status-atencao-icone: var(--mel-800);
+  --status-erro-fundo: var(--tomate-100);    --status-erro-texto: var(--tomate-800);    --status-erro-icone: var(--tomate-600);
+  --status-info-fundo: var(--ceu-100);       --status-info-texto: var(--ceu-800);       --status-info-icone: var(--ceu-600);
+  --avaliacao-estrela: var(--mel-500);
+
+}
+
+/* Medidas */
+:root {
+  --espaco-1: 4px; --espaco-2: 8px; --espaco-3: 12px; --espaco-4: 16px; --espaco-5: 20px;
+  --espaco-6: 24px; --espaco-8: 32px; --espaco-10: 40px;
+  --raio-sm: 8px; --raio-md: 12px; --raio-lg: 16px; --raio-xl: 24px; --raio-pilula: 999px;
+  --toque-minimo: 44px;    /* qualquer coisa tocável */
+  --toque-principal: 52px; /* ação principal da tela ("Ver na minha mesa", "Salvar") */
+
+  --sombra-cartao: 0 1px 2px rgb(34 30 26 / 0.06), 0 4px 12px rgb(34 30 26 / 0.06);
+  --sombra-flutuante: 0 -4px 24px rgb(34 30 26 / 0.16);
+}
+
+/* Tipografia: Inter (já carregada no app via next/font). Corpo mínimo 16 px. */
+/* Título/Página 24/30 Bold -0.4 · Título/Seção 18/24 SemiBold · Título/Card 16/22 SemiBold
+   Texto/Corpo 16/24 · Texto/Corpo forte 16/24 SemiBold · Texto/Apoio 14/20 · Texto/Legenda 13/18
+   Rótulo/Botão 16/20 SemiBold · Rótulo/Campo 14/20 Medium · Rótulo/Selo 12/16 SemiBold +0.2
+   Preço 18/24 Bold · Medida/Número 20/24 Bold */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--painel-fundo);color:var(--painel-texto);font:16px/1.5 Inter,system-ui,sans-serif}
+h1,h2,h3,p,figure,dl,dd{margin:0}
+h1{font-size:24px;line-height:30px;letter-spacing:-.4px}
+h2{font-size:18px;line-height:24px}
+h3{font-size:16px;line-height:22px}
+button,input,select,textarea{font:inherit;color:inherit}
+button,select{cursor:pointer}
+button,.button{display:inline-flex;align-items:center;justify-content:center;gap:var(--espaco-2);min-width:var(--toque-minimo);min-height:var(--toque-minimo);padding:var(--espaco-2) var(--espaco-4);border:1px solid var(--marca-borda-campo);border-radius:var(--raio-pilula);background:var(--marca-superficie);font-weight:600;line-height:1.25}
+button:disabled{cursor:default;opacity:.6}
+:focus-visible{outline:3px solid var(--marca-foco);outline-offset:2px}
+[tabindex="-1"]:focus{outline:none}
+button.primary{min-height:var(--toque-principal);background:var(--marca-primaria);color:var(--marca-sobre-primaria);border-color:var(--marca-primaria)}
+button.plain{padding-inline:var(--espaco-2);border-color:transparent;background:transparent;color:var(--marca-primaria)}
+button[aria-pressed=true]{background:var(--marca-texto);border-color:var(--marca-texto);color:var(--marca-fundo)}
+input:not([type=checkbox]),select,textarea{width:100%;min-height:var(--toque-minimo);padding:var(--espaco-2) var(--espaco-3);border:1px solid var(--marca-borda-campo);border-radius:var(--raio-sm);background:var(--marca-superficie)}
+select{width:auto}
+label{display:grid;gap:var(--espaco-1);font-weight:500}
+.toolbar{display:flex;flex-wrap:wrap;align-items:end;justify-content:center;gap:var(--espaco-3);padding:var(--espaco-4);border-bottom:1px solid var(--painel-borda)}
+.toolbar label{font-size:14px}
+.frame{margin:0 auto;background:var(--marca-fundo);color:var(--marca-texto)}
+.phone{width:min(100%,390px);height:844px;max-height:100dvh;position:relative;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--sombra-cartao)}
+.brand{min-height:64px;display:grid;align-items:center;grid-template-columns:40px minmax(0,1fr) auto;gap:var(--espaco-3);padding:var(--espaco-2) var(--espaco-4);background:var(--marca-primaria);color:var(--marca-sobre-primaria);font-weight:600;line-height:1.2}
+.brand button:focus-visible{outline-color:var(--marca-sobre-primaria)}
+.logo{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--marca-sobre-primaria);color:var(--marca-primaria)}
+.brand-name{overflow-wrap:anywhere}
+.brand .review{padding:0;min-height:48px;text-align:right;font-size:12px;border:0;background:transparent;color:inherit}
+.qr{width:48px;height:48px;padding:var(--espaco-1);border-radius:var(--raio-sm);background:var(--branco);color:var(--tinta)}
+.phone-body{padding:var(--espaco-4);overflow:auto;flex:1;scroll-padding:var(--espaco-4)}
+.stack{display:grid;gap:var(--espaco-4)}
+.tight{display:grid;gap:var(--espaco-2)}
+.row{display:flex;align-items:center;flex-wrap:wrap;gap:var(--espaco-2)}
+.split{display:flex;align-items:center;justify-content:space-between;gap:var(--espaco-2)}
+.muted{color:var(--marca-texto-suave)}
+small,.small{font-size:14px;line-height:20px}
+.wide{width:100%}
+.price{font-size:18px;font-weight:700}
+.search{position:relative}
+.search input{min-height:48px;border-radius:var(--raio-pilula);padding-left:var(--espaco-10);padding-right:var(--toque-minimo)}
+.search-icon{position:absolute;left:var(--espaco-4);top:50%;transform:translateY(-50%);pointer-events:none}
+.search button{position:absolute;right:var(--espaco-1);top:2px;background:transparent;border:0}
+.chips{display:flex;overflow:auto;gap:var(--espaco-2);padding:var(--espaco-1);margin:calc(-1 * var(--espaco-1))}
+.chips button{white-space:nowrap;font-size:14px;font-weight:500;border-color:var(--marca-borda)}
+.card{display:grid;grid-template-columns:112px minmax(0,1fr);text-align:left;width:100%;min-height:120px;padding:0;gap:0;border-radius:var(--raio-lg);border-color:var(--marca-borda);box-shadow:var(--sombra-cartao)}
+.card svg{width:100%;height:100%;min-height:118px;border-radius:var(--raio-lg) 0 0 var(--raio-lg);background:var(--marca-superficie-2)}
+.card-copy{min-width:0;padding:var(--espaco-3)}
+.card-copy p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
+.badge{border-radius:var(--raio-pilula);padding:var(--espaco-1) var(--espaco-2);font-size:12px;white-space:nowrap;background:var(--marca-secundaria);color:var(--marca-sobre-secundaria)}
+.empty{text-align:center;padding-top:var(--espaco-10)}
+.stage{position:relative;display:grid;place-items:center;min-height:280px;background:var(--marca-superficie-2);border-radius:var(--raio-lg);overflow:hidden}
+.stage.error{min-height:200px}
+.stage svg{width:100%;height:200px}
+.stage .hint{position:absolute;top:var(--espaco-4);padding:var(--espaco-2) var(--espaco-3);border-radius:var(--raio-pilula);background:var(--marca-superficie);font-size:13px}
+.stage .spin{position:absolute;top:var(--espaco-4)}
+.retry{min-height:var(--toque-principal)}
+.stage .load{align-self:start;width:100%;padding:var(--espaco-5)}
+progress{display:block;width:100%;height:var(--espaco-2);margin-top:var(--espaco-2);accent-color:var(--marca-primaria)}
+.dims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--espaco-2)}
+.dims div{padding:var(--espaco-3) var(--espaco-1);text-align:center;background:var(--marca-superficie-2);border-radius:var(--raio-md)}
+.dims dt{font-size:13px;color:var(--marca-texto-suave)}
+.dims dd{font-size:20px;font-weight:700}
+.bottom{padding:var(--espaco-3) var(--espaco-4) max(calc(var(--espaco-6) + var(--espaco-1)),env(safe-area-inset-bottom));background:var(--marca-superficie);text-align:center;box-shadow:var(--sombra-flutuante)}
+.bottom p{margin-top:var(--espaco-2);font-size:13px}
+.notice{padding:var(--espaco-4);border-radius:var(--raio-md);background:var(--status-info-fundo);color:var(--status-info-texto)}
+.notice.error{background:var(--status-erro-fundo);color:var(--status-erro-texto)}
+.notice.success{background:var(--status-sucesso-fundo);color:var(--status-sucesso-texto)}
+.notice.warning{background:var(--status-atencao-fundo);color:var(--status-atencao-texto)}
+dialog{margin:auto auto 0;width:min(390px,100%);max-width:100%;max-height:100%;border:0;border-radius:var(--raio-xl) var(--raio-xl) 0 0;padding:var(--espaco-6);color:var(--marca-texto);background:var(--marca-superficie);box-shadow:var(--sombra-flutuante)}
+dialog::backdrop{background:color-mix(in srgb,var(--tinta) 55%,transparent)}
+dialog ol{margin:0;padding-left:var(--espaco-6)}
+dialog li+li{margin-top:var(--espaco-4)}
+.admin{width:min(100%,1280px);min-height:844px}
+.admin-bar{padding:var(--espaco-3) var(--espaco-8);background:var(--marca-superficie);border-bottom:1px solid var(--marca-borda)}
+.admin-main{padding:var(--espaco-8);max-width:1160px;margin:auto}
+.admin button,.admin input,.admin select,.admin textarea{border-radius:var(--raio-sm)}
+.panel{background:var(--marca-superficie);padding:var(--espaco-6);border:1px solid var(--marca-borda);border-radius:var(--raio-lg);box-shadow:var(--sombra-cartao)}
+.login{max-width:432px;margin:var(--espaco-10) auto}
+.admin table{width:100%;border-collapse:collapse;text-align:left}
+.admin th,.admin td{padding:var(--espaco-3);border-bottom:1px solid var(--marca-borda)}
+.admin tr:last-child td{border-bottom:0}
+.table-wrap{overflow:auto}
+.editor-layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:var(--espaco-6)}
+.steps{padding:0;list-style:none;margin:0}
+.steps button{justify-content:flex-start;width:100%;text-align:left}
+.steps button[aria-current=step]{color:var(--status-info-texto);background:var(--status-info-fundo);border-color:var(--status-info-icone)}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--espaco-4)}
+.check{display:flex;align-items:center;gap:var(--espaco-2);min-height:var(--toque-minimo)}
+.check input{accent-color:var(--marca-primaria);width:20px;height:20px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:650px){.admin-main,.admin-bar{padding:var(--espaco-4)}.editor-layout,.fields{grid-template-columns:1fr}}
+
+.admin{width:min(100%,1280px);min-height:900px;display:flex}
+.sidebar{flex:0 0 248px;position:sticky;top:0;align-self:flex-start;min-height:min(900px,100dvh);padding:var(--espaco-6) var(--espaco-4);background:var(--marca-superficie);border-right:1px solid var(--marca-borda);display:flex;flex-direction:column;gap:var(--espaco-6)}
+.sidebar>div{padding-inline:var(--espaco-3)}
+.sidebar button{justify-content:flex-start;text-align:left;border:0;width:100%;font-weight:500}
+.sidebar button[data-admin=products]{background:var(--marca-superficie-2);font-weight:700}
+.sidebar button[data-admin=logout]{margin-top:auto}
+.admin-main{min-width:0;flex:1;margin:0;padding:var(--espaco-10) calc(var(--espaco-6) * 2)}
+.admin button{border-radius:var(--raio-pilula)}
+.admin input:not([type=checkbox]),.admin select,.admin textarea{min-height:48px;border-radius:var(--raio-md)}
+.admin select{width:100%}
+.admin-stack{display:grid;gap:var(--espaco-6)}
+.admin .login{width:min(440px,100%);margin:132px auto;padding:var(--espaco-10)}
+.panel{box-shadow:none}
+.login.panel{box-shadow:var(--sombra-cartao)}
+.products{list-style:none;margin:0;padding:0}
+.product-row{display:grid;grid-template-columns:56px minmax(0,1fr) auto auto;gap:var(--espaco-4);align-items:center;padding:var(--espaco-3) 0}
+.product-row:first-child{padding-top:0}.product-row:last-child{padding-bottom:0}
+.product-row+.product-row{border-top:1px solid var(--marca-borda)}
+.thumb{width:56px;height:56px;background:var(--marca-superficie-2);border-radius:var(--raio-md)}
+.state{padding:var(--espaco-1) var(--espaco-3);border-radius:var(--raio-pilula);font-size:12px;font-weight:600;background:var(--status-info-fundo);color:var(--status-info-texto)}
+.state.success{background:var(--status-sucesso-fundo);color:var(--status-sucesso-texto)}
+.state.warning{background:var(--status-atencao-fundo);color:var(--status-atencao-texto)}
+.state.neutral{background:var(--marca-superficie-2);color:var(--marca-texto-suave)}
+.steps{display:flex;flex-wrap:wrap;gap:var(--espaco-2)}
+.steps button,.steps button[aria-current=step]{border-color:transparent;background:transparent;color:var(--marca-texto);padding:var(--espaco-1);font-weight:500}
+.steps button[aria-current=step]{font-weight:700}
+.step-number{border-radius:50%;border:1px solid var(--marca-borda-campo);width:var(--espaco-8);height:var(--espaco-8);display:grid;place-items:center;background:var(--marca-superficie)}
+[aria-current=step] .step-number{border:2px solid var(--marca-primaria);color:var(--marca-primaria)}
+.step-number.done{background:var(--marca-primaria);border-color:var(--marca-primaria);color:var(--marca-sobre-primaria)}
+.editor-layout{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:start}
+.admin .stage{min-height:240px;border-radius:var(--raio-md)}
+.admin th:first-child,.admin td:first-child{padding-left:0}
+.admin summary{line-height:var(--toque-minimo);cursor:pointer;color:var(--marca-primaria)}
+.switch-label{display:flex;align-items:center;justify-content:space-between;gap:var(--espaco-4);min-height:var(--toque-minimo);cursor:pointer}
+.switch-label .small{display:block}
+.switch-label input{appearance:none;flex:none;width:52px;height:32px;border:1px solid var(--marca-borda-campo);border-radius:var(--raio-pilula);background:var(--marca-superficie-2);cursor:pointer}
+.switch-label input::before{content:"";display:block;background:var(--marca-superficie);border:1px solid var(--marca-borda-campo);border-radius:50%;width:24px;height:24px;margin:3px}
+.switch-label input:checked{background:var(--marca-primaria)}
+.switch-label input:checked::before{margin-left:auto}
+.switch-label input:disabled{opacity:.65;cursor:default}
+.test-list{margin:0;padding-left:var(--espaco-6)}
+.test-list li+li{margin-top:var(--espaco-3)}
+.qr-preview{margin:auto;display:grid;place-items:center;width:min(200px,100%);aspect-ratio:1;border:1px solid var(--marca-borda);border-radius:var(--raio-md)}
+.qr-preview svg{width:72%;color:var(--marca-texto)}
+.admin dialog{width:480px;max-width:calc(100% - var(--espaco-6));margin:auto;border-radius:var(--raio-lg);padding:var(--espaco-8)}
+.admin .danger{background:var(--status-erro-icone);color:var(--branco);border-color:var(--status-erro-icone)}
+.admin .danger-outline{color:var(--status-erro-texto)}
+.end{justify-content:flex-end}
+.card-copy .description{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
+@media(max-width:950px){.admin-main{padding:var(--espaco-6)}.editor-layout{grid-template-columns:1fr}}
+@media(max-width:650px){.admin{display:block}.sidebar{position:static;min-height:0;border-right:0}.sidebar nav{display:flex;flex-wrap:wrap}.sidebar button{width:auto}.product-row{grid-template-columns:minmax(0,1fr) auto}.thumb{display:none}.state{grid-row:2}.admin .login{margin:var(--espaco-4) auto;padding:var(--espaco-6)}}
+
+</style>
+</head>
+<body data-marca="painel">
+<nav class="toolbar" aria-label="Controles do protótipo">
+  <label>Marca<select id="brand"><option value="brasa">Padrão · Brasa</option><option value="cantina-verde">Cantina Verde</option><option value="bistro-aurora">Bistrô Aurora</option></select></label>
+  <button type="button" id="show-client" aria-pressed="true">Cliente</button>
+  <button type="button" id="show-admin" aria-pressed="false">Painel</button>
+  <label id="scenario-label">Simular 3D<select id="scenario"><option value="ready">Disponível</option><option value="unavailable">AR indisponível</option><option value="camera-failed">Falha ao abrir a câmera</option><option value="failed">Falha no carregamento</option></select></label>
+</nav>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="dish" viewBox="0 0 320 220">
+    
+    <ellipse cx="160" cy="165" rx="115" ry="21" fill="#000" fill-opacity=".12"/>
+    <ellipse cx="160" cy="125" rx="118" ry="50" fill="#fff" stroke="#d9d1c7" stroke-width="2"/>
+    <ellipse cx="160" cy="116" rx="62" ry="36" fill="#b8692a"/><ellipse cx="156" cy="108" rx="44" ry="24" fill="#e38c3d"/><ellipse cx="148" cy="101" rx="18" ry="9" fill="#f6c27a"/>
+  </symbol>
+  <symbol id="dish-top" viewBox="0 0 112 120"><circle cx="56" cy="60" r="43" fill="#fff" stroke="#d9d1c7"/><ellipse cx="56" cy="60" rx="24" ry="20" fill="#e38c3d"/></symbol>
+  <symbol id="qr-mark" viewBox="0 0 28 28"><path fill="currentColor" fill-rule="evenodd" d="M1 1h9v9H1zm2 2v5h5V3zm15-2h9v9h-9zm2 2v5h5V3zM1 18h9v9H1zm2 2v5h5v-5zM5 5h1v1H5zm17 0h1v1h-1zM5 22h1v1H5zm8-21h2v5h-2zm-1 9h3v5h-3zm4 3h4v3h-4zm5 0h6v2h-6zM1 13h7v2H1zm12 5h3v5h-3zm5 0h6v3h-3v6h-3zm6 6h3v3h-3z"/></symbol>
+</svg>
+<section id="client" data-marca="brasa" class="phone frame" aria-label="Visão do cliente">
+  <header class="brand"><span id="monogram" class="logo" aria-hidden="true">B</span><span id="restaurant" class="brand-name">Restaurante Brasa</span><button class="review" type="button" id="review">Avalie<br>no Google <svg class="qr" aria-hidden="true"><use href="#qr-mark"/></svg></button></header>
+  <main id="client-view" class="phone-body"></main>
+  <footer id="client-bottom" class="bottom" hidden></footer>
+  <div id="client-status" class="sr-only" role="status"></div>
+  <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+</section>
+<section id="admin" class="admin frame" data-marca="painel" aria-label="Painel do restaurante" hidden>
+  <aside id="sidebar" class="sidebar" hidden><div><h2>Cardápio 3D</h2><p class="muted small">Restaurante Demonstração</p></div><nav class="tight" aria-label="Seções do painel"><button type="button" data-admin="products">Produtos</button><button type="button" data-admin="categories">Categorias</button><button type="button" data-admin="appearance">Aparência do cardápio</button><button type="button" data-admin="public">Ver cardápio público</button></nav><button type="button" data-admin="logout" class="plain">Sair</button></aside>
+  <dialog id="delete-dialog" aria-labelledby="delete-title"><form class="stack" method="dialog"><h2 id="delete-title">Excluir prato?</h2><p class="muted">Ele sai do cardápio na hora, junto com a foto e o modelo 3D. Não dá para desfazer.</p><div class="row end"><button value="cancel" autofocus>Cancelar</button><button class="danger" value="confirm">Excluir prato</button></div></form></dialog>
+  <main id="admin-view" class="admin-main"></main>
+</section>
+<script>
+const brandNames = { brasa: 'Restaurante Brasa', 'cantina-verde': 'Cantina Verde da Praça', 'bistro-aurora': 'Bistrô Aurora' };
+const dishes = [
+  { name:'Prato de referência (teste de escala)', brief:'Recurso de teste: 28 cm de diâmetro.', price:'0,00', category:'Entradas', model:true, size:[28,28,2.5] },
+  { name:'Abacate (modelo demonstrativo)', brief:'Meio abacate com sal e limão.', price:'12,90', category:'Entradas', model:true, size:[10,6.8,4.4] },
+  { name:'Pão de queijo (porção)', brief:'6 unidades, saídos do forno.', price:'18,90', category:'Entradas', model:false },
+  { name:'Risoto de cogumelos', brief:'Arroz arbóreo, mix de cogumelos frescos e parmesão.', price:'58,90', category:'Pratos', model:true, size:[28,28,4] },
+  { name:'Suco de laranja', brief:'Laranja espremida na hora.', price:'9,90', category:'Bebidas', model:false }
+];
+const byId = id => document.getElementById(id);
+const navButton = (label, action, css = '') => '<button type="button" data-action="' + action + '" class="' + css + '">' + label + '</button>';
+const svg = (id, label='') => '<svg ' + (label ? 'role="img" aria-label="' + label + '"' : 'aria-hidden="true"') + '><use href="#' + id + '"/></svg>';
+const field = (label, name, value, attributes='') => '<label>' + label + '<input name="' + name + '" value="' + escapeHtml(value) + '" ' + attributes + '></label>';
+const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const clientView = byId('client-view');
+const bottom = byId('client-bottom');
+const sheet = byId('sheet');
+let chosen = dishes[3];
+let category = 'Entradas';
+let only3d = false;
+let query = '';
+let progressTimer;
+let hintTimer;
+let cameraOpener;
+let cameraIntroSeen = false;
+try { cameraIntroSeen = localStorage.getItem('cardapio-demo-camera') === 'seen'; } catch {}
+function focusHeading(container) {
+  const heading = container.querySelector('h1');
+  heading?.setAttribute('tabindex','-1');
+  heading?.focus({preventScroll:true});
+}
+function menuMarkup() {
+  return '<div class="stack"><h1 class="sr-only">Cardápio</h1><div class="search"><span class="search-icon" aria-hidden="true">⌕</span><input id="search" type="search" aria-label="Buscar prato ou bebida" placeholder="Buscar prato ou bebida" autocomplete="off">' +
+    navButton('✕','clear') + '</div><div id="results" class="stack"></div></div>';
+}
+function renderResults() {
+  const filtered = dishes.filter(dish => (!only3d || dish.model) && normalize(dish.name + ' ' + dish.brief).includes(normalize(query)));
+  const chips = '<nav class="chips" aria-label="Filtros e categorias"><button type="button" data-action="filter" aria-pressed="' + only3d + '">Em 3D</button>' +
+    ['Entradas','Pratos','Bebidas'].map(name => '<button type="button" data-action="category-' + name + '" aria-pressed="' + (category === name) + '">' + name + '</button>').join('') + '</nav>';
+  byId('results').innerHTML = filtered.length ? chips + ['Entradas','Pratos','Bebidas'].map(name => {
+    const items = filtered.filter(dish => dish.category === name);
+    return items.length ? '<section class="stack" data-category="' + name + '"><h2>' + name + '</h2>' + items.map(dish => navButton(
+      svg('dish-top') + '<span class="card-copy tight"><strong>' + dish.name + '</strong><span class="description muted small">' + dish.brief + '</span><span class="split"><span class="price">R$ ' + dish.price + '</span>' + (dish.model ? '<span class="badge">Disponível em 3D</span>' : '') + '</span></span>',
+      'dish-' + dishes.indexOf(dish), 'card')).join('') + '</section>' : '';
+  }).join('') : '<div class="empty stack"><h2>' + (query.trim() ? 'Nenhum prato com “' + escapeHtml(query.trim()) + '”' : 'Nenhum prato encontrado') + '</h2><p class="muted">Confira a escrita ou veja o cardápio completo.</p><div>' + navButton('Ver cardápio completo','clear-all') + '</div></div>';
+  const clear = clientView.querySelector('[data-action=clear]');
+  clear.hidden = !query;
+  clear.setAttribute('aria-label','Limpar busca');
+  byId('client-status').textContent = filtered.length + (filtered.length === 1 ? ' prato encontrado' : ' pratos encontrados');
+}
+function measurements() {
+  if (!chosen.size) return '';
+  return '<section class="tight"><h2>Tamanho real do prato</h2><dl class="dims">' +
+    ['Largura','Profundidade','Altura'].map((label,i) => '<div><dt>' + label + '</dt><dd>' + String(chosen.size[i]).replace('.',',') + ' cm</dd></div>').join('') + '</dl></section>';
+}
+function renderClient(screen, moveFocus=true) {
+  clearInterval(progressTimer);
+  clearTimeout(hintTimer);
+  clientView.scrollTop = 0;
+  bottom.hidden = !chosen.model || !['product','loading','ready'].includes(screen);
+  bottom.innerHTML = '';
+  byId('client-status').textContent = '';
+  if (screen === 'menu') {
+    clientView.innerHTML = menuMarkup();
+    byId('search').value = query;
+    renderResults();
+  } else {
+    const interactive = ['ready','unavailable','camera-failed'].includes(screen);
+    const summary = !interactive ? '<p class="price">R$ ' + chosen.price + '</p><p class="muted">' + chosen.brief + '</p>' : '';
+    const photo = '<figure class="stage' + (screen === 'failed' ? ' error' : '') + '">' + svg('dish', 'Ilustração de ' + chosen.name) + (screen === 'product' && chosen.model ? navButton('Girar em 3D','load','spin') : '') + '</figure>';
+    const progress = '<div class="load"><div class="split small"><span>Preparando o prato em 3D…</span><span id="percent">12%</span></div><progress id="progress" max="100" value="12" aria-label="Preparando o prato em 3D"></progress></div>';
+    const model = '<figure class="stage"><span class="hint">Arraste para girar · pince para aproximar</span>' + svg('dish','Prévia ilustrativa de ' + chosen.name) + '</figure>';
+    let details = '';
+    if (screen === 'product') details = photo + measurements();
+    if (screen === 'loading') details = '<figure class="stage">' + progress + svg('dish') + '</figure>' + measurements();
+    if (screen === 'ready') details = model + measurements();
+    if (screen === 'unavailable') details = model + '<div class="notice"><h3>Este celular não abre a câmera em 3D</h3><p class="small">Tudo bem: gire o prato aqui com o dedo e veja o tamanho real abaixo.</p></div>' + measurements();
+    if (screen === 'camera-failed') details = model + '<div class="notice" role="alert"><h3>Não foi possível abrir a câmera</h3><p class="small">Gire o prato aqui com o dedo. Você pode tentar de novo depois.</p></div>' + measurements();
+    if (screen === 'failed') details = photo + '<div class="notice error" role="alert"><h3>Não foi possível carregar o 3D</h3><p class="small">Pode ser a internet. A foto e as medidas continuam aqui.</p></div>' + navButton('Tentar de novo','retry','wide retry') + measurements();
+    clientView.innerHTML = '<div class="stack"><div>' + navButton('← Cardápio','menu','plain') + '</div><div class="tight"><h1>' + chosen.name + '</h1>' + summary + '</div>' + details + '</div>';
+    if (!bottom.hidden) bottom.innerHTML = navButton('Ver na minha mesa','camera','primary wide') + '<p class="muted">Abre a câmera e mostra o prato no tamanho real</p>';
+    if (interactive) {
+      const hint = clientView.querySelector('.hint');
+      hintTimer = setTimeout(() => { hint.hidden = true; },4000);
+      hint.closest('figure').addEventListener('pointerdown',() => { hint.hidden = true; },{once:true});
+    }
+  }
+  if (moveFocus) focusHeading(clientView);
+}
+function startLoad(target) {
+  renderClient('loading');
+  byId('client-status').textContent = 'Carregando o prato em 3D';
+  let percent = 12;
+  progressTimer = setInterval(() => {
+    percent = Math.min(100,percent + 13);
+    byId('progress').value = percent;
+    byId('percent').textContent = percent + '%';
+    if (percent === 100) {
+      renderClient(target);
+      if (target === 'ready') byId('client-status').textContent = 'Prato pronto';
+    }
+  },190);
+}
+function openSheet(kind, opener) {
+  cameraOpener = null;
+  sheet.innerHTML = kind === 'review' ?
+    '<div class="stack"><h2 id="sheet-title">Avalie no Google</h2><p>O QR de avaliação é ilustrativo nesta demonstração.</p>' + navButton('Fechar','close-sheet','wide') + '</div>' :
+    '<div class="stack"><h2 id="sheet-title">Ver o prato na sua mesa</h2><ol><li><strong>Permita a câmera</strong><p class="small muted">O celular vai pedir. É só para mostrar o prato.</p></li><li><strong>Aponte para a mesa</strong><p class="small muted">Mova o celular devagar até aparecer a marcação.</p></li><li><strong>Toque para colocar o prato</strong><p class="small muted">Ele aparece no tamanho real. Ande em volta para ver.</p></li></ol>' + navButton('Abrir a câmera','simulate-camera','primary wide') + navButton('Agora não','close-sheet','plain wide') + '</div>';
+  cameraOpener = opener;
+  sheet.showModal();
+}
+sheet.addEventListener('close', () => { if (cameraOpener?.isConnected) cameraOpener.focus(); });
+byId('brand').addEventListener('change', event => {
+  const brand = event.target.value;
+  document.getElementById("client").dataset.marca = brand;
+  byId('restaurant').textContent = brandNames[brand];
+  byId('monogram').textContent = brand === 'cantina-verde' ? 'C' : 'B';
+});
+byId('review').addEventListener('click', event => openSheet('review',event.currentTarget));
+clientView.addEventListener('input', event => {
+  if (event.target.id === 'search') { query = event.target.value; renderResults(); }
+});
+byId('client').addEventListener('click', event => {
+  const button = event.target.closest('[data-action]');
+  if (!button) return;
+  const action = button.dataset.action;
+  if (action === 'menu') renderClient('menu');
+  if (action.startsWith('dish-')) { chosen = dishes[Number(action.slice(5))]; renderClient('product'); }
+  if (action === 'clear' || action === 'clear-all') {
+    query = '';
+    if (action === 'clear-all') { only3d = false; category = ''; }
+    byId('search').value = '';
+    renderResults();
+    byId('search').focus();
+  }
+  if (action === 'filter' || action.startsWith('category-')) {
+    if (action === 'filter') only3d = !only3d;
+    else category = action.slice(9);
+    renderResults();
+    clientView.querySelector('[data-action="' + action + '"]')?.focus({preventScroll:true});
+    if (category) clientView.querySelector('[data-category="' + category + '"]')?.scrollIntoView({block:'nearest'});
+  }
+  if (action === 'load') {
+    const scenario = byId('scenario').value;
+    startLoad(scenario === 'camera-failed' ? 'ready' : scenario);
+  }
+  if (action === 'retry') {
+    byId('scenario').value = 'ready';
+    startLoad('ready');
+  }
+  if (action === 'camera') {
+    if (byId('scenario').value === 'unavailable') renderClient('unavailable');
+    else if (cameraIntroSeen) simulateCamera();
+    else {
+      cameraIntroSeen = true;
+      try { localStorage.setItem('cardapio-demo-camera','seen'); } catch {}
+      openSheet('help',button);
+    }
+  }
+  if (action === 'close-sheet') sheet.close();
+  if (action === 'simulate-camera') {
+    cameraOpener = null;
+    sheet.close();
+    simulateCamera();
+  }
+});
+
+// Mostra o resultado do cenário sem acionar a câmera do aparelho.
+function simulateCamera() {
+  if (byId('scenario').value === 'camera-failed') renderClient('camera-failed');
+  else {
+    renderClient('ready');
+    byId('client-status').textContent = 'Abertura da câmera simulada.';
+  }
+}
+
+const adminView = byId('admin-view');
+const labels = ['Foto e dados','Medidas do prato','Modelo 3D','Testar no celular'];
+const dimensionLabels = ['Largura','Profundidade','Altura'];
+const examples = [
+  {...dishes[0], file:'prato-teste.glb', tested:true, ar:true},
+  {...dishes[1], file:'abacate.glb'},
+  {...dishes[3], file:'risoto-v1.glb', fileSize:[36,28,4]},
+  {name:'Filé ao molho de vinho', brief:'Filé com molho de vinho tinto.', price:'74,90', category:'Pratos', size:[26,26,5], pending:true},
+  {...dishes[2], size:[20,20,5]},
+  {name:'Pudim de leite', brief:'Pudim com calda de caramelo.', price:'18,90', category:'Sobremesas', size:[12,12,5], file:'pudim.glb', tested:true, ar:true}
+];
+let signedIn = false;
+let adminScreen = 'login';
+let step = 0;
+let editing = -1;
+let draft;
+let feedback = '';
+const centimeter = number => String(number).replace('.',',') + ' cm';
+function sizeMatches(product) {
+  return Boolean(product.file && !product.fileError && product.size.every((value,i) => value > 0 && Math.abs(product.fileSize[i] - value) <= value * .02));
+}
+function productStatus(product) {
+  if (product.fileError) return ['Arquivo com problema','warning','⚠'];
+  if (product.file && (product.testFailed || !sizeMatches({...product, fileSize:product.fileSize ?? product.size}))) return ['Revise a escala','warning','⚠'];
+  if (product.tested) return ['Testado no celular','success','✓'];
+  if (product.file) return ['Falta testar no celular','info','◷'];
+  if (product.pending) return ['Falta o modelo 3D','info','ⓘ'];
+  return ['Só com foto','neutral','▧'];
+}
+function chooseView(showAdmin) {
+  byId('client').hidden = showAdmin;
+  byId('admin').hidden = !showAdmin;
+  byId('scenario-label').hidden = showAdmin;
+  byId('show-client').setAttribute('aria-pressed',String(!showAdmin));
+  byId('show-admin').setAttribute('aria-pressed',String(showAdmin));
+  if (showAdmin) renderAdmin(signedIn ? adminScreen : 'login');
+  else focusHeading(clientView);
+}
+byId('show-client').addEventListener('click',() => chooseView(false));
+byId('show-admin').addEventListener('click',() => chooseView(true));
+function productsMarkup() {
+  const ready = examples.filter(item => productStatus(item)[1] === 'success').length;
+  const pending = examples.filter(item => productStatus(item)[0] === 'Falta testar no celular').length;
+  const attention = examples.filter(item => productStatus(item)[1] === 'warning').length;
+  const list = examples.map((product,i) => {
+    const [status, tone, icon] = productStatus(product);
+    return '<li class="product-row"><span class="thumb" aria-hidden="true"></span><div><h3>' + escapeHtml(product.name) + '</h3><p class="muted small">' + escapeHtml(product.category) + ' · R$ ' + escapeHtml(product.price) + '</p></div><span class="state ' + tone + '"><span aria-hidden="true">' + icon + '</span> ' + status + '</span><button type="button" data-admin="edit-' + i + '" aria-label="Editar ' + escapeHtml(product.name) + '">Editar</button></li>';
+  }).join('');
+  return '<div class="admin-stack"><div class="split"><div><h1>Produtos</h1><p class="muted">' + ready + (ready === 1 ? ' testado' : ' testados') + ' no celular · ' + pending + (pending === 1 ? ' falta testar' : ' faltam testar') + ' · ' + attention + ' ' + (attention === 1 ? 'precisa de atenção' : 'precisam de atenção') + '</p></div>' +
+    adminButton('＋ Novo produto','new','primary') + '</div>' + (feedback ? '<p class="notice success" role="status">' + feedback + '</p>' : '') +
+    '<section class="panel">' + (list ? '<ul class="products">' + list + '</ul>' : '<p>Nenhum produto cadastrado. Use “Novo produto” para adicionar o primeiro prato.</p>') + '</section></div>';
+}
+function startEditor(index) {
+  editing = index;
+  const product = examples[index] ?? {name:'',brief:'',price:'',category:'Entradas',size:['','','']};
+  draft = {...product,size:[...product.size],fileSize:product.file ? [...(product.fileSize ?? product.size)] : null};
+  feedback = '';
+  step = 0;
+  renderAdmin('editor');
+}
+function editorMarkup() {
+  const steps = '<ol class="steps" aria-label="Etapas do produto">' + labels.map((label,i) =>
+    '<li><button type="button" data-admin="step-' + i + '"' + (step === i ? ' aria-current="step"' : '') + '><span class="step-number' + (i < step ? ' done' : '') + '" aria-hidden="true">' + (i < step ? '✓' : i + 1) + '</span>' + label + '</button></li>').join('') + '</ol>';
+  const data = '<section class="panel stack"><h2>Foto e dados</h2><label>Foto de capa<input type="file" name="photo" accept="image/*"></label>' +
+    (draft.photo ? '<p class="muted small">' + escapeHtml(draft.photo) + '</p>' : '') +
+    field('Nome do prato','name',draft.name,'required maxlength="80"') +
+    '<label>Descrição<textarea name="brief" rows="3" required>' + escapeHtml(draft.brief) + '</textarea></label><div class="fields">' +
+    field('Preço (R$)','price',draft.price,'required inputmode="decimal" pattern="[0-9]+([,.][0-9]{1,2})?"') +
+    '<label>Categoria<select name="category">' + ['Entradas','Pratos','Bebidas','Sobremesas'].map(item => '<option' + (item === draft.category ? ' selected' : '') + '>' + item + '</option>').join('') + '</select></label></div></section>';
+  const measurements = '<section class="panel stack"><h2>Medidas do prato</h2><p class="muted">Meça de uma borda à outra do prato.</p><div class="fields">' +
+    dimensionLabels.map((label,i) => field((i === 0 ? 'Largura do prato' : label) + ' (cm)','dim-' + i,draft.size[i],'type="number" required min="0.01" step="any"')).join('') + '</div></section>';
+  return '<div class="admin-stack"><div>' + adminButton('← Produtos','products','plain') + '</div><h1>' + escapeHtml(draft.name || 'Novo produto') + '</h1>' + steps +
+    '<form id="product-form" class="admin-stack">' + [data,measurements,'',''][step] +
+    '</form></div>';
+}
+function editorForm() {
+  const root = document.createElement('template');
+  root.innerHTML = editorMarkup();
+  const form = root.content.querySelector('form');
+  if (step === 2) form.innerHTML = modelMarkup();
+  if (step === 3) form.innerHTML = testMarkup();
+  const next = ['Continuar para medidas','Continuar para modelo 3D','Salvar e testar no celular','Salvar produto'][step];
+  const previous = step ? adminButton(step === 2 ? '← Voltar às medidas' : '← Voltar','step-' + (step - 1)) : (editing >= 0 ? adminButton('Excluir prato','delete','danger-outline') : adminButton('Cancelar','products'));
+  const canTest = step !== 2 || sizeMatches(draft);
+  const photoOnly = step === 1 && !draft.file ? adminButton('Salvar só com foto','save-photo') : '';
+  form.insertAdjacentHTML('beforeend','<div class="split">' + previous + '<div class="row">' + photoOnly + '<button type="submit" class="primary">' + (canTest ? next : 'Salvar produto') + '</button></div></div>');
+  return root.content;
+}
+function modelMarkup() {
+  const matches = sizeMatches(draft);
+  const upload = '<section class="panel stack"><h2>Arquivo 3D do prato</h2>' + (draft.file ?
+    '<div class="notice success split"><div><strong>' + escapeHtml(draft.file) + '</strong><p class="small">Arquivo selecionado para esta demonstração.</p></div>' + adminButton('Trocar','toggle-upload') + '</div>' : '<p class="muted">Sem arquivo 3D, o prato continua no cardápio com a foto.</p>') +
+    (draft.fileError ? '<p class="notice error" role="alert">Arquivo com problema. Selecione um arquivo .glb.</p>' : '') +
+    '<div id="upload-panel" class="tight" ' + (draft.file && !draft.fileError ? 'hidden' : '') + '><label>Selecionar arquivo (.glb)<input type="file" name="model" accept=".glb"></label><label>Arquivo para iPhone (.usdz, opcional)<input type="file" name="ios" accept=".usdz"></label><label>Simular medidas do arquivo<select name="example-size"><option value="match">Tamanho igual</option><option value="larger">Arquivo mais largo</option></select></label>' +
+    adminButton('Usar arquivo de exemplo','example-file') + '</div>' +
+    '<p class="muted small">Para iPhone (opcional): se você não enviar um arquivo .usdz, o iPhone usa um gerado a partir deste.</p>' +
+    (draft.ios ? '<p class="muted small">' + escapeHtml(draft.ios) + '</p>' : '') + '</section>';
+  const mismatch = draft.file && draft.size.findIndex((value,i) => Math.abs(draft.fileSize[i] - value) > value * .02);
+  const table = draft.file ? '<div class="table-wrap"><table><thead><tr><th>Medida</th><th>Você cadastrou</th><th>O arquivo tem</th><th>Situação</th></tr></thead><tbody>' + dimensionLabels.map((label,i) =>
+    '<tr><th scope="row">' + label + '</th><td>' + centimeter(draft.size[i]) + '</td><td>' + centimeter(draft.fileSize[i]) + '</td><td>' + (Math.abs(draft.fileSize[i] - draft.size[i]) <= draft.size[i] * .02 ? '✓ igual' : '✕ diferente') + '</td></tr>').join('') + '</tbody></table></div>' : '';
+  const result = !draft.file ? '<p class="muted">Adicione um arquivo para comparar o tamanho.</p>' : matches ?
+    '<div class="notice success"><strong>O tamanho do arquivo confere</strong><p class="small">O arquivo 3D tem o mesmo tamanho do prato que você cadastrou: ' + draft.size.join(' × ').replaceAll('.',',') + ' cm.' + (draft.tested ? '' : ' Falta testar no celular (etapa 4).') + '</p></div><details><summary>Ver detalhes técnicos</summary>' + table + '</details>' :
+    '<div class="notice warning"><strong>' + (draft.fileSize[mismatch] > draft.size[mismatch] ? 'O modelo está maior que o prato' : 'O modelo está menor que o prato') + '</strong><p class="small">O arquivo mede ' + centimeter(draft.fileSize[mismatch]) + ' de ' + dimensionLabels[mismatch].toLowerCase() + ', mas você cadastrou ' + centimeter(draft.size[mismatch]) + '. Confira a medida ou peça um arquivo corrigido a quem fez o modelo.</p></div>' + table + '<div class="row">' + adminButton('Corrigir as medidas','step-1') + adminButton('Trocar o arquivo','toggle-upload') + '</div>';
+  const controls = '<section class="panel"><label class="switch-label"><span><strong>Mostrar “Ver na minha mesa” no cardápio</strong><span id="ar-reason" class="muted small">' + (matches ? 'Liberado: o tamanho confere. Recomendamos testar no celular antes (etapa 4).' : 'Bloqueado até o tamanho conferir. O prato continua no cardápio com a foto.') +
+    '</span></span><input type="checkbox" name="ar" role="switch" aria-describedby="ar-reason" ' + (draft.ar && matches ? 'checked ' : '') + (matches ? '' : 'disabled') + '></label></section>';
+  const preview = '<section class="panel stack"><h2>Prévia 3D</h2><figure class="stage">' + (draft.file ? svg('dish','Ilustração do arquivo 3D') : '<p class="muted">A prévia aparece aqui</p>') + '</figure>' + (draft.file ? '<dl class="dims">' + dimensionLabels.map((label,i) => '<div><dt>' + label + '</dt><dd>' + centimeter(draft.fileSize[i]) + '</dd></div>').join('') + '</dl><p class="muted small">Medidas simuladas do arquivo 3D.</p>' : '') + '</section>';
+  return '<div class="editor-layout"><div class="stack">' + upload + '<section class="panel stack"><h2>O tamanho do arquivo confere?</h2>' + result + '</section>' + controls + '</div>' + preview + '</div>';
+}
+function testMarkup() {
+  const canTest = sizeMatches(draft);
+  return '<div class="editor-layout"><div class="stack"><section class="panel stack"><h2>Teste com um prato de verdade</h2><p class="muted">Compare o prato virtual com o prato servido, usando um celular compatível.</p><ol class="test-list"><li><strong>Abra o prato no celular</strong><p class="muted small">Use a câmera para ler o QR de teste da página publicada.</p></li><li><strong>Toque em “Ver na minha mesa”</strong><p class="muted small">Aponte para a mesa e coloque o prato virtual.</p></li><li><strong>Compare com o prato real</strong><p class="muted small">Coloque o prato servido ao lado e compare o tamanho.</p></li></ol></section><section class="panel stack"><h2>O tamanho bateu com o prato real?</h2>' +
+    (canTest ? '<div class="row">' + adminButton('Sim, bateu','test-yes','primary') + adminButton('Não, ficou diferente','test-no') + '</div>' : '<p class="notice warning">Confira o tamanho do arquivo na etapa Modelo 3D para liberar o teste.</p>') +
+    '<p class="muted small">Se ficou diferente, peça um arquivo corrigido. O prato continua no cardápio com a foto.</p>' + (feedback ? '<p class="notice" role="status">' + feedback + '</p>' : '') + '</section></div><section class="panel stack"><h2>Abra no celular</h2><div class="qr-preview">' + svg('qr-mark','QR ilustrativo') + '</div><p class="muted small">QR ilustrativo para o produto publicado</p><div class="notice"><h3>Precisa de HTTPS</h3><p class="small">Teste a câmera e o tamanho real no celular com o cardápio publicado em um endereço seguro.</p></div></section></div>';
+}
+function renderAdmin(screen, moveFocus=true) {
+  adminScreen = screen;
+  byId('sidebar').hidden = !signedIn;
+  if (screen === 'login') adminView.innerHTML = '<form id="login-form" class="panel login admin-stack"><h1>Entrar no painel</h1><p class="muted">Cadastre pratos, fotos e modelos 3D do seu cardápio.</p>' +
+    field('E-mail','email','admin@demo.example','required type="email" autocomplete="off"') +
+    field('Senha','password','demo','required type="password" autocomplete="off" aria-describedby="login-help"') +
+    '<p class="muted small" id="login-help">Acesso de demonstração. Senha: demo.</p><p id="login-error" class="notice error" role="alert" hidden></p><button type="submit" class="primary wide">Entrar</button></form>';
+  if (screen === 'products') adminView.innerHTML = productsMarkup();
+  if (screen === 'editor') adminView.replaceChildren(editorForm());
+  if (screen === 'categories') adminView.innerHTML = '<div class="admin-stack"><h1>Categorias</h1><section class="panel"><ul>' + [...new Set(examples.map(product => product.category))].map(name => '<li>' + escapeHtml(name) + '</li>').join('') + '</ul></section></div>';
+  if (screen === 'appearance') adminView.innerHTML = '<div class="admin-stack"><h1>Aparência do cardápio</h1><section class="panel stack"><p>Altere a marca no seletor do protótipo e veja a mudança no cardápio público.</p><div>' + adminButton('Ver cardápio público','public') + '</div></section></div>';
+  if (moveFocus) focusHeading(adminView);
+}
+function adminButton(label, action, css='') {
+  return '<button type="button" data-admin="' + action + '" class="' + css + '">' + label + '</button>';
+}
+function updateDraft(target) {
+  const name = target.name;
+  if (['name','brief','category','price'].includes(name)) draft[name] = target.value;
+  if (name.startsWith('dim-')) {
+    const index = Number(name.slice(4));
+    const value = target.value === '' ? '' : Number(target.value);
+    if (draft.size[index] !== value) { draft.tested = false; draft.testFailed = false; draft.ar = false; }
+    draft.size[index] = value;
+    target.setCustomValidity(value > 0 ? '' : 'Digite um número maior que zero.');
+  }
+  if (name === 'photo' && target.files[0]) draft.photo = target.files[0].name;
+  if (name === 'ios' && target.files[0]) draft.ios = target.files[0].name;
+  if (name === 'ar') draft.ar = target.checked;
+}
+function fillSample(file) {
+  const larger = adminView.querySelector('[name=example-size]')?.value === 'larger';
+  draft.file = file;
+  draft.fileError = false;
+  draft.fileSize = draft.size.map((number,i) => Number(number) + (larger && i === 0 ? 18 : 0));
+  draft.tested = false;
+  draft.testFailed = false;
+  draft.ar = false;
+  renderAdmin('editor');
+}
+function changeStep(next) {
+  if (next > step && step < 2 && !byId('product-form').reportValidity()) return;
+  if (next > 1 && draft.size.some(value => !(value > 0))) next = 1;
+  if (next > 0 && (!draft.name.trim() || !draft.brief.trim() || !/^[0-9]+([,.][0-9]{1,2})?$/.test(draft.price))) next = 0;
+  if (next === 3 && !sizeMatches(draft)) {
+    step = 2;
+  } else {
+    step = next;
+  }
+  feedback = '';
+  renderAdmin('editor');
+}
+function saveProduct(stayOnTest) {
+  const normalizedPrice = Number(String(draft.price).replace(',','.')).toFixed(2).replace('.',',');
+  const product = {...draft,size:[...draft.size],price:normalizedPrice};
+  if (editing < 0) editing = examples.push(product) - 1;
+  else examples[editing] = product;
+  feedback = 'Produto salvo nesta demonstração.';
+  if (stayOnTest) { step = 3; renderAdmin('editor'); }
+  else renderAdmin('products');
+}
+adminView.addEventListener('input', event => {
+  if (adminScreen === 'editor' && event.target.name && event.target.type !== 'file') updateDraft(event.target);
+});
+adminView.addEventListener('change', event => {
+  if (adminScreen !== 'editor' || event.target.type !== 'file' || !event.target.files[0]) return;
+  if (event.target.name === 'model') {
+    const file = event.target.files[0];
+    if (/\.glb$/i.test(file.name) && file.size > 0) fillSample(file.name);
+    else {
+      draft.file = '';
+      draft.fileSize = null;
+      draft.fileError = true;
+      draft.tested = false;
+      draft.ar = false;
+      renderAdmin('editor');
+    }
+  }
+  else { updateDraft(event.target); renderAdmin('editor'); }
+});
+adminView.addEventListener('submit', event => {
+  event.preventDefault();
+  if (adminScreen === 'login') {
+    const password = event.target.elements.password;
+    if (event.target.elements.email.value !== 'admin@demo.example' || password.value !== 'demo') {
+      const alert = byId('login-error');
+      alert.hidden = false;
+      alert.textContent = 'E-mail ou senha inválidos.';
+      password.value = '';
+      password.focus();
+      return;
+    }
+    signedIn = true;
+    feedback = '';
+    renderAdmin('products');
+  } else if (step < 2) changeStep(step + 1);
+  else saveProduct(step === 2 && sizeMatches(draft));
+});
+const deleteDialog = byId('delete-dialog');
+deleteDialog.addEventListener('close', () => {
+  if (deleteDialog.returnValue !== 'confirm') return;
+  examples.splice(editing,1);
+  feedback = 'Produto excluído nesta demonstração.';
+  renderAdmin('products');
+});
+byId('admin').addEventListener('click',event => {
+  const control = event.target.closest('[data-admin]');
+  if (!control) return;
+  const action = control.dataset.admin;
+  if (action === 'logout') { signedIn = false; feedback = ''; renderAdmin('login'); }
+  if (['products','categories','appearance'].includes(action)) { feedback = ''; renderAdmin(action); }
+  if (action === 'public') { renderClient('menu',false); chooseView(false); }
+  if (action === 'new') startEditor(-1);
+  if (action.startsWith('edit-')) startEditor(Number(action.slice(5)));
+  if (action.startsWith('step-')) changeStep(Number(action.slice(5)));
+  if (action === 'toggle-upload') {
+    const upload = byId('upload-panel');
+    upload.hidden = false;
+    upload.querySelector('input').focus();
+  }
+  if (action === 'example-file') fillSample('prato-exemplo.glb');
+  if (action === 'save-photo' && byId('product-form').reportValidity()) saveProduct(false);
+  if (action === 'test-yes' || action === 'test-no') {
+    draft.tested = action === 'test-yes';
+    draft.testFailed = !draft.tested;
+    if (!draft.tested) draft.ar = false;
+    feedback = draft.tested ? 'Teste simulado registrado: o tamanho bateu.' : 'Teste simulado registrado: revise o arquivo. A exibição na mesa foi desativada.';
+    renderAdmin('editor');
+  }
+  if (action === 'delete') {
+    byId('delete-title').textContent = 'Excluir “' + draft.name + '”?';
+    deleteDialog.returnValue = '';
+    deleteDialog.showModal();
+  }
+});
+renderClient('menu',false);
+
+</script>
+</body>
+</html>
