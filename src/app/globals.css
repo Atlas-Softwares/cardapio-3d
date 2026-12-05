@@ -1,26 +1,119 @@
 @import "tailwindcss";
 
 /*
-  Tokens de cor white-label. Os valores abaixo são o tema neutro padrão;
-  cada restaurante sobrescreve as variables --marca-* no layout do cardápio
-  (ex.: style={{ "--marca-primaria": "#b23a1e" }}), sem mudar o código.
+  Tokens de design do Cardápio 3D (docs/DESIGN.md e docs/design/tokens.css; Figma
+  b7UHJA6EuWFcj54XwLktpq, coleções Marca, Status e Medidas).
+
+  Cores da marca (white-label): o restaurante escolhe só primária, secundária, fundo e
+  texto; as outras --marca-* são derivadas com contraste garantido em
+  src/features/cardapio/models/tema-contraste.ts e aplicadas no layout do cardápio
+  (style={variaveisDoTema(tema)}), sem mudar o código. Os valores de :root abaixo são o
+  tema padrão "Brasa" já derivado (TEMA_PADRAO); um teste confere que batem com o código.
 */
 :root {
-  --marca-primaria: #1f2937;
-  --marca-secundaria: #f59e0b;
-  --marca-fundo: #fafaf9;
-  --marca-texto: #1c1917;
+  --marca-primaria: #b83a0a;
+  --marca-secundaria: #f2b705;
+  --marca-fundo: #fbf8f3;
+  --marca-texto: #221e1a;
+  --marca-sobre-primaria: #ffffff;
+  --marca-sobre-secundaria: #000000;
+  --marca-superficie: #ffffff;
+  --marca-superficie-2: #eeebe6;
+  --marca-texto-suave: #6c6864;
+  --marca-borda: #e1ded9;
+  --marca-borda-campo: #908e8c;
+  --marca-foco: #b83a0a;
+
+  /* Status: pares fundo/texto com contraste próprio (≥ 4,5:1), iguais em qualquer marca. */
+  --status-sucesso-fundo: #e3f3e8;
+  --status-sucesso-texto: #1e5233;
+  --status-sucesso-icone: #2f7d4f;
+  --status-atencao-fundo: #fdf3d0;
+  --status-atencao-texto: #6b4e00;
+  --status-atencao-icone: #6b4e00;
+  --status-erro-fundo: #fbe4e1;
+  --status-erro-texto: #8a2219;
+  --status-erro-icone: #c2362b;
+  --status-info-fundo: #e2ecf7;
+  --status-info-texto: #173e6b;
+  --status-info-icone: #2563a6;
+  --avaliacao-estrela: #f2b705;
+
+  /* Alvos de toque: mínimo de qualquer coisa tocável e da ação principal da tela. */
+  --toque-minimo: 44px;
+  --toque-principal: 52px;
+}
+
+/*
+  Painel do restaurante: não é white-label (é a ferramenta de trabalho). Mesmas
+  variáveis, com o azul "céu" (calma, confiança) como ação principal. Para usar,
+  ponha data-marca="painel" no contêiner do painel.
+*/
+[data-marca="painel"] {
+  --marca-primaria: #1d4f8a;
+  --marca-sobre-primaria: #ffffff;
+  --marca-foco: #1d4f8a;
 }
 
 @theme inline {
+  /* Cores da marca → bg-marca-*, text-marca-*, border-marca-* (as 4 originais continuam). */
   --color-marca-primaria: var(--marca-primaria);
   --color-marca-secundaria: var(--marca-secundaria);
   --color-marca-fundo: var(--marca-fundo);
   --color-marca-texto: var(--marca-texto);
+  --color-marca-sobre-primaria: var(--marca-sobre-primaria);
+  --color-marca-sobre-secundaria: var(--marca-sobre-secundaria);
+  --color-marca-superficie: var(--marca-superficie);
+  --color-marca-superficie-2: var(--marca-superficie-2);
+  --color-marca-texto-suave: var(--marca-texto-suave);
+  --color-marca-borda: var(--marca-borda);
+  --color-marca-borda-campo: var(--marca-borda-campo);
+  --color-marca-foco: var(--marca-foco);
+
+  /* Status → bg-status-erro-fundo, text-status-erro-texto etc. */
+  --color-status-sucesso-fundo: var(--status-sucesso-fundo);
+  --color-status-sucesso-texto: var(--status-sucesso-texto);
+  --color-status-sucesso-icone: var(--status-sucesso-icone);
+  --color-status-atencao-fundo: var(--status-atencao-fundo);
+  --color-status-atencao-texto: var(--status-atencao-texto);
+  --color-status-atencao-icone: var(--status-atencao-icone);
+  --color-status-erro-fundo: var(--status-erro-fundo);
+  --color-status-erro-texto: var(--status-erro-texto);
+  --color-status-erro-icone: var(--status-erro-icone);
+  --color-status-info-fundo: var(--status-info-fundo);
+  --color-status-info-texto: var(--status-info-texto);
+  --color-status-info-icone: var(--status-info-icone);
+  --color-avaliacao-estrela: var(--avaliacao-estrela);
+
+  /* Alvos de toque → min-h-toque, min-h-toque-principal, size-toque. */
+  --spacing-toque: var(--toque-minimo);
+  --spacing-toque-principal: var(--toque-principal);
+
+  /* Raios com nome de uso (sem sobrescrever rounded-sm/md/lg do Tailwind). */
+  --radius-controle: 12px;
+  --radius-cartao: 16px;
+  --radius-folha: 24px;
+
+  /* Sombras → shadow-cartao, shadow-flutuante. */
+  --shadow-cartao: 0 1px 2px rgb(34 30 26 / 0.06), 0 4px 12px rgb(34 30 26 / 0.06);
+  --shadow-flutuante: 0 -4px 24px rgb(34 30 26 / 0.16);
+
   --font-sans: var(--font-inter);
 }
 
 body {
   background: var(--marca-fundo);
   color: var(--marca-texto);
+}
+
+/* Quem prefere menos movimento não vê animações nem transições. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
