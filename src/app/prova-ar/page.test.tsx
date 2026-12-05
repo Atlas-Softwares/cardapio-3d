@@ -14,5 +14,5 @@ it("apresenta dois modelos demonstrativos com medidas e crédito", () => {
   expect(within(prato).getByText("Recurso de teste de escala")).toBeVisible();
   expect(within(prato).queryByText("Modelo demonstrativo")).not.toBeInTheDocument();
   expect(within(abacate).getByText("Modelo demonstrativo")).toBeVisible();
-  expect(screen.getAllByRole("button", { name: "Ver em 3D" })).toHaveLength(2);
+  expect(screen.getAllByRole("button", { name: "Girar em 3D" })).toHaveLength(2);
 });
