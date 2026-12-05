@@ -1,5 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
+import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
+import { obterBanco } from "@/server/db/cliente";
+import { categorias, produtos, restaurantes } from "@/server/db/schema";
 
 import ProdutoPage, {
   generateMetadata as metadataProduto,
@@ -28,11 +31,8 @@ function params<T>(valor: T): Promise<T> {
 
 describe("layout /[restaurante]", () => {
   it("pré-gera os três restaurantes de demonstração", async () => {
-    expect(await generateStaticParams()).toEqual([
-      { restaurante: "demo" },
-      { restaurante: "bistro-aurora" },
-      { restaurante: "cantina-da-praca" },
-    ]);
+    const rotas = await generateStaticParams();
+    expect(rotas.map(({ restaurante }) => restaurante).sort()).toEqual(["bistro-aurora", "cantina-da-praca", "demo"]);
   });
 
   it("aplica o tema e mostra o QR de avaliação clicável", async () => {
@@ -85,11 +85,8 @@ describe("página /[restaurante]", () => {
 
 describe("página /[restaurante]/[produto]", () => {
   it("pré-gera só os produtos do restaurante pedido", async () => {
-    expect(await paramsProduto({ params: { restaurante: "bistro-aurora" } })).toEqual([
-      { produto: "risoto-de-cogumelos" },
-      { produto: "file-ao-molho" },
-      { produto: "pudim" },
-    ]);
+    const rotas = await paramsProduto({ params: { restaurante: "bistro-aurora" } });
+    expect(rotas.map(({ produto }) => produto).sort()).toEqual(["file-ao-molho", "pudim", "risoto-de-cogumelos"]);
   });
 
   it("produto com modelo mostra o encaixe do visualizador e as medidas", async () => {
@@ -113,6 +110,18 @@ describe("página /[restaurante]/[produto]", () => {
     await expect(ProdutoPage({ params: params({ restaurante: "bistro-aurora", produto: "abacate-demonstrativo" }) })).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
+  });
+
+  it("exclui rascunhos da pré-geração e responde 404 na rota", async () => {
+    const banco = await obterBanco();
+    const [restaurante] = await banco.select().from(restaurantes).where(eq(restaurantes.slug, "cantina-da-praca"));
+    const [categoria] = await banco.select().from(categorias).where(eq(categorias.restauranteId, restaurante.id));
+    await banco.insert(produtos).values({
+      restauranteId: restaurante.id, categoriaId: categoria.id, slug: "rascunho", nome: "Rascunho",
+      descricao: "", precoCentavos: 100, fotoUrl: "/foto.png", publicado: false,
+    });
+    await expect(paramsProduto({ params: { restaurante: restaurante.slug } })).resolves.not.toContainEqual({ produto: "rascunho" });
+    await expect(ProdutoPage({ params: params({ restaurante: restaurante.slug, produto: "rascunho" }) })).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
   it("título com produto e restaurante", async () => {

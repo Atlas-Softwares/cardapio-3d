@@ -1,7 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { obterBanco } from "@/server/db/cliente";
+import { membros, restaurantes, usuarios } from "@/server/db/schema";
+import { semearDemo } from "../../../../scripts/db/semear-demo";
 
 import { validarLinkAvaliacao } from "../models/avaliacao";
 import { temArDisponivel } from "../models/produto";
@@ -18,9 +22,20 @@ import {
 const PASTA_PUBLIC = join(process.cwd(), "public");
 
 describe("cardapio-service", () => {
+  it("mantém um admin por restaurante mesmo ao reaplicar a semente", async () => {
+    await semearDemo();
+    const vinculos = await (await obterBanco()).select({
+      slug: restaurantes.slug, email: usuarios.email, papel: membros.papel,
+    }).from(membros).innerJoin(usuarios, eq(usuarios.id, membros.usuarioId))
+      .innerJoin(restaurantes, eq(restaurantes.id, membros.restauranteId)).orderBy(restaurantes.slug);
+    expect(vinculos).toEqual(["bistro-aurora", "cantina-da-praca", "demo"].map((slug) => ({
+      slug, email: `admin@${slug}.test`, papel: "admin",
+    })));
+  });
+
   it("tem três restaurantes de demonstração com slugs únicos, não reservados, e temas diferentes", async () => {
     const restaurantes = await listarRestaurantes();
-    expect(restaurantes.map((r) => r.slug)).toEqual(["demo", "bistro-aurora", "cantina-da-praca"]);
+    expect(restaurantes.map((r) => r.slug).sort()).toEqual(["bistro-aurora", "cantina-da-praca", "demo"]);
     expect(restaurantes.some((r) => slugReservado(r.slug))).toBe(false);
     expect(new Set(restaurantes.map((r) => JSON.stringify(r.tema))).size).toBe(3);
   });
@@ -137,9 +152,11 @@ describe("cardapio-service", () => {
   });
 
   it("links de avaliação cadastrados passam na validação; o segundo restaurante não tem link", async () => {
-    const [demo, aurora, cantina] = await listarRestaurantes();
-    expect(validarLinkAvaliacao(demo.avaliacaoGoogleUrl)).not.toBeNull();
-    expect(validarLinkAvaliacao(cantina.avaliacaoGoogleUrl)).not.toBeNull();
-    expect(aurora.avaliacaoGoogleUrl).toBeUndefined();
+    const [demo, aurora, cantina] = await Promise.all([
+      obterRestaurante("demo"), obterRestaurante("bistro-aurora"), obterRestaurante("cantina-da-praca"),
+    ]);
+    expect(validarLinkAvaliacao(demo?.avaliacaoGoogleUrl)).not.toBeNull();
+    expect(validarLinkAvaliacao(cantina?.avaliacaoGoogleUrl)).not.toBeNull();
+    expect(aurora?.avaliacaoGoogleUrl).toBeUndefined();
   });
 });

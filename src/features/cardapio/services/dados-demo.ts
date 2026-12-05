@@ -1,6 +1,5 @@
-// Dados mocados dos restaurantes de demonstração. Serão trocados pela API/banco
-// quando houver back-end. Três restaurantes com temas diferentes provam o
-// white-label e o isolamento: cada um só referencia arquivos em /modelos/<slug>/.
+// Dados de demonstração usados pela semente e pelos testes.
+// Cada restaurante referencia arquivos da própria pasta /modelos/<slug>/.
 import type { Categoria } from "../models/categoria";
 import type { Produto } from "../models/produto";
 import type { Restaurante } from "../models/restaurante";
