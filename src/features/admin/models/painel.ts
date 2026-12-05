@@ -25,6 +25,30 @@ export function slugDoNome(nome: string): string {
     .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
+/** Normaliza o nome da categoria e mantém o limite do cadastro. */
+export function validarNomeCategoria(entrada: string): string {
+  const nome = entrada.trim();
+  if (!nome || nome.length > 80) throw new Error("Informe um nome válido para a categoria.");
+  return nome;
+}
+
+/** Normaliza os campos obrigatórios da ficha do produto. */
+export function validarTextosProduto(entrada: Pick<ProdutoPainel, "nome" | "descricao">) {
+  const nome = entrada.nome.trim();
+  const descricao = entrada.descricao.trim();
+  if (!nome || !descricao || nome.length > 100 || descricao.length > 1000) {
+    throw new Error("Informe nome e descrição válidos.");
+  }
+  return { nome, descricao };
+}
+
+/** Normaliza o nome exibido do restaurante no painel. */
+export function validarNomeRestaurante(entrada: string): string {
+  const nome = entrada.trim();
+  if (!nome || nome.length > 100) throw new Error("Informe um nome de até 100 caracteres.");
+  return nome;
+}
+
 /** Alteração dos arquivos e opções do modelo no cadastro de produto. */
 type EdicaoModeloPainel = {
   /** Indica se a ficha mantém um modelo. */

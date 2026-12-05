@@ -23,7 +23,7 @@ import { gerarHashSenha, verificarSenha } from "../auth/senha";
 import { fecharBanco, obterBanco } from "../db/cliente";
 import { categorias, membros, modelos3d, produtos, restaurantes, sessoes, usuarios } from "../db/schema";
 import { listarCategorias, listarProdutos, listarRestaurantes, obterProduto, obterRestaurante } from "./cardapio";
-import { confirmarEscalaNoAparelho, definirAr, excluirCategoria, excluirProduto, lerPainel, salvarCategoria, salvarIdentidade, salvarModelo, salvarProduto } from "./painel";
+import { confirmarEscalaNoAparelho, definirAr, excluirCategoria, excluirProduto, lerPainel, salvarCategoria, salvarIdentidade, salvarModelo, salvarProduto, salvarProdutoComArquivos } from "./painel";
 
 const cookie = vi.hoisted(() => ({
   valor: undefined as string | undefined,
@@ -163,7 +163,7 @@ describe("painel", () => {
     await expect(salvarCategoria("casa-b", { slug: "nova", nome: "Nova" })).rejects.toThrow(/acesso/i);
     await expect(salvarCategoria("casa-a", { slug: "nova", nome: "Nova" }, categoriaB)).rejects.toThrow(/categoria/i);
     await expect(salvarProduto("casa-a", {
-      categoriaId: categoriaB, slug: "novo", nome: "Novo", descricao: "", precoCentavos: 100, fotoUrl: "/foto.png",
+      categoriaId: categoriaB, slug: "novo", nome: "Novo", descricao: "Descrição de teste", precoCentavos: 100, fotoUrl: "/foto.png",
     })).rejects.toThrow(/categoria/i);
     expect(updateTag).not.toHaveBeenCalled();
   });
@@ -204,7 +204,7 @@ describe("painel", () => {
     const [modelo] = await banco.select().from(modelos3d).where(eq(modelos3d.produtoId, produtoA));
     expect(modelo).toMatchObject({ validacaoEscala: "validada-aparelho", validadoAparelhoPor: adminA, validadoAparelhoEm: expect.any(Date) });
 
-    const produto = { categoriaId: categoriaA, slug: "prato", nome: "Prato", descricao: "", precoCentavos: 100, fotoUrl: "/foto.png" };
+    const produto = { categoriaId: categoriaA, slug: "prato", nome: "Prato", descricao: "Descrição de teste", precoCentavos: 100, fotoUrl: "/foto.png" };
     await salvarProduto("casa-a", { ...produto, dimensoes: { larguraCm: 40, profundidadeCm: 28, alturaCm: 2.5 } }, produtoA);
     await expect(definirAr("casa-a", produtoA, true)).rejects.toThrow(/modelo utilizável/);
     await expect(salvarModelo("casa-a", produtoA, entrada)).rejects.toThrow(/escala conferida/);
@@ -234,6 +234,7 @@ describe("ações integradas do painel", () => {
     await expect(editarPainel("casa-a", { tipo: "produto", id: idAusente, valor })).resolves.toEqual({ erro: "Produto indisponível." });
     for (const [alteracoes, erro] of [
       [{ categoriaSlug: "ausente" }, "Selecione uma categoria do restaurante."],
+      [{ nome: " " }, "Informe nome e descrição válidos."],
       [{ descricao: " " }, "Informe nome e descrição válidos."],
       [{ dimensoes: undefined }, "Informe as três medidas físicas."],
       [{}, "Selecione uma foto de capa."],
@@ -241,6 +242,18 @@ describe("ações integradas do painel", () => {
       await expect(editarPainel("casa-a", { tipo: "produto", valor: { ...valor, ...alteracoes } })).resolves.toEqual({ erro });
     }
     await expect(obterProduto("casa-a", "produto-incompleto")).resolves.toBeNull();
+  });
+
+  it("recusa nome vazio ou acima de 80 caracteres na criação e na edição de categoria", async () => {
+    await criarSessao(adminA);
+    const erro = { erro: "Informe um nome válido para a categoria." };
+    for (const nome of ["   ", "a".repeat(81)]) {
+      await expect(editarPainel("casa-a", { tipo: "categoria", nome })).resolves.toEqual(erro);
+      await expect(editarPainel("casa-a", { tipo: "categoria", id: categoriaA, nome })).resolves.toEqual(erro);
+    }
+    const estado = await lerPainel("casa-a");
+    expect(estado.categorias.find(({ id }) => id === categoriaA)).toMatchObject({ nome: "Pratos", slug: "pratos" });
+    expect(estado.categorias).toHaveLength(2);
   });
 
   it("valida o nome da identidade e preserva o logo e o estado de publicação ao salvar", async () => {
@@ -319,7 +332,7 @@ const medidasPrato = { larguraCm: 28, profundidadeCm: 28, alturaCm: 2.5 };
 
 /** Cria uma entrada de produto independente dos casos de leitura existentes. */
 function produtoEditavel(slug: string) {
-  return { categoriaId: categoriaA, slug, nome: slug, descricao: "", precoCentavos: 150, fotoUrl: "/foto.png" };
+  return { categoriaId: categoriaA, slug, nome: slug, descricao: "Descrição de teste", precoCentavos: 150, fotoUrl: "/foto.png" };
 }
 
 /** Lê o GLB já calibrado usado na demonstração. */
@@ -328,6 +341,48 @@ async function arquivoPrato() {
 }
 
 describe("operações do cadastro", () => {
+  it("valida o nome da categoria no repositório e persiste o nome aparado no limite", async () => {
+    await criarSessao(adminA);
+    const entrada = { slug: "valida-nome", nome: "Nome inicial" };
+    const categoria = await salvarCategoria("casa-a", entrada);
+    for (const nome of [" \t ", "a".repeat(81)]) {
+      await expect(salvarCategoria("casa-a", { ...entrada, nome }, categoria.id))
+        .rejects.toThrow("Informe um nome válido para a categoria.");
+    }
+    expect((await lerPainel("casa-a")).categorias.find(({ id }) => id === categoria.id)?.nome).toBe(entrada.nome);
+    const nome = "a".repeat(80);
+    await expect(salvarCategoria("casa-a", { ...entrada, nome: `  ${nome}  ` }, categoria.id))
+      .resolves.toMatchObject({ nome, slug: entrada.slug });
+    await excluirCategoria("casa-a", categoria.id);
+  });
+
+  it("valida e apara nome e descrição nas duas entradas do repositório de produtos", async () => {
+    await criarSessao(adminA);
+    const entrada = { ...produtoEditavel("valida-texto"), nome: "  Prato novo  ", descricao: "  Feito na casa  " };
+    const produto = await salvarProduto("casa-a", entrada);
+    expect(produto).toMatchObject({ nome: "Prato novo", descricao: "Feito na casa" });
+    for (const alteracao of [{ nome: "  " }, { descricao: "  " }, { nome: "a".repeat(101) }, { descricao: "a".repeat(1001) }]) {
+      const invalido = { ...entrada, ...alteracao };
+      await expect(salvarProduto("casa-a", invalido, produto.id)).rejects.toThrow("Informe nome e descrição válidos.");
+      await expect(salvarProdutoComArquivos("casa-a", invalido, {}, produto.id)).rejects.toThrow("Informe nome e descrição válidos.");
+    }
+    const persistido = (await lerPainel("casa-a")).produtos.find((item) => item.produtos.id === produto.id)?.produtos;
+    expect(persistido).toMatchObject({ nome: "Prato novo", descricao: "Feito na casa" });
+    await excluirProduto("casa-a", produto.id);
+  });
+
+  it("recusa nome de restaurante inválido no repositório e persiste o nome aparado", async () => {
+    await criarSessao(adminA);
+    const atual = (await lerPainel("casa-a")).identidade;
+    for (const nome of ["  ", "a".repeat(101)]) {
+      await expect(salvarIdentidade("casa-a", { ...atual, nome }))
+        .rejects.toThrow("Informe um nome de até 100 caracteres.");
+    }
+    expect((await lerPainel("casa-a")).identidade.nome).toBe(atual.nome);
+    await salvarIdentidade("casa-a", { ...atual, nome: `  ${atual.nome}  ` });
+    expect((await lerPainel("casa-a")).identidade.nome).toBe(atual.nome);
+  });
+
   it("cria, edita e exclui categoria e produto, tornando o produto invisível após a exclusão", async () => {
     await criarSessao(adminA);
     await expect(salvarCategoria("casa-a", { nome: "Falha", slug: "SLUG ILEGAL" })).rejects.toThrow("Slug");

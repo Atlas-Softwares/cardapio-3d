@@ -4,6 +4,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { updateTag } from "next/cache";
+import { validarNomeCategoria, validarNomeRestaurante, validarTextosProduto } from "../../features/admin/models/painel";
 import { validarLinkAvaliacao } from "../../features/cardapio/models/avaliacao";
 import type { TemaRestaurante } from "../../features/cardapio/models/restaurante";
 import { normalizarCor, TEMA_PADRAO } from "../../features/cardapio/models/restaurante";
@@ -113,7 +114,8 @@ export async function lerPainel(slug: string) {
 export async function salvarCategoria(slug: string, entrada: CategoriaEditavel, id?: string) {
   const { restauranteId } = await exigirAdminDe(slug);
   validarSlug(entrada.slug);
-  const valores = { slug: entrada.slug, nome: entrada.nome, ordem: entrada.ordem, publicado: entrada.publicado };
+  const nome = validarNomeCategoria(entrada.nome);
+  const valores = { slug: entrada.slug, nome, ordem: entrada.ordem, publicado: entrada.publicado };
   const banco = await obterBanco();
   const [salva] = id === undefined
     ? await banco.insert(categorias).values({ ...valores, restauranteId }).returning()
@@ -138,7 +140,8 @@ export async function excluirCategoria(slug: string, id: string) {
 /** Cria ou atualiza um produto, invalidando a escala e desligando AR se as medidas mudarem. */
 export async function salvarProduto(slug: string, entrada: ProdutoEditavel, id?: string) {
   const { restauranteId } = await exigirAdminDe(slug);
-  const produto = await (await obterBanco()).transaction((tx) => gravarProduto(tx, restauranteId, entrada, id));
+  const textos = validarTextosProduto(entrada);
+  const produto = await (await obterBanco()).transaction((tx) => gravarProduto(tx, restauranteId, { ...entrada, ...textos }, id));
   invalidar(slug);
   return produto;
 }
@@ -194,6 +197,7 @@ export async function excluirProduto(slug: string, id: string) {
 /** Atualiza a identidade e valida o link de avaliação no servidor. */
 export async function salvarIdentidade(slug: string, entrada: IdentidadeEditavel, logo?: File) {
   const { restauranteId } = await exigirAdminDe(slug);
+  const nome = validarNomeRestaurante(entrada.nome);
   const avaliacaoGoogleUrl = validarLinkAvaliacao(entrada.avaliacaoGoogleUrl);
   if (entrada.avaliacaoGoogleUrl !== null && !avaliacaoGoogleUrl) throw new Error("Informe um link HTTPS de avaliação do Google.");
   const tema = {
@@ -205,7 +209,7 @@ export async function salvarIdentidade(slug: string, entrada: IdentidadeEditavel
   const logoUrl = logo ? armazenamento.url(await armazenamento.salvar(restauranteId, restauranteId, "webp", await prepararImagem(logo)))
     : validarUrlImagem(entrada.logoUrl, restauranteId);
   await (await obterBanco()).update(restaurantes).set({
-    nome: entrada.nome, logoUrl, tema, avaliacaoGoogleUrl, publicado: entrada.publicado,
+    nome, logoUrl, tema, avaliacaoGoogleUrl, publicado: entrada.publicado,
   }).where(eq(restaurantes.id, restauranteId));
   invalidar(slug);
   updateTag("restaurantes");
@@ -267,6 +271,7 @@ async function lerArquivoModelo(arquivo?: File) {
 /** Persiste a ficha e as referências de seus arquivos na mesma transação. */
 export async function salvarProdutoComArquivos(slug: string, entrada: ProdutoEditavel, arquivos: ArquivosProduto, id?: string) {
   const { restauranteId, usuarioId } = await exigirAdminDe(slug);
+  const textos = validarTextosProduto(entrada);
   const destino = id ?? randomUUID();
   const [imagem, glb, usdz] = await Promise.all([
     arquivos.foto ? prepararImagem(arquivos.foto) : undefined,
@@ -281,7 +286,7 @@ export async function salvarProdutoComArquivos(slug: string, entrada: ProdutoEdi
       if (!atual) throw new Error("Produto não encontrado.");
     }
     const fotoUrl = imagem ? armazenamento.url(await armazenamento.salvar(restauranteId, destino, "webp", imagem)) : entrada.fotoUrl;
-    const salvo = await gravarProduto(tx, restauranteId, { ...entrada, fotoUrl }, id, destino);
+    const salvo = await gravarProduto(tx, restauranteId, { ...entrada, ...textos, fotoUrl }, id, destino);
     if (arquivos.modelo) {
       await gravarModeloDaFicha(tx, restauranteId, usuarioId, salvo, arquivos.modelo, glb, usdz);
     }

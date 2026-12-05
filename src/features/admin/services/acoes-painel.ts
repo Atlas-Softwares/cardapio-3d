@@ -3,7 +3,7 @@
 import "server-only";
 import { excluirCategoria, excluirProduto, lerPainel, moverCategoria, salvarCategoria, salvarIdentidade, salvarProdutoComArquivos } from "@/server/repositorios/painel";
 import { obterDadosPainel } from "./dados-iniciais";
-import { slugDoNome, type EdicaoPainel } from "../models/painel";
+import { slugDoNome, validarNomeCategoria, validarNomeRestaurante, validarTextosProduto, type EdicaoPainel } from "../models/painel";
 
 /** Executa uma edição autorizada e devolve a representação já conferida pelo servidor. */
 export async function editarPainel(slug: string, edicao: EdicaoPainel) {
@@ -11,8 +11,7 @@ export async function editarPainel(slug: string, edicao: EdicaoPainel) {
     const atual = await lerPainel(slug);
     switch (edicao.tipo) {
       case "identidade": {
-        const nome = edicao.valor.nome.trim();
-        if (!nome || nome.length > 100) return { erro: "Informe um nome de até 100 caracteres." };
+        const nome = validarNomeRestaurante(edicao.valor.nome);
         await salvarIdentidade(slug, {
           nome, logoUrl: atual.identidade.logoUrl, tema: edicao.valor.tema,
           avaliacaoGoogleUrl: edicao.valor.avaliacaoGoogleUrl?.trim() || null, publicado: atual.identidade.publicado,
@@ -22,9 +21,9 @@ export async function editarPainel(slug: string, edicao: EdicaoPainel) {
       case "categoria": {
         const anterior = atual.categorias.find(({ id }) => id === edicao.id);
         if (edicao.id && !anterior) return { erro: "Categoria indisponível." };
-        const nome = edicao.nome.trim();
+        const nome = validarNomeCategoria(edicao.nome);
         const slugCategoria = anterior?.slug ?? slugDoNome(nome);
-        if (!slugCategoria || nome.length > 80) return { erro: "Informe um nome válido para a categoria." };
+        if (!slugCategoria) return { erro: "Informe um nome válido para a categoria." };
         if (atual.categorias.some(({ id, slug }) => id !== edicao.id && slug === slugCategoria)) {
           return { erro: "Já existe uma categoria com esse nome." };
         }
@@ -49,10 +48,9 @@ export async function editarPainel(slug: string, edicao: EdicaoPainel) {
         if (edicao.id && !anterior) return { erro: "Produto indisponível." };
         const categoria = atual.categorias.find(({ slug }) => slug === produto.categoriaSlug);
         if (!categoria) return { erro: "Selecione uma categoria do restaurante." };
-        const nome = produto.nome.trim();
-        const descricao = produto.descricao.trim();
+        const { nome, descricao } = validarTextosProduto(produto);
         const slugProduto = anterior?.slug ?? slugDoNome(nome);
-        if (!nome || !slugProduto || !descricao || nome.length > 100 || descricao.length > 1000) {
+        if (!slugProduto) {
           return { erro: "Informe nome e descrição válidos." };
         }
         if (!produto.dimensoes) return { erro: "Informe as três medidas físicas." };
