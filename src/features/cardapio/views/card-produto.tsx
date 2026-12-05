@@ -2,6 +2,7 @@
 import { Rotate3d } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import type { MouseEventHandler } from "react";
 
 import type { CardProdutoViewModel } from "../view-models/cardapio-view-model";
 import { FotoEmTransicao } from "./transicoes-cardapio";
@@ -16,6 +17,8 @@ type CardProdutoProps = {
   prioritario?: boolean;
   /** Dá prioridade de rede à primeira foto da lista. */
   primeiraFoto?: boolean;
+  /** Chamado ao tocar no card, antes da navegação (guarda posição e foco). */
+  aoAbrir?: MouseEventHandler<HTMLAnchorElement>;
 };
 
 /**
@@ -35,10 +38,11 @@ function Selo3D() {
  * Card inteiro clicável (mín. 120 px de altura): foto de 112 px à esquerda; nome em
  * até 2 linhas, descrição em 1, preço e o selo à direita.
  */
-export function CardProduto({ produto, href = produto.href, prioritario = false, primeiraFoto = false }: CardProdutoProps) {
+export function CardProduto({ produto, href = produto.href, prioritario = false, primeiraFoto = false, aoAbrir }: CardProdutoProps) {
   return (
     <Link
       href={href}
+      onClick={aoAbrir}
       prefetch={href === produto.href ? undefined : false}
       transitionTypes={["abrir-produto"]}
       className="flex min-h-30 overflow-hidden rounded-cartao border border-marca-borda bg-marca-superficie shadow-cartao focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"

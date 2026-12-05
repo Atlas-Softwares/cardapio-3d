@@ -176,3 +176,16 @@ describe("Telas de não encontrado (tema neutro)", () => {
     expect(screen.getByRole("link", { name: "Ver os restaurantes" })).toHaveAttribute("href", "/");
   });
 });
+
+describe("CardapioView — foco ao abrir um prato", () => {
+  it("o toque no card guarda a posição dele e pede o foco no título do produto", async () => {
+    const { consumirFoco, limparFocoNavegacao, topoDoCardAberto } = await import("../view-models/foco-navegacao");
+    limparFocoNavegacao();
+    const usuario = renderCantina();
+    const card = screen.getByRole("link", { name: /Lasanha/ });
+    card.getBoundingClientRect = () => ({ top: 280 } as DOMRect);
+    await usuario.click(card);
+    expect(consumirFoco("produto")).toBe(true);
+    expect(topoDoCardAberto(card.closest("li")!.id)).toBe(280);
+  });
+});

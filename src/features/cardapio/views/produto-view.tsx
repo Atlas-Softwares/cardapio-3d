@@ -11,6 +11,7 @@ import { EventoDeVista } from "@/features/estatisticas/views/evento-de-vista";
 
 import type { FotoProduto } from "../models/produto";
 import type { DetalheProdutoViewModel, ModeloProdutoViewModel } from "../view-models/produto-view-model";
+import { TituloProduto } from "./titulo-produto";
 import { CapaEmTransicao, TransicaoCardapio } from "./transicoes-cardapio";
 
 /** Props da página do produto. */
@@ -98,7 +99,7 @@ export function ProdutoView({ produto }: ProdutoViewProps) {
       </Link>
 
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl leading-tight font-bold tracking-tight">{produto.nome}</h1>
+        <TituloProduto>{produto.nome}</TituloProduto>
         <p className="text-lg font-bold">{produto.preco}</p>
         <p className="leading-relaxed text-marca-texto-suave">{produto.descricao}</p>
       </div>
