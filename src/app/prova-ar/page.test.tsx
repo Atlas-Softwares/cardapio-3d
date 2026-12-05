@@ -10,6 +10,9 @@ it("apresenta dois modelos demonstrativos com medidas e crédito", () => {
   expect(within(abacate).getByRole("heading")).toHaveTextContent("Abacate");
   expect(within(abacate).getByText(/10 × 6,8 × 4,4 cm/)).toBeVisible();
   expect(within(abacate).getByText(/Khronos glTF-Sample-Assets/)).toBeVisible();
-  expect(screen.getAllByText("Modelo demonstrativo")).toHaveLength(2);
+  // O prato é recurso de teste de escala, não alimento demonstrativo.
+  expect(within(prato).getByText("Recurso de teste de escala")).toBeVisible();
+  expect(within(prato).queryByText("Modelo demonstrativo")).not.toBeInTheDocument();
+  expect(within(abacate).getByText("Modelo demonstrativo")).toBeVisible();
   expect(screen.getAllByRole("button", { name: "Ver em 3D" })).toHaveLength(2);
 });
