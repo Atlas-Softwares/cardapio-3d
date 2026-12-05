@@ -17,6 +17,8 @@ Severidade: 🔴 alta · 🟠 média · 🟡 baixa.
 - **Como testar:** logado como admin do `demo`, chame a API de produto do `bistro-aurora`. Deve dar 403/404.
 - **Front:** o mock já recusa outro restaurante (`podeGerenciar`), mas isso é só UX.
 
+- ✅ **Back-end (`feat/backend-base`, 7fb785e..1b27a37):** `exigirAdminDe` a partir da sessão + tabela `membros`; FKs compostas impedem ligar categoria/produto de outro restaurante; testes provam que o admin A não lê nem escreve em B. O painel passa a usar isso em `feat/painel-backend`.
+
 ## 2. 🔴 Upload de modelos 3D (GLB e USDZ)
 
 - **Onde:** envio de arquivos no painel (ESCOPO item 5).
@@ -37,6 +39,8 @@ Severidade: 🔴 alta · 🟠 média · 🟡 baixa.
   - Envie um GLB de 50 MB.
   - Envie um USDZ com `../../x` dentro.
 
+- ✅ **Back-end (`feat/backend-base`, 7fb785e..1b27a37):** `validar-upload.ts`: assinatura glTF 2 / ZIP, 15 MB, sem URIs externas, sem Draco/meshopt/KTX2, USDZ sem compressão; medição no servidor. Falta: limite do total descompactado do USDZ.
+
 ## 3. 🔴 Armazenamento separado por restaurante
 
 - **Back-end deve:**
@@ -45,12 +49,16 @@ Severidade: 🔴 alta · 🟠 média · 🟡 baixa.
   - Deixar a leitura pública só de arquivos **publicados**.
   - Ao trocar um modelo, invalidar ou versionar o arquivo antigo (nome com hash) para o cache não servir o antigo.
 
+- ✅ **Back-end (`feat/backend-base`, 7fb785e..1b27a37):** chave `<restauranteId>/<produtoId>/<hash>` gerada no servidor, rota `/arquivos/[...chave]` com Content-Type e cache longo. Adaptador local; o de produção (S3/R2/Blob) depende da hospedagem.
+
 ## 4. 🟠 AR só com modelo utilizável
 
 - **Back-end deve:**
   - Recusar `arHabilitado = true` sem GLB válido ou com `validacaoEscala = "reprovada"` (ESCOPO item 5: "não habilitar AR publicamente para um produto sem modelo utilizável").
   - Gravar `validacaoEscala` a partir da medição do servidor.
   - Aceitar "validada-aparelho" só por ação explícita de um admin, registrando quem e quando.
+
+- ✅ **Back-end (`feat/backend-base`, 7fb785e..1b27a37):** AR recusado sem GLB válido ou com escala reprovada; "validada-aparelho" só por ação explícita, gravando quem e quando.
 
 ## 5. 🔴 Autenticação do painel
 
@@ -62,6 +70,8 @@ Severidade: 🔴 alta · 🟠 média · 🟡 baixa.
   - Logout que invalida a sessão no servidor.
 - **Front:** o login de hoje é mock, com usuários fixos no código. **Remova-o** ao integrar.
 
+- ✅ **Back-end (`feat/backend-base`, 7fb785e..1b27a37):** senha scrypt + `timingSafeEqual`, sessão no banco (só o hash do token), cookie HttpOnly/SameSite=Lax/Secure em produção, limite de tentativas por e-mail (em memória, por processo — trocar por armazenamento compartilhado em produção). Falta: CSRF explícito além do SameSite/server actions; remover o login mock (`feat/painel-backend`).
+
 ## 6. 🟠 Link de avaliação do Google (QR Code)
 
 - **Risco:** um admin, ou alguém com a conta dele, troca o link por uma página de phishing, e o QR leva os clientes até ela.
@@ -70,6 +80,8 @@ Severidade: 🔴 alta · 🟠 média · 🟡 baixa.
   - De preferência, aceitar só domínios do Google (`g.page`, `search.google.com`, `www.google.com/maps`, `maps.app.goo.gl`).
   - Registrar quem alterou.
 - **Front:** já recusa o que não for `https:`.
+
+- ✅ **Back-end (`feat/backend-base`, 7fb785e..1b27a37):** só `https:` e domínios do Google, validado no servidor.
 
 ## 7. 🟠 Logo e fotos enviados (SVG)
 
@@ -87,6 +99,8 @@ Severidade: 🔴 alta · 🟠 média · 🟡 baixa.
   - Configurar CORS se os arquivos ficarem em outro domínio ou CDN, porque o model-viewer baixa por `fetch`.
   - Usar `Cache-Control` longo com nome versionado.
 
+- ✅ **Back-end (`feat/backend-base`, 7fb785e..1b27a37):** GLB `model/gltf-binary`, USDZ `model/vnd.usdz+zip`, cache longo com chave versionada.
+
 ## 9. 🟡 Dados públicos do cardápio
 
 - **Back-end deve:**
@@ -96,6 +110,6 @@ Severidade: 🔴 alta · 🟠 média · 🟡 baixa.
 
 ## Itens do front (para a onda de segurança)
 
-- [ ] **CSP:** falta. Precisa liberar `blob:`, os workers e os decodificadores do model-viewer, e ser testada com AR no aparelho.
+- [x] **CSP + HSTS** (`fix/csp` f86a71a): sem origens externas; falta conferir com AR no aparelho.
 - [x] Permissions-Policy limitando câmera e WebXR ao próprio site, `nosniff`, `X-Frame-Options: DENY`, `poweredByHeader: false` (estrutura inicial `1f3e347`).
 - [x] QR de avaliação com `rel="noopener noreferrer"` e link validado como `https:` (`feat/cardapio-base`).
