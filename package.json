@@ -16,7 +16,9 @@
     "modelos:gerar-prato-teste": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/modelos/gerar-prato-teste.mjs",
     "db:gerar": "node --import ./scripts/db/servidor.mjs ./node_modules/drizzle-kit/bin.cjs generate",
     "db:migrar": "node --import ./scripts/db/servidor.mjs ./scripts/db/migrar.mjs",
-    "db:semear": "node --import ./scripts/db/servidor.mjs ./scripts/db/semear.mjs"
+    "db:semear": "node --import ./scripts/db/servidor.mjs ./scripts/db/semear.mjs",
+    "db:vitrine": "node --import ./scripts/db/servidor.mjs ./scripts/db/vitrine.mjs",
+    "db:criar-plataforma": "node --import ./scripts/db/servidor.mjs ./scripts/db/criar-plataforma.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
@@ -24,6 +26,7 @@
     "@gltf-transform/extensions": "^4.2.1",
     "@gltf-transform/functions": "^4.2.1",
     "@google/model-viewer": "^4.1.0",
+    "@vercel/blob": "^2.9.0",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.61.0",
