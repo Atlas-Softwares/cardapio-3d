@@ -2,12 +2,14 @@
 
 // Estado do diálogo do QR de avaliação no Google: abre ao tocar no botão do cabeçalho,
 // fecha pelo botão "Fechar", pela tecla Esc ou com um toque fora do quadro.
-import { useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject, type SyntheticEvent } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject, type SyntheticEvent } from "react";
 
 /** O que a view do QR de avaliação recebe do hook. */
 export type DialogoAvaliacao = {
   /** Se o diálogo está aberto (vira aria-expanded no botão do cabeçalho). */
   aberto: boolean;
+  /** Renderiza o conteúdo ampliado a partir da primeira abertura. */
+  conteudoSolicitado: boolean;
   /** Ref do `<dialog>` nativo. */
   dialogoRef: RefObject<HTMLDialogElement | null>;
   /** Ref do botão do cabeçalho, para devolver o foco a ele ao fechar. */
@@ -33,13 +35,19 @@ export function useDialogoAvaliacao(): DialogoAvaliacao {
   const dialogoRef = useRef<HTMLDialogElement>(null);
   const gatilhoRef = useRef<HTMLButtonElement>(null);
   const [aberto, setAberto] = useState(false);
+  const [conteudoSolicitado, setConteudoSolicitado] = useState(false);
+
+  // Abre depois que o título e o conteúdo estiverem no DOM, para o foco já anunciar o diálogo.
+  useLayoutEffect(() => {
+    const dialogo = dialogoRef.current;
+    if (!aberto || !dialogo || dialogo.open) return;
+    dialogo.showModal();
+    dialogo.focus();
+  }, [aberto]);
 
   /** Abre como modal; o foco vai para o próprio diálogo, que anuncia título e descrição. */
   function abrir() {
-    const dialogo = dialogoRef.current;
-    if (!dialogo || dialogo.open) return;
-    dialogo.showModal();
-    dialogo.focus();
+    setConteudoSolicitado(true);
     setAberto(true);
   }
 
@@ -53,6 +61,7 @@ export function useDialogoAvaliacao(): DialogoAvaliacao {
 
   return {
     aberto,
+    conteudoSolicitado,
     dialogoRef,
     gatilhoRef,
     abrir,

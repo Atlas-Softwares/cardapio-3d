@@ -15,10 +15,10 @@ type CardapioPageProps = {
 /** Monta o cardápio do restaurante; slug inexistente → 404. */
 export default async function CardapioPage({ params }: CardapioPageProps) {
   const { restaurante: slug } = await params;
-  const restaurante = await obterRestaurante(slug);
+  const [restaurante, categorias, produtos] = await Promise.all([
+    obterRestaurante(slug), listarCategorias(slug), listarProdutos(slug),
+  ]);
   if (!restaurante) notFound();
-
-  const [categorias, produtos] = await Promise.all([listarCategorias(slug), listarProdutos(slug)]);
 
   return <CardapioView nomeRestaurante={restaurante.nome} secoes={montarCardapio(slug, categorias, produtos)} />;
 }

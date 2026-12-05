@@ -60,6 +60,7 @@ describe("desempenho — imagens", () => {
     const fotos = screen.getAllByRole("listitem").flatMap((item) => within(item).queryAllByRole("img"));
     expect(fotos).toHaveLength(6);
     expect(fotos.map((foto) => foto.getAttribute("loading"))).toEqual(["eager", "lazy", "lazy", "lazy", "lazy", "lazy"]);
+    expect(fotos.filter((foto) => foto.getAttribute("fetchpriority") === "high")).toEqual([fotos[0]]);
     for (const foto of fotos) expect(foto).toHaveAttribute("sizes", "112px");
   });
 
