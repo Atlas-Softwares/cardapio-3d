@@ -4,6 +4,7 @@
 // progresso dentro do palco, dica de gesto, "Ver na minha mesa" com a folha
 // "Como funciona" na primeira vez e avisos quando o AR não abre ou o 3D não carrega.
 import { Camera, Hand, RefreshCw, Rotate3d } from "lucide-react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useId, useRef } from "react";
 
@@ -12,10 +13,12 @@ import type { Modelo3D } from "@/shared/types/modelo-3d";
 import { atributosAr, podeOferecerAr } from "../models/atributos-ar";
 import { situacaoVerNaMesa } from "../models/como-funciona-ar";
 import { useDicaGesto } from "../view-models/use-dica-gesto";
+import { useAnteciparGlb } from "../view-models/use-antecipar-glb";
 import { useVerNaMesa } from "../view-models/use-ver-na-mesa";
 import { useVisualizador3D } from "../view-models/use-visualizador-3d";
 import { AvisoVisualizador } from "./aviso-visualizador";
-import { FolhaComoFunciona } from "./folha-como-funciona";
+/** A explicação de AR entra no bundle do usuário só quando pedida. */
+const FolhaComoFunciona = dynamic(() => import("./folha-como-funciona").then((modulo) => modulo.FolhaComoFunciona), { ssr: false });
 
 /** Dados necessários para exibir um prato no visualizador. */
 type PropsVisualizador3D = {
@@ -76,7 +79,7 @@ function Visualizador({
   const palcoRef = useRef<HTMLDivElement>(null);
   // Liga o aviso de AR ao palco (aria-describedby), para ser lido quando o foco chega lá.
   const idAvisoAr = useId();
-  const { gatilhoRef, aoTocarVerNaMesa, folhaRef, aoAbrirCamera, fecharFolha, aoClicarNaFolha, aoCancelarFolha, aoTeclarNaFolha } =
+  const { gatilhoRef, aoTocarVerNaMesa, folhaRef, folhaSolicitada, aoAbrirCamera, fecharFolha, aoClicarNaFolha, aoCancelarFolha, aoTeclarNaFolha } =
     useVerNaMesa({
     situacao,
     naCapa: carga === "capa",
@@ -92,6 +95,7 @@ function Visualizador({
     palcoRef.current?.focus();
   }
   const dica = useDicaGesto(carga === "pronto");
+  const anteciparGlb = useAnteciparGlb(barraFixa && carga === "capa" ? modelo.glbUrl : undefined);
   const temGlb = modelo.glbUrl.trim() !== "";
   const montaVisualizador = carga === "carregando" || carga === "pronto";
   const avisoAr = carga === "pronto" && arPermitido && (ar === "ar-indisponivel" || ar === "ar-falhou");
@@ -159,6 +163,7 @@ function Visualizador({
           <button
             type="button"
             onClick={carregarComFoco}
+            {...anteciparGlb}
             className={`${classePilula} min-h-toque cursor-pointer border border-marca-borda-campo font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco`}
           >
             <Rotate3d aria-hidden="true" className="size-5" />
@@ -225,7 +230,7 @@ function Visualizador({
           botaoVerNaMesa
         ))}
 
-      {arPermitido && (
+      {arPermitido && folhaSolicitada && (
         <FolhaComoFunciona
           folhaRef={folhaRef}
           aoAbrirCamera={aoAbrirCamera}

@@ -3,7 +3,7 @@
 // e a barra fixa "Ver na minha mesa"; sem modelo, só a foto (ESCOPO item 5).
 import { ArrowLeft, Ruler } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import { LinkVoltarCardapio as Link } from "../view-models/link-voltar-cardapio";
 
 import { Visualizador3D } from "@/features/visualizador-3d/views/visualizador-3d";
 
