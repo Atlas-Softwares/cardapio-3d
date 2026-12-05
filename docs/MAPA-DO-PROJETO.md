@@ -13,7 +13,7 @@ Cardápio digital white-label com realidade aumentada. Outros documentos:
 
 - Next.js 16: App Router, Cache Components (`use cache` + `cacheTag`/`updateTag`), React Compiler, Proxy em `src/proxy.ts`.
 - React 19, TypeScript e Tailwind 4, com tokens em `globals.css`.
-- **Banco:** Drizzle ORM. Usa Postgres (`pg`) quando há `DATABASE_URL`, senão PGlite em `.dados/pglite`. As migrations ficam em `drizzle/` e são aplicadas ao conectar.
+- **Banco:** Drizzle ORM. Usa Postgres (`pg`) quando há `DATABASE_URL`, senão PGlite no diretório `CARDAPIO_PGLITE_DIR` (padrão `.dados/pglite`). As migrations ficam em `drizzle/` e são aplicadas ao conectar.
 - `@google/model-viewer`: 3D na página e AR (WebXR, Scene Viewer, Quick Look).
 - **Imagens e modelos:**
   - `@gltf-transform/*` mede, calibra, otimiza e valida os GLB (scripts e upload).

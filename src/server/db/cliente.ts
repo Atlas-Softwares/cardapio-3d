@@ -38,7 +38,9 @@ async function conectar() {
   if (process.env.NODE_ENV === "production" && process.env.CARDAPIO_BANCO_LOCAL !== "1") {
     throw new Error("Configure DATABASE_URL em produção ou habilite CARDAPIO_BANCO_LOCAL=1 para a demonstração local.");
   }
-  const caminho = process.env.NODE_ENV === "test" ? undefined : resolve(".dados/pglite");
+  // DECISÃO: caminho relativo parte da raiz de execução. Valor em branco mantém o padrão.
+  const caminho = process.env.NODE_ENV === "test" ? undefined :
+    resolve(process.env.CARDAPIO_PGLITE_DIR?.trim() || ".dados/pglite");
   if (caminho) await mkdir(dirname(caminho), { recursive: true });
   const cliente = new PGlite(caminho);
   const banco = drizzleLite(cliente, { schema });

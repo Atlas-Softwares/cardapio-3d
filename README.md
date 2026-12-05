@@ -17,7 +17,9 @@ npm test         # testes unitários (Vitest)
 npm run lint
 ```
 
-Para testar o build da demonstração local, aplique a semente antes de rodá-lo. O Next consulta o banco em `generateStaticParams`. O banco PGlite fica em `.dados/pglite`.
+O PGlite usa `.dados/pglite` por padrão. Se o repositório estiver no OneDrive, defina `CARDAPIO_PGLITE_DIR` no `.env.local` com um caminho absoluto fora da pasta sincronizada, por exemplo `CARDAPIO_PGLITE_DIR=C:/dados/cardapio3d/pglite`. Caminhos relativos partem da raiz do projeto. `db:migrar`, `db:semear` e o aplicativo usam a mesma configuração de ambiente. Ao apontar para um diretório novo, rode os scripts de migração e semente para preparar a demonstração. A mudança de caminho não transfere os dados anteriores.
+
+Para testar o build da demonstração local, aplique a semente antes de rodá-lo. O Next consulta o banco em `generateStaticParams`.
 
 ```powershell
 $env:CARDAPIO_BANCO_LOCAL = "1"
@@ -25,7 +27,7 @@ npm run build
 npm run start
 ```
 
-Em produção, configure `DATABASE_URL` para um Postgres com o catálogo publicado antes do build. A semente é exclusiva da demonstração local. Ela valida e referencia os modelos de `public/modelos/<slug>/`. Novos arquivos enviados pelo painel usam chaves do armazenamento.
+Em produção, configure `DATABASE_URL` para um Postgres com o catálogo publicado antes do build. Com essa variável definida, `db:migrar` usa o Postgres e `db:semear` recusa a execução. A semente é exclusiva da demonstração local. Ela valida e referencia os modelos de `public/modelos/<slug>/`. Novos arquivos enviados pelo painel usam chaves do armazenamento.
 
 O AR só funciona em HTTPS e num endereço que o celular alcance.
 

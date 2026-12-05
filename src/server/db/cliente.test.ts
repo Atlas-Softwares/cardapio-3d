@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { dirname, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fecharBanco, obterBanco } from "./cliente";
 
@@ -29,6 +30,7 @@ vi.mock("drizzle-orm/node-postgres/migrator", () => ({ migrate: drivers.migrarPg
 beforeEach(() => {
   vi.stubEnv("DATABASE_URL", undefined);
   vi.stubEnv("CARDAPIO_BANCO_LOCAL", undefined);
+  vi.stubEnv("CARDAPIO_PGLITE_DIR", undefined);
 });
 
 afterEach(async () => {
@@ -66,17 +68,31 @@ describe("conexão do banco", () => {
     await expect(obterBanco()).rejects.toThrow("DATABASE_URL");
     vi.stubEnv("CARDAPIO_BANCO_LOCAL", "1");
     await obterBanco();
-    expect(drivers.mkdir).toHaveBeenCalledWith(expect.stringMatching(/\.dados$/), { recursive: true });
-    expect(drivers.construirLite).toHaveBeenCalledWith(expect.stringMatching(/pglite$/));
+    expect(drivers.mkdir).toHaveBeenCalledWith(resolve(".dados"), { recursive: true });
+    expect(drivers.construirLite).toHaveBeenCalledWith(resolve(".dados/pglite"));
+  });
+
+  it.each([
+    ["relativo", "dados locais/cardapio", resolve("dados locais/cardapio")],
+    ["absoluto", resolve("../banco local/pglite"), resolve("../banco local/pglite")],
+    ["em branco", "   ", resolve(".dados/pglite")],
+  ])("resolve CARDAPIO_PGLITE_DIR com caminho %s", async (_tipo, configurado, esperado) => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("CARDAPIO_PGLITE_DIR", configurado);
+    await obterBanco();
+    expect(drivers.mkdir).toHaveBeenCalledExactlyOnceWith(dirname(esperado), { recursive: true });
+    expect(drivers.construirLite).toHaveBeenCalledExactlyOnceWith(esperado);
   });
 
   it("usa memória nos testes e reabre após falha de migração", async () => {
     vi.stubEnv("DATABASE_URL", "postgres://localhost/cardapio");
+    vi.stubEnv("CARDAPIO_PGLITE_DIR", "dados locais/pglite");
     drivers.migrarLite.mockRejectedValueOnce(new Error("migration falhou"));
     await expect(obterBanco()).rejects.toThrow("migration falhou");
     expect(drivers.lite.close).toHaveBeenCalledOnce();
     await obterBanco();
     expect(drivers.construirLite.mock.calls).toEqual([[undefined], [undefined]]);
     expect(drivers.pool.connect).not.toHaveBeenCalled();
+    expect(drivers.mkdir).not.toHaveBeenCalled();
   });
 });
