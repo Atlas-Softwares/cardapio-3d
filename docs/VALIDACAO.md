@@ -17,6 +17,7 @@ Registro separado por tipo de teste (exigência do `docs/ESCOPO.md`, item 9).
 | 04/12/2026 | HTTP (curl em `next start`) | Rotas 200 (`/`, `/demo`, produtos, `/bistro-aurora`, `/prova-ar`); 404 para restaurante inexistente e produto de outro restaurante; GLB como `model/gltf-binary`; Permissions-Policy libera câmera e WebXR; QR de avaliação no HTML. | ✅ |
 | 05/12/2026 | HTTP (curl em `next start`) | `/cantina-da-praca` e produto 200; GLB da cantina servido da pasta dela; `/painel` sem sessão e com cookie forjado → 307 para `/painel/entrar`. | ✅ |
 | 05/12/2026 | Chromium 152 (portal Maestri), 390 px e 1280 px | Roteiro completo abaixo: cardápio, 3D, painel, isolamento. | ✅ com 4 bugs (corrigidos/em correção, ver abaixo) |
+| 05/12/2026 | Chromium (portal Maestri), 390 px | Roteiro 2 abaixo: CSP, 404 reais, back-end e painel reais (login, bloqueio, identidade, upload de foto e GLB, escala, exclusão, logout, isolamento), contraste do tema "Brasa". | ✅ (1 bug achado e corrigido em `4db8d53`) |
 
 ### Roteiro de 05/12/2026 (`345a2c4`, Claude Code #2)
 
@@ -74,6 +75,43 @@ Prints: `C:\Users\cicer\cardapio-wt\validacao-navegador\*.png`.
 - Após "Sair", os dados do painel do restaurante anterior continuam no `localStorage` do navegador. O mock não mostra esses dados a outro admin, mas o back-end real não deve guardar dados sensíveis no navegador.
 
 **Situação dos bugs (maestro):** 1 corrigido em `fix/painel-tailwind` (95f354a, conferido no build); 2 e 3 vão junto com a ligação do painel ao back-end (`feat/painel-backend`); 4 e as observações do cardápio/visualizador entram na fila do Claude Code #2. A CSP (`fix/csp`) entrou depois deste roteiro: precisa de nova passada no navegador.
+
+### Roteiro 2 de 05/12/2026 (`4aff631` e `0a17189`, Claude Code #2)
+
+Ambiente: `CARDAPIO_BANCO_LOCAL=1 npx next start -p 3000` (build de produção, banco local semeado) no repo principal, portal do Maestri em 390×844.
+- Parte 1 rodou no build `4aff631`.
+- Parte 2 rodou no build `0a17189`, que inclui a correção `4db8d53` e os tokens de design (tema padrão "Brasa").
+
+Com a janela do Maestri escondida, os cliques e envios foram feitos por `evaluate` (`click()`, `requestSubmit()`, arquivos por `DataTransfer`):
+- O GLB é `public/modelos/demo/abacate.glb`, lido pelo próprio servidor.
+- A foto é um PNG 800×600 gerado em canvas.
+
+As violações de CSP foram lidas com `ReportingObserver` (`buffered: true`). O único relato, um `script-src eval` sem arquivo de origem, vem do `evaluate` do Maestri: os chunks não usam `eval`.
+Prints: `C:Userscicercardapio-wtalidacao-navegador-2*.png` (relatório completo em `TESTES-NO-NAVEGADOR-2.md`, na mesma pasta).
+**Nada aqui valida câmera, AR, ancoragem ou escala real.**
+
+| # | O que | Resultado | Print |
+|---|---|---|---|
+| 1 | CSP e console em `/`, nos 3 cardápios, nos produtos, nos 404s, em `/prova-ar`, no painel e no "Ver em 3D" (inclusive GLB enviado em `/arquivos/…`); cabeçalhos CSP, HSTS, `X-Frame-Options: DENY` e `Referrer-Policy` presentes | OK: nenhuma violação da aplicação, console e log do servidor limpos | 02–05, 09, 18 |
+| 2 | Status: os cardápios e os produtos → 200. Respondem **404**: `/demo/nao-existe`, produto de outro restaurante, `/nao-existe` e `/painel/demo`. `/painel` sem sessão → 307 | OK | 06–08, 13 |
+| 3a | Login `admin@demo.test` → `/painel` | No `4aff631`: **500** ("Chave de arquivo inválida.": o painel não resolvia os GLB estáticos da semente). Corrigido em `4db8d53` e OK no `0a17189` | — |
+| 3b | Senha errada: o e-mail fica, a senha é limpa, aparece "E-mail ou senha inválidos." | OK | 19 |
+| 3c | 6 senhas erradas seguidas (bistrô): a 6ª mostra "Limite de tentativas atingido…", e depois até a senha certa é recusada | OK | 01 |
+| 4 | Identidade (demo e bistrô): nome e cor mudam na hora em `/<slug>`, na página de produto e em `/` (cache invalidado) | OK | 18 |
+| 5 | Categoria + produto com foto e GLB: o card público mostra "Ver em 3D"; o model-viewer carrega `/arquivos/<uuid>/<uuid>/<sha256>.glb` e mede 10,00 × 6,77 × 4,39 cm | OK | 17, 18 |
+| 6 | Largura 28 cm → "Escala reprovada" (64,29%), AR e "Conferi em um celular…" desabilitados. Salvo assim, o produto aparece sem 3D. Com 10 cm o servidor reconfere e libera o AR | OK | 17 |
+| 7 | Excluir produto e categoria pede `confirm()`; cancelar mantém; confirmar remove, e a página, o GLB e a foto em `/arquivos/…` dão 404 | OK | — |
+| 8 | Sair → `/painel/entrar`; `/painel` volta para a entrada; `localStorage` vazio | OK | — |
+| 9 | Isolamento: cada admin só vê as categorias e os produtos do próprio restaurante; `?restaurante=…` na URL é ignorado | OK | — |
+| 10 | Tema "Brasa": contraste WCAG medido em todo texto visível das páginas públicas, dos 404s, de `/prova-ar` e de `/painel/entrar`, sem nada abaixo de 4,5:1 (ou 3:1 em texto grande) | OK | 10, 12–15 |
+
+**Achados:**
+- O 500 do painel foi corrigido em `4db8d53`.
+- O contador de login por IP compartilhado foi registrado em `docs/seguranca` (item 10, `c6bca97`).
+- Pequenos, que não bloqueiam:
+  - Os títulos do painel usam `font-serif` e caem em Georgia/Times.
+  - "Modelo 3D" aparece duplicado no formulário de produto.
+  - O título da aba do 404 de restaurante diferia do de produto (corrigido em `feat/design-cardapio`).
 
 ## Testes físicos realizados
 

@@ -40,7 +40,7 @@ describe("layout /[restaurante]", () => {
 
     expect(screen.getByTestId("tema-restaurante").style.getPropertyValue("--marca-primaria")).toBe("#14532d");
     expect(screen.getByRole("link", { name: "Restaurante Demonstração" })).toHaveAttribute("href", "/demo");
-    const qr = screen.getByRole("button", { name: "Avalie-nos no Google" });
+    const qr = screen.getByRole("button", { name: "Avalie no Google" });
     expect(qr.querySelector("svg")).toBeInTheDocument();
     const link = screen.getByRole("link", { name: /Abrir avaliação no Google/, hidden: true });
     expect(link).toHaveAttribute("target", "_blank");
@@ -51,7 +51,7 @@ describe("layout /[restaurante]", () => {
   it("restaurante sem link de avaliação não tem QR e usa o próprio tema", async () => {
     render(await RestauranteLayout({ params: params({ restaurante: "bistro-aurora" }), children: null }));
     expect(screen.getByTestId("tema-restaurante").style.getPropertyValue("--marca-fundo")).toBe("#1c1917");
-    expect(screen.queryByRole("button", { name: /Avalie-nos/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Avalie no Google/ })).not.toBeInTheDocument();
   });
 
   it("slug inexistente → 404", async () => {
@@ -66,7 +66,10 @@ describe("layout /[restaurante]", () => {
       description: "Cardápio de demonstração com pratos em 3D e realidade aumentada.",
       openGraph: { siteName: "Restaurante Demonstração", locale: "pt_BR" },
     });
-    expect(await metadataRestaurante({ params: params({ restaurante: "nao-existe" }) })).toEqual({});
+    // Mesmo título de aba do 404 de produto e do 404 geral.
+    expect(await metadataRestaurante({ params: params({ restaurante: "nao-existe" }) })).toEqual({
+      title: "Página não encontrada — Cardápio 3D",
+    });
   });
 });
 
@@ -156,7 +159,7 @@ describe("QR de avaliação em todas as telas do restaurante (ESCOPO item 7)", (
     const cabecalho = screen.getByTestId("cabecalho-restaurante");
     expect(cabecalho.className).toMatch(/\bsticky\b/);
     expect(cabecalho.className).toMatch(/\btop-0\b/);
-    const qr = within(cabecalho).getByRole("button", { name: "Avalie-nos no Google" });
+    const qr = within(cabecalho).getByRole("button", { name: "Avalie no Google" });
     expect(qr.querySelector("svg")).toBeInTheDocument();
     const link = within(cabecalho).getByRole("link", { name: /Abrir avaliação no Google/, hidden: true });
     expect(link).toHaveAttribute("href", "https://g.page/r/EXEMPLO-CANTINA-DA-PRACA/review");

@@ -46,7 +46,7 @@ export function temModeloUtilizavel(produto: Produto): produto is Produto & { mo
 
 /**
  * Diz se o botão de AR pode aparecer: modelo utilizável e AR ligado no cadastro.
- * Controla o selo "Ver em 3D" do card (docs/ESCOPO.md, item 5).
+ * Controla o botão "Ver na minha mesa" da página do produto (docs/ESCOPO.md, item 5).
  */
 export function temArDisponivel(produto: Produto): boolean {
   return temModeloUtilizavel(produto) && produto.modelo.arHabilitado;

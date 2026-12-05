@@ -2,10 +2,11 @@
 // (o layout de /[restaurante] chama notFound() antes de aplicar qualquer tema).
 import type { Metadata } from "next";
 
+import { TITULO_NAO_ENCONTRADO } from "@/features/cardapio/view-models/metadados-view-model";
 import { NaoEncontradoView } from "@/features/cardapio/views/nao-encontrado-view";
 
 /** Título da aba da página não encontrada. */
-export const metadata: Metadata = { title: "Página não encontrada — Cardápio 3D" };
+export const metadata: Metadata = { title: TITULO_NAO_ENCONTRADO };
 
 /** Tela de página ou restaurante não encontrado, com volta à lista de restaurantes. */
 export default function NaoEncontrado() {

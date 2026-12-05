@@ -17,7 +17,7 @@ export function CardapioView({ nomeRestaurante, secoes }: CardapioViewProps) {
     <main className="mx-auto max-w-3xl pb-10">
       <h1 className="sr-only">Cardápio — {nomeRestaurante}</h1>
       {secoes.length === 0 ? (
-        <p className="px-4 py-10 text-center text-marca-texto/70">Cardápio em preparação. Volte em breve.</p>
+        <p className="px-4 py-10 text-center text-base leading-6 text-marca-texto-suave">Cardápio em preparação. Volte em breve.</p>
       ) : (
         <CardapioInterativo secoes={secoes} />
       )}

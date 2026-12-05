@@ -24,6 +24,18 @@ function openGraph(titulo: string, descricao: string, restaurante: Restaurante):
   return { title: titulo, description: descricao, siteName: restaurante.nome, locale: "pt_BR", type: "website" };
 }
 
+/** Título da aba de toda página não encontrada (restaurante, produto ou endereço qualquer). */
+export const TITULO_NAO_ENCONTRADO = "Página não encontrada — Cardápio 3D";
+
+/**
+ * Metadados de um restaurante inexistente. O layout de /[restaurante] gera os
+ * metadados antes do notFound(); sem isto a aba ficava com o título padrão
+ * "Cardápio 3D", diferente do 404 de produto.
+ */
+export function metadadosNaoEncontrado(): Metadata {
+  return { title: TITULO_NAO_ENCONTRADO };
+}
+
 /** Metadados do cardápio do restaurante. */
 export function metadadosRestaurante(restaurante: Restaurante): Metadata {
   const titulo = `Cardápio — ${restaurante.nome}`;

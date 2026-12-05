@@ -1,4 +1,4 @@
-// Card de um produto na lista do cardápio.
+// Card de um produto na lista do cardápio (Figma: componente "Card de produto").
 import { Rotate3d } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -13,34 +13,49 @@ type CardProdutoProps = {
   prioritario?: boolean;
 };
 
-/** Card inteiro clicável: foto, nome, preço e o selo "Ver em 3D" quando há AR. */
+/**
+ * Selo informativo "Disponível em 3D". Não é botão: o card inteiro é o link, e a
+ * ação de abrir o 3D fica na página do prato (auditoria C2).
+ */
+function Selo3D() {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-marca-secundaria px-2 py-1 text-xs leading-4 font-semibold tracking-[0.2px] whitespace-nowrap text-marca-sobre-secundaria">
+      <Rotate3d aria-hidden="true" className="size-3.5" />
+      Disponível em 3D
+    </span>
+  );
+}
+
+/**
+ * Card inteiro clicável (mín. 120 px de altura): foto de 112 px à esquerda; nome em
+ * até 2 linhas, descrição em 1, preço e o selo à direita.
+ */
 export function CardProduto({ produto, prioritario = false }: CardProdutoProps) {
   return (
     <Link
       href={produto.href}
-      className="flex overflow-hidden rounded-xl border border-marca-texto/10 bg-marca-texto/5 transition-colors hover:bg-marca-texto/10"
+      className="flex min-h-30 overflow-hidden rounded-cartao border border-marca-borda bg-marca-superficie shadow-cartao focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"
     >
-      <div className="relative w-32 shrink-0 sm:w-40">
+      <div className="relative w-28 shrink-0 self-stretch bg-marca-superficie-2">
         <Image
           src={produto.foto.url}
           alt={produto.foto.descricao}
-          width={400}
-          height={300}
+          fill
           loading={prioritario ? "eager" : "lazy"}
-          // A foto ocupa w-32 (128 px) no celular e sm:w-40 (160 px) a partir de 640 px.
-          sizes="(min-width: 640px) 160px, 128px"
-          className="h-full w-full object-cover"
+          // A foto ocupa sempre 112 px de largura (w-28), em qualquer tela.
+          sizes="112px"
+          className="object-cover"
         />
       </div>
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 p-3">
-        <h3 className="font-medium leading-snug">{produto.nome}</h3>
-        <p className="font-semibold">{produto.preco}</p>
-        {produto.ver3d && (
-          <span className="inline-flex w-fit items-center gap-1 rounded-full bg-marca-secundaria px-2 py-0.5 text-xs font-semibold text-(--marca-sobre-secundaria)">
-            <Rotate3d aria-hidden="true" className="size-3.5" />
-            Ver em 3D
-          </span>
+        <h3 className="line-clamp-2 text-base leading-[22px] font-semibold">{produto.nome}</h3>
+        {produto.descricao && (
+          <p className="truncate text-sm leading-5 text-marca-texto-suave">{produto.descricao}</p>
         )}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-lg leading-6 font-bold whitespace-nowrap">{produto.preco}</p>
+          {produto.tem3d && <Selo3D />}
+        </div>
       </div>
     </Link>
   );
