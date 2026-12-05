@@ -15,7 +15,7 @@ import { ProdutoView } from "./produto-view";
 const modelViewer = vi.hoisted(() => ({ importado: false }));
 
 // Se o pacote for importado, o mock registra; a página só pode baixá-lo quando
-// o cliente toca em "Ver em 3D" (docs/ESCOPO.md, item 6).
+// o cliente toca em "Girar em 3D" ou "Ver na minha mesa" (docs/ESCOPO.md, item 6).
 vi.mock("@google/model-viewer", () => {
   modelViewer.importado = true;
   return {};
@@ -39,9 +39,9 @@ describe("desempenho — carga do modelo 3D sob demanda", () => {
     expect(culpados).toEqual([]);
   });
 
-  it("abrir a página do produto não baixa o model-viewer antes do toque em 'Ver em 3D'", () => {
+  it("abrir a página do produto não baixa o model-viewer antes do toque em 'Girar em 3D'", () => {
     render(<ProdutoView produto={montarDetalheProduto("demo", PRODUTOS_DEMO.find((p) => p.id === "demo-abacate")!)} />);
-    expect(screen.getByRole("button", { name: "Ver em 3D" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Girar em 3D" })).toBeInTheDocument();
     expect(modelViewer.importado).toBe(false);
   });
 });

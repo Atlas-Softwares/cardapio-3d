@@ -1,9 +1,20 @@
 "use client";
 
+// Visualizador 3D + AR (docs/DESIGN.md, seção 6, telas 2 a 7): capa com "Girar em 3D",
+// progresso dentro do palco, dica de gesto, "Ver na minha mesa" com a folha
+// "Como funciona" na primeira vez e avisos quando o AR não abre ou o 3D não carrega.
+import { Camera, Hand, RefreshCw, Rotate3d } from "lucide-react";
 import Image from "next/image";
+
 import type { Modelo3D } from "@/shared/types/modelo-3d";
+
 import { atributosAr, podeOferecerAr } from "../models/atributos-ar";
+import { situacaoVerNaMesa } from "../models/como-funciona-ar";
+import { useDicaGesto } from "../view-models/use-dica-gesto";
+import { useVerNaMesa } from "../view-models/use-ver-na-mesa";
 import { useVisualizador3D } from "../view-models/use-visualizador-3d";
+import { AvisoVisualizador } from "./aviso-visualizador";
+import { FolhaComoFunciona } from "./folha-como-funciona";
 
 /** Dados necessários para exibir um prato no visualizador. */
 type PropsVisualizador3D = {
@@ -11,34 +22,91 @@ type PropsVisualizador3D = {
   modelo: Modelo3D;
   /** Nome do prato usado também na descrição acessível. */
   nome: string;
+  /** Texto alternativo da capa; sem ele, o nome do prato. */
+  descricaoCapa?: string;
+  /**
+   * Na página do produto, "Ver na minha mesa" fica numa barra fixa na base da tela
+   * (sempre ao alcance do polegar). Em listas com vários modelos (/prova-ar) ou na
+   * prévia do painel, o botão fica logo abaixo do palco.
+   */
+  barraFixa?: boolean;
+  /** A capa é a imagem principal da página (LCP): carrega já, com prioridade alta. */
+  capaPrioritaria?: boolean;
+  /** Legenda logo abaixo do palco (ex.: "Imagem ilustrativa"). */
+  legendaCapa?: string;
 };
 
-/** Estilo compartilhado pelas ações do visualizador, com foco visível. */
-const classeBotao = "rounded-md bg-marca-primaria px-4 py-2 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-primaria";
+/** Botão principal (52 px, largura total, cor da marca). */
+const classePrincipal =
+  "inline-flex min-h-toque-principal w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-marca-primaria px-5 font-semibold text-marca-sobre-primaria focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco disabled:cursor-wait disabled:opacity-70";
+
+/** Botão secundário (contorno com contraste ≥ 3:1). */
+const classeSecundario =
+  "inline-flex min-h-toque-principal w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-marca-borda-campo bg-marca-superficie px-5 font-semibold text-marca-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco";
+
+/** Pílula sobre o palco ("Girar em 3D", progresso, dica). */
+const classePilula =
+  "absolute top-3 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-2 rounded-full whitespace-nowrap bg-marca-superficie/95 px-4 text-marca-texto shadow-cartao";
 
 /** Exibe a capa e reinicia o visualizador quando os arquivos ou a permissão mudam. */
-export function Visualizador3D({ modelo, nome }: PropsVisualizador3D) {
+export function Visualizador3D(props: PropsVisualizador3D) {
+  const { modelo } = props;
   const arPermitido = podeOferecerAr(modelo);
-  return (
-    <Visualizador
-      key={JSON.stringify([modelo.glbUrl, modelo.usdzUrl, arPermitido])}
-      modelo={modelo}
-      nome={nome}
-    />
-  );
+  return <Visualizador key={JSON.stringify([modelo.glbUrl, modelo.usdzUrl, arPermitido])} {...props} />;
 }
 
-/** Renderiza a capa, a carga e os controles de uma sessão de visualização. */
-function Visualizador({ modelo, nome }: PropsVisualizador3D) {
+/** Renderiza o palco, os controles e os avisos de uma sessão de visualização. */
+function Visualizador({
+  modelo,
+  nome,
+  descricaoCapa,
+  barraFixa = false,
+  capaPrioritaria = false,
+  legendaCapa,
+}: PropsVisualizador3D) {
   const arPermitido = podeOferecerAr(modelo);
-  const { elementoRef, tentativa, carga, percentual, ar, carregar, abrirAr } =
-    useVisualizador3D(modelo.glbUrl, arPermitido);
+  const { elementoRef, tentativa, carga, percentual, ar, carregar, abrirAr } = useVisualizador3D(
+    modelo.glbUrl,
+    arPermitido,
+  );
+  const situacao = situacaoVerNaMesa(arPermitido, carga, ar);
+  const { gatilhoRef, aoTocarVerNaMesa, folhaRef, aoAbrirCamera, fecharFolha, aoClicarNaFolha, aoCancelarFolha, aoTeclarNaFolha } =
+    useVerNaMesa({
+    situacao,
+    naCapa: carga === "capa",
+    carregado: carga === "pronto",
+    carregar,
+    abrirAr,
+  });
+  const dica = useDicaGesto(carga === "pronto");
   const temGlb = modelo.glbUrl.trim() !== "";
   const montaVisualizador = carga === "carregando" || carga === "pronto";
+  const avisoAr = carga === "pronto" && arPermitido && (ar === "ar-indisponivel" || ar === "ar-falhou");
+
+  const botaoVerNaMesa = situacao !== "oculto" && (
+    <div className="flex flex-col items-center gap-2">
+      <button
+        ref={gatilhoRef}
+        type="button"
+        onClick={aoTocarVerNaMesa}
+        disabled={situacao === "preparando"}
+        aria-haspopup="dialog"
+        className={classePrincipal}
+      >
+        <Camera aria-hidden="true" className="size-5" />
+        {situacao === "preparando" ? "Preparando o prato…" : "Ver na minha mesa"}
+      </button>
+      <p className="text-center text-sm text-marca-texto-suave">Abre a câmera e mostra o prato no tamanho real</p>
+    </div>
+  );
 
   return (
-    <div className="space-y-3">
-      <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-stone-100">
+    <div className="flex flex-col gap-4">
+      {/* Palco: fundo sutil da marca, cantos de cartão. O toque no modelo dispensa a dica. */}
+      <div
+        className="relative aspect-[4/3] overflow-hidden rounded-cartao bg-marca-superficie-2"
+        onPointerDown={dica.visivel ? dica.dispensar : undefined}
+      >
         {montaVisualizador && (
           <model-viewer
             key={tentativa}
@@ -53,54 +121,100 @@ function Visualizador({ modelo, nome }: PropsVisualizador3D) {
             {...(arPermitido ? atributosAr(modelo) : {})}
             className="block h-full w-full"
           >
+            {/* Esconde a barra e o botão de AR padrão: os nossos ficam fora do palco. */}
             <span slot="progress-bar" hidden />
-            <button
-              slot="ar-button"
-              type="button"
-              hidden={!arPermitido || carga !== "pronto" || ar !== "disponivel"}
-              className={`absolute right-3 bottom-3 ${classeBotao}`}
-              onClickCapture={(evento) => {
-                // Impede uma segunda ativação pelo listener do slot interno.
-                evento.stopPropagation();
-                abrirAr();
-              }}
-            >
-              Ver na minha mesa
-            </button>
+            <span slot="ar-button" hidden />
           </model-viewer>
         )}
         {modelo.posterUrl && carga !== "pronto" && (
           <Image
             src={modelo.posterUrl}
-            alt={montaVisualizador ? "" : nome}
+            alt={montaVisualizador ? "" : (descricaoCapa ?? nome)}
             fill
             unoptimized
+            {...(capaPrioritaria ? ({ loading: "eager", fetchPriority: "high" } as const) : {})}
             className="pointer-events-none object-contain"
           />
         )}
+        {carga === "capa" && temGlb && (
+          <button
+            type="button"
+            onClick={carregar}
+            className={`${classePilula} min-h-toque cursor-pointer border border-marca-borda-campo font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco`}
+          >
+            <Rotate3d aria-hidden="true" className="size-5" />
+            Girar em 3D
+          </button>
+        )}
+        {carga === "carregando" && (
+          <div className={`${classePilula} min-h-10 text-sm font-medium`}>
+            <progress aria-label="Preparando o prato em 3D" max={100} value={percentual} className="sr-only" />
+            <span aria-hidden="true">Preparando o prato em 3D… {percentual}%</span>
+          </div>
+        )}
+        {dica.visivel && (
+          <p className={`${classePilula} pointer-events-none min-h-10 text-sm`}>
+            <Hand aria-hidden="true" className="size-4" />
+            Arraste para girar · pince para aproximar
+          </p>
+        )}
       </div>
-      {/* min-h-11: alvo de toque de 44 px no celular (achado do teste no navegador). */}
-      {carga === "capa" && temGlb && (
-        <button type="button" onClick={carregar} className={`min-h-11 ${classeBotao}`}>Ver em 3D</button>
-      )}
-      {carga === "carregando" && (
-        <div className="flex items-center gap-3">
-          <progress aria-label="Carregando modelo 3D" max={100} value={percentual} />
-          <span aria-hidden="true">{percentual}%</span>
-        </div>
-      )}
+      {legendaCapa && <p className="-mt-2 text-xs text-marca-texto-suave">{legendaCapa}</p>}
+
       {carga === "erro" && (
-        <div className="space-y-2">
-          <p role="alert">Não foi possível carregar o modelo 3D.</p>
-          <button type="button" onClick={carregar} className={classeBotao}>Tentar novamente</button>
-        </div>
+        <>
+          <AvisoVisualizador
+            tipo="erro"
+            titulo="Não foi possível carregar o 3D"
+            texto="Pode ser a internet. A foto e as medidas continuam aqui."
+          />
+          <button type="button" onClick={carregar} className={classeSecundario}>
+            <RefreshCw aria-hidden="true" className="size-5" />
+            Tentar de novo
+          </button>
+        </>
       )}
-      {carga === "pronto" && arPermitido && (ar === "ar-indisponivel" || ar === "ar-falhou") && (
-        <p role="status" className="text-sm">
-          {ar === "ar-falhou"
-            ? "Não foi possível abrir a realidade aumentada. Gire o prato em 3D aqui."
-            : "Realidade aumentada indisponível neste aparelho. Gire o prato em 3D aqui."}
-        </p>
+      {avisoAr &&
+        (ar === "ar-falhou" ? (
+          <AvisoVisualizador
+            tipo="info"
+            titulo="Não foi possível abrir a câmera"
+            texto="Gire o prato aqui com o dedo. Você pode tentar de novo depois."
+          />
+        ) : (
+          <AvisoVisualizador
+            tipo="info"
+            titulo="Este celular não abre a câmera em 3D"
+            texto="Tudo bem: gire o prato aqui com o dedo e veja o tamanho real abaixo."
+          />
+        ))}
+
+      {botaoVerNaMesa &&
+        (barraFixa ? (
+          <>
+            {/* Espaço para a barra fixa não cobrir o fim da página. */}
+            <div aria-hidden="true" className="h-28" />
+            <div className="fixed inset-x-0 bottom-0 z-30 bg-marca-superficie shadow-flutuante">
+              <div className="mx-auto max-w-3xl px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                {botaoVerNaMesa}
+              </div>
+            </div>
+          </>
+        ) : (
+          botaoVerNaMesa
+        ))}
+
+      {arPermitido && (
+        <FolhaComoFunciona
+          folhaRef={folhaRef}
+          aoAbrirCamera={aoAbrirCamera}
+          fecharFolha={fecharFolha}
+          aoClicarNaFolha={aoClicarNaFolha}
+          aoCancelarFolha={aoCancelarFolha}
+          aoTeclarNaFolha={aoTeclarNaFolha}
+          podeAbrir={carga === "pronto" && situacao === "pronto"}
+          percentual={percentual}
+        />
       )}
     </div>
   );
