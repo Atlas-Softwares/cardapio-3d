@@ -20,6 +20,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   reactCompiler: true,
   poweredByHeader: false,
+  experimental: {
+    // Dois modelos de até 15 MB e a sobrecarga do formulário.
+    serverActions: { bodySizeLimit: 31_000_000 },
+  },
   turbopack: {
     rules: {
       "*.css": {
