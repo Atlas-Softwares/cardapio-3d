@@ -13,6 +13,9 @@ export const origemModelo = pgEnum("origem_modelo", ["fotogrametria", "modelagem
 /** Papel de acesso administrativo. */
 export const papelMembro = pgEnum("papel_membro", ["admin"]);
 
+/** Papéis globais, separados dos vínculos de administração por restaurante. */
+export const papelUsuario = pgEnum("papel_usuario", ["restaurante", "plataforma"]);
+
 /** Identidade white-label e publicação do cardápio. */
 export const restaurantes = pgTable("restaurantes", {
   id: uuid().defaultRandom().primaryKey(),
@@ -32,6 +35,10 @@ export const usuarios = pgTable("usuarios", {
   email: text().notNull().unique(),
   nome: text().notNull(),
   senhaHash: text("senha_hash").notNull(),
+  /** Define a área inicial e as permissões globais do usuário. */
+  papel: papelUsuario().default("restaurante").notNull(),
+  /** Exige a substituição de uma senha entregue pela plataforma. */
+  trocaObrigatoria: boolean("troca_obrigatoria").default(false).notNull(),
 });
 
 /** Vínculos administrativos, com acesso a vários restaurantes por usuário. */

@@ -19,8 +19,8 @@ beforeEach(() => {
 });
 
 describe("proxy", () => {
-  it("cobre o painel e as páginas de produto", () => {
-    expect(config.matcher).toEqual(["/painel/:path*", "/:restaurante/:produto"]);
+  it("cobre o painel, a plataforma e as páginas de produto", () => {
+    expect(config.matcher).toEqual(["/painel/:path*", "/plataforma/:path*", "/:restaurante/:produto"]);
   });
 
   it("painel sem sessão redireciona para a entrada, sem consultar produtos", async () => {
