@@ -39,7 +39,7 @@ export async function alterarPublicacao(id: string, publicado: boolean): Promise
   }
 }
 
-/** Devolve a senha provisória ao operador apenas na resposta de criação da conta. */
+/** Devolve a senha provisória ao operador apenas na resposta de emissão. */
 export async function convidarAdmin(id: string, formulario: FormData) {
   try {
     const convite = await convidarAdminDaPlataforma(id, String(formulario.get("email") ?? ""));

@@ -18,6 +18,11 @@ export async function substituirSenhaTemporaria(senha: string, confirmacao: stri
   const [conta] = await banco.select({ senhaHash: usuarios.senhaHash }).from(usuarios)
     .where(and(eq(usuarios.id, sessao.usuarioId), eq(usuarios.trocaObrigatoria, true)));
   if (!conta) throw new Error("A senha temporária já foi substituída. Entre novamente.");
+  // Confere se a sessão ainda estava vigente quando lemos o hash que protege a atualização.
+  const sessaoVigente = await lerSessao(true);
+  if (sessaoVigente?.usuarioId !== sessao.usuarioId || !sessaoVigente.trocaObrigatoria) {
+    throw new Error("Acesse com a senha temporária antes de continuar.");
+  }
   if (await verificarSenha(senha, conta.senhaHash)) throw new Error("Escolha uma senha diferente da temporária.");
   const senhaHash = await gerarHashSenha(senha);
   await banco.transaction(async (tx) => {

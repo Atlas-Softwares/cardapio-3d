@@ -1,12 +1,15 @@
 import "server-only";
 
 import { randomBytes } from "node:crypto";
-import { eq, lt, lte, or, sql } from "drizzle-orm";
+import { and, eq, lt, lte, or, sql } from "drizzle-orm";
 import { validarSlugRestaurante, lerTemaInicial, type RestaurantePlataforma } from "@/features/plataforma/models/plataforma";
 import { lerSessao } from "../auth/sessao";
 import { gerarHashSenha } from "../auth/senha";
 import { obterBanco } from "../db/cliente";
-import { membros, restaurantes, tentativasLogin, usuarios } from "../db/schema";
+import { membros, restaurantes, sessoes, tentativasLogin, usuarios } from "../db/schema";
+
+/** Prazo contado a partir de cada emissão da senha provisória. */
+const validadeConviteMs = 72 * 60 * 60 * 1000;
 
 /** Recusa IDs em formato inválido antes de consultar o banco. */
 function validarIdRestaurante(id: string) {
@@ -78,7 +81,7 @@ export async function publicarRestauranteDaPlataforma(id: string, publicado: boo
   return atualizado.slug;
 }
 
-/** Cria uma conta provisória ou vincula uma conta existente sem redefinir a senha. */
+/** Convida para o restaurante ou reemite a senha de um vínculo ainda provisório. */
 export async function convidarAdminDaPlataforma(restauranteId: string, entrada: string) {
   const { usuarioId } = await exigirPlataforma();
   validarIdRestaurante(restauranteId);
@@ -95,14 +98,23 @@ export async function convidarAdminDaPlataforma(restauranteId: string, entrada: 
     const [criado] = await tx.insert(usuarios).values({
       email, nome: email, senhaHash, papel: "restaurante", trocaObrigatoria: true,
       // DECISÃO: o convite tem validade de 72 horas a partir da emissão.
-      senhaTemporariaExpiraEm: new Date(Date.now() + 72 * 60 * 60 * 1000),
+      senhaTemporariaExpiraEm: new Date(Date.now() + validadeConviteMs),
     }).onConflictDoNothing({ target: usuarios.email }).returning();
     const conta = criado ?? (await tx.select({ id: usuarios.id, papel: usuarios.papel }).from(usuarios)
       .where(eq(usuarios.email, email)))[0];
     if (!conta || conta.papel !== "restaurante") throw new Error("Use um e-mail de administrador de restaurante.");
     const [vinculo] = await tx.insert(membros).values({ usuarioId: conta.id, restauranteId })
       .onConflictDoNothing().returning();
-    if (!vinculo) throw new Error("Esse administrador já tem acesso ao restaurante.");
+    // DECISÃO: repetir o convite no mesmo restaurante reemite a senha de uma conta ainda provisória.
+    if (!vinculo) {
+      const [reemitida] = await tx.update(usuarios).set({
+        senhaHash, senhaTemporariaExpiraEm: new Date(Date.now() + validadeConviteMs),
+      }).where(and(eq(usuarios.id, conta.id), eq(usuarios.papel, "restaurante"), eq(usuarios.trocaObrigatoria, true)))
+        .returning();
+      if (!reemitida) throw new Error("Esse administrador já ativou a senha. O convite não pode redefini-la.");
+      await tx.delete(sessoes).where(eq(sessoes.usuarioId, conta.id));
+      return { email, senhaTemporaria, reemitido: true };
+    }
     // DECISÃO: a plataforma entrega a senha por um canal próprio. Só o hash é armazenado.
     return { email, senhaTemporaria: criado ? senhaTemporaria : undefined };
   });

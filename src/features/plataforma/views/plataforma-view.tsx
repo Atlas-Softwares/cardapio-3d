@@ -109,13 +109,14 @@ function ConviteAdmin({ restauranteId }: { /** Identificador do restaurante alvo
       <label className={css.rotulo}>E-mail do administrador
         <input className={css.campo} type="email" name="email" autoComplete="off" required maxLength={254} />
       </label>
-      <button className={css.botao} disabled={pendente}>{pendente ? "Convidando…" : "Liberar acesso"}</button>
+      <p className={css.mensagem}>Para gerar uma nova senha provisória, reenvie o convite para o mesmo e-mail.</p>
+      <button className={css.botao} disabled={pendente}>{pendente ? "Enviando…" : "Enviar convite"}</button>
     </form>
     {resultado?.erro && <p className={`mt-2 ${css.erro}`} role="alert">{resultado.erro}</p>}
     {convite && <div className="mt-3 grid gap-2 rounded-controle bg-status-info-fundo p-4 text-status-info-texto">
-      <p role="status">Acesso liberado para {convite.email}.</p>
+      <p role="status">{convite.reemitido ? "Nova senha provisória gerada para" : "Acesso liberado para"} {convite.email}.</p>
       {convite.senhaTemporaria && <>
-        <p>Compartilhe a senha por um canal seguro. Ela será substituída no primeiro acesso a <code>/painel/entrar</code>.</p>
+        <p>Compartilhe por um canal seguro. A senha vale por 72 horas e deve ser trocada no primeiro acesso a <code>/painel/entrar</code>.</p>
         <p className="wrap-anywhere">Senha temporária <code className="select-all font-semibold">{convite.senhaTemporaria}</code></p>
       </>}
       <button type="button" className={css.secundario} onClick={dispensar}>Fechar</button>
