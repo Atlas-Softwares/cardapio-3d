@@ -94,7 +94,7 @@ describe("página /[restaurante]/[produto]", () => {
     render(await ProdutoPage({ params: params({ restaurante: "demo", produto: "abacate-demonstrativo" }) }));
     expect(screen.getByRole("heading", { level: 1, name: "Abacate (modelo demonstrativo)" })).toBeInTheDocument();
     expect(document.querySelector('[data-slot="visualizador-3d"]')).toHaveAttribute("data-glb", "/modelos/demo/abacate.glb");
-    expect(screen.getByText("Tamanho real")).toBeInTheDocument();
+    expect(screen.getByText("Tamanho real do prato")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Voltar ao cardápio" })).toHaveAttribute("href", "/demo#categoria-entradas");
   });
 

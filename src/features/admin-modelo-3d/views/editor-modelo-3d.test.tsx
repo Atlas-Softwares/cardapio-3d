@@ -58,7 +58,7 @@ it("mostra a tabela do GLB, abre a prévia e só confirma o teste físico por a�
   expect(within(linhas[3]).getAllByRole("cell").map((celula) => celula.textContent)).toEqual(["2,5", "2,5", "0%"]);
   expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ glbUrl: expect.stringMatching(/^blob:/), arHabilitado: false }));
 
-  fireEvent.click(screen.getByRole("button", { name: "Ver em 3D" }));
+  fireEvent.click(screen.getByRole("button", { name: "Girar em 3D" }));
   await waitFor(() => expect(document.querySelector("model-viewer"))
     .toHaveAttribute("src", onChange.mock.lastCall?.[0].glbUrl));
 

@@ -86,7 +86,7 @@ describe("CardapioView", () => {
 });
 
 describe("ProdutoView", () => {
-  it("produto com modelo: foto, preço, encaixe do visualizador e medidas", () => {
+  it("produto com modelo: capa no palco, preço, encaixe do visualizador e medidas", () => {
     render(<ProdutoView produto={montarDetalheProduto("demo", produtoDemo("prato-referencia-28cm"))} />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Prato de referência — teste de escala" })).toBeInTheDocument();
@@ -99,8 +99,10 @@ describe("ProdutoView", () => {
     const slot = document.querySelector('[data-slot="visualizador-3d"]');
     expect(slot).toBeInTheDocument();
     expect(slot).toHaveAttribute("data-glb", "/modelos/demo/prato-teste-28cm.glb");
-    // O visualizador começa pela capa e só carrega o GLB quando o cliente pede.
-    expect(screen.getByRole("button", { name: "Ver em 3D" })).toBeInTheDocument();
+    // O visualizador começa pela capa (a foto do produto) e só carrega o GLB quando o cliente pede.
+    expect(screen.getByRole("button", { name: "Girar em 3D" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Ver na minha mesa/ }).closest(".fixed")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Tamanho real do prato" })).toBeInTheDocument();
 
     expect(screen.getByText("Largura").nextElementSibling).toHaveTextContent("28 cm");
     expect(screen.getByText("Altura").nextElementSibling).toHaveTextContent("2,5 cm");
@@ -117,7 +119,8 @@ describe("ProdutoView", () => {
     render(<ProdutoView produto={montarDetalheProduto("demo", produtoDemo("suco-de-laranja"))} />);
     expect(screen.getByRole("img", { name: "Ilustração de um copo de suco de laranja" })).toBeInTheDocument();
     expect(document.querySelector('[data-slot="visualizador-3d"]')).not.toBeInTheDocument();
-    expect(screen.queryByText("Tamanho real")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tamanho real do prato")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Ver na minha mesa/ })).not.toBeInTheDocument();
   });
 });
 
