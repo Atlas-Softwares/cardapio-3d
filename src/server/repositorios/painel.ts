@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { updateTag } from "next/cache";
 import { validarNomeCategoria, validarNomeRestaurante, validarTextosProduto } from "../../features/admin/models/painel";
+import { ALERGENOS, DIETAS, validarDeclaracoes, validarOpcoesAlimentares } from "../../features/cardapio/models/alimentacao";
 import { validarLinkAvaliacao } from "../../features/cardapio/models/avaliacao";
 import type { TemaRestaurante } from "../../features/cardapio/models/restaurante";
 import { normalizarCor, TEMA_PADRAO } from "../../features/cardapio/models/restaurante";
@@ -26,7 +27,7 @@ type CategoriaEditavel = Pick<typeof categorias.$inferInsert, "slug" | "nome" | 
 
 /** Campos editáveis de um produto, com medidas opcionais para itens sem modelo. */
 type ProdutoEditavel = Pick<typeof produtos.$inferInsert,
-  "categoriaId" | "slug" | "nome" | "descricao" | "precoCentavos" | "fotoUrl" | "fotoDescricao" | "fotoIlustrativa" | "publicado"> & {
+  "categoriaId" | "slug" | "nome" | "descricao" | "precoCentavos" | "fotoUrl" | "fotoDescricao" | "fotoIlustrativa" | "publicado" | "dietas" | "alergenos"> & {
   /** Medidas físicas completas ou null para limpar o cadastro. */
   dimensoes?: DimensoesFisicas | null;
 };
@@ -156,6 +157,8 @@ async function gravarProduto(tx: Transacao, restauranteId: string, entrada: Prod
     categoriaId: entrada.categoriaId, slug: entrada.slug, nome: entrada.nome, descricao: entrada.descricao,
     precoCentavos: entrada.precoCentavos, fotoUrl: validarUrlImagem(entrada.fotoUrl, restauranteId), fotoDescricao: entrada.fotoDescricao,
     fotoIlustrativa: entrada.fotoIlustrativa, publicado: entrada.publicado,
+    dietas: validarOpcoesAlimentares(DIETAS, entrada.dietas),
+    alergenos: validarOpcoesAlimentares(ALERGENOS, entrada.alergenos),
     larguraCm: medidas === undefined ? undefined : medidas?.larguraCm ?? null,
     profundidadeCm: medidas === undefined ? undefined : medidas?.profundidadeCm ?? null,
     alturaCm: medidas === undefined ? undefined : medidas?.alturaCm ?? null,
@@ -164,12 +167,14 @@ async function gravarProduto(tx: Transacao, restauranteId: string, entrada: Prod
     .where(and(eq(categorias.id, valores.categoriaId), eq(categorias.restauranteId, restauranteId)));
   if (!categoria) throw new Error("Categoria não encontrada.");
   if (id === undefined) {
+    validarDeclaracoes(valores.dietas ?? [], valores.alergenos ?? []);
     const [criado] = await tx.insert(produtos).values({ ...valores, restauranteId, id: novoId }).returning();
     return criado;
   }
   const filtro = and(eq(produtos.id, id), eq(produtos.restauranteId, restauranteId));
   const [atual] = await tx.select().from(produtos).where(filtro).for("update");
   if (!atual) throw new Error("Produto não encontrado.");
+  validarDeclaracoes(valores.dietas ?? atual.dietas, valores.alergenos ?? atual.alergenos);
   const [salvo] = await tx.update(produtos).set(valores).where(filtro).returning();
   if (atual.larguraCm !== salvo.larguraCm || atual.profundidadeCm !== salvo.profundidadeCm || atual.alturaCm !== salvo.alturaCm) {
     const filtroModelo = and(eq(modelos3d.produtoId, id), eq(modelos3d.restauranteId, restauranteId));

@@ -8,6 +8,7 @@ import Image from "next/image";
 import { useCallback, useDeferredValue, useEffect, useRef, useState, ViewTransition, type ComponentType, type FormEvent } from "react";
 
 import { consultarArquivo } from "@/features/admin-modelo-3d/services/arquivos-sessao";
+import { ALERGENOS, DIETAS, ROTULO_ALERGENO, ROTULO_DIETA, opcoesAlimentares } from "@/features/cardapio/models/alimentacao";
 import type { Categoria } from "@/features/cardapio/models/categoria";
 import { formatarPreco } from "@/features/cardapio/models/preco";
 import type { DimensoesFisicas, Modelo3D } from "@/shared/types/modelo-3d";
@@ -267,6 +268,8 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
         slug: produtoSlug ?? "",
         nome,
         descricao: String(campos.get("descricao")),
+        dietas: opcoesAlimentares(DIETAS, campos.getAll("dietas")),
+        alergenos: opcoesAlimentares(ALERGENOS, campos.getAll("alergenos")),
         precoCentavos,
         categoriaSlug: String(campos.get("categoria")),
         dimensoes,
@@ -275,7 +278,7 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
     });
     if (falha) {
       setErro(falha);
-      if (/^(Informe nome e descrição|Já existe um cadastro|Preço inválido|Selecione uma categoria|Categoria não encontrada|Selecione uma foto)/.test(falha)) setEtapa(0);
+      if (/^(Informe nome e descrição|Já existe um cadastro|Preço inválido|Selecione (?:uma categoria|uma foto|dietas|apenas as opções)|Categoria não encontrada)/.test(falha)) setEtapa(0);
       else if (/^(Informe as três medidas|Cadastre as medidas)/.test(falha)) setEtapa(1);
     }
     else salvo(testar ? produtoSlug : undefined);
@@ -307,6 +310,31 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
             <textarea className={classesPainel.campo} required name="descricao" rows={3} maxLength={1000} defaultValue={produto?.descricao}
               aria-invalid={erroDescricao || undefined} aria-describedby={erroDescricao ? "produto-erro" : undefined} />
           </label>
+          {/* DECISÃO: declarações do produto ficam em Foto e dados, junto da descrição. */}
+          <div className="grid gap-3 min-[38rem]:grid-cols-2">
+            <fieldset className="min-w-0 rounded-controle border border-marca-borda px-3 pb-2">
+              <legend className="px-1 text-sm font-semibold">Dietas</legend>
+              {DIETAS.map((dieta) => (
+                <label key={dieta} className="flex min-h-toque cursor-pointer items-center gap-2 text-sm">
+                  <input type="checkbox" name="dietas" value={dieta} defaultChecked={produto?.dietas?.includes(dieta)}
+                    className="size-4 shrink-0 accent-marca-primaria" />
+                  {ROTULO_DIETA[dieta]}
+                </label>
+              ))}
+            </fieldset>
+            <fieldset className="min-w-0 rounded-controle border border-marca-borda px-3 pb-2">
+              <legend className="px-1 text-sm font-semibold">Contém</legend>
+              <div className="grid grid-cols-2 gap-x-2">
+                {ALERGENOS.map((alergeno) => (
+                  <label key={alergeno} className="flex min-h-toque cursor-pointer items-center gap-2 text-sm wrap-anywhere">
+                    <input type="checkbox" name="alergenos" value={alergeno} defaultChecked={produto?.alergenos?.includes(alergeno)}
+                      className="size-4 shrink-0 accent-marca-primaria" />
+                    {ROTULO_ALERGENO[alergeno]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </div>
           <div className="grid gap-4 min-[38rem]:grid-cols-2">
             <label className={classesPainel.rotulo}>Preço (R$)
               <input className={classesPainel.campo} required name="preco" type="number" min="0" step="0.01"

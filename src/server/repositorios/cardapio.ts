@@ -66,6 +66,8 @@ async function consultarProdutos(restauranteSlug: string, produtoSlug?: string):
     nome: p.nome,
     descricao: p.descricao,
     precoCentavos: p.precoCentavos,
+    dietas: p.dietas,
+    alergenos: p.alergenos,
     foto: { url: p.fotoUrl, descricao: p.fotoDescricao, ilustrativa: p.fotoIlustrativa },
     modelo: m && p.larguraCm !== null && p.profundidadeCm !== null && p.alturaCm !== null ? {
       glbUrl: urlModelo(m.glbChave, restauranteSlug, "glb"),

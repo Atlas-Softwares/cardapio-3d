@@ -355,6 +355,37 @@ describe("telas do painel", () => {
     expect(categoria).toHaveAccessibleDescription("Selecione uma categoria do restaurante.");
   });
 
+  it("marca dietas e alergênicos do cadastro, envia a seleção e volta à etapa 1 se houver conflito", async () => {
+    vi.mocked(editarPainel).mockResolvedValueOnce({ erro: "Selecione dietas compatíveis com os alergênicos marcados em Contém." });
+    render(<PainelView base={{ ...base, produtos: [{
+      id: "salada", slug: "salada", restauranteSlug: "demo", categoriaSlug: "pratos",
+      nome: "Salada", descricao: "Salada da casa", precoCentavos: 1290, dietas: ["vegano"], alergenos: ["soja"],
+      foto: { url: "/arquivos/foto.webp", descricao: "Salada", ilustrativa: false },
+      dimensoes: { larguraCm: 20, profundidadeCm: 18, alturaCm: 4.5 },
+    }] }} EditorModelo3D={EditorTeste} />);
+    fireEvent.click(screen.getByRole("button", { name: "Editar Salada" }));
+    const dietas = screen.getByRole("group", { name: "Dietas" });
+    const contem = screen.getByRole("group", { name: "Contém" });
+    expect(within(dietas).getAllByRole("checkbox").map((caixa) => caixa.closest("label")?.textContent))
+      .toEqual(["Vegano", "Vegetariano", "Sem glúten", "Sem lactose"]);
+    expect(within(contem).getAllByRole("checkbox")).toHaveLength(8);
+    expect(within(dietas).getByRole("checkbox", { name: "Vegano" })).toBeChecked();
+    expect(within(contem).getByRole("checkbox", { name: "Soja" })).toBeChecked();
+    expect(within(contem).getByRole("checkbox", { name: "Leite" })).not.toBeChecked();
+
+    fireEvent.click(within(dietas).getByRole("checkbox", { name: "Sem glúten" }));
+    fireEvent.click(within(contem).getByRole("checkbox", { name: "Soja" }));
+    fireEvent.click(within(contem).getByRole("checkbox", { name: "Glúten" }));
+    fireEvent.click(screen.getByRole("button", { name: "Medidas do prato" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar produto" }));
+
+    expect(await screen.findByText("Selecione dietas compatíveis com os alergênicos marcados em Contém.")).toHaveAttribute("role", "alert");
+    expect(screen.getByRole("heading", { name: "Foto e dados", level: 3 })).toHaveFocus();
+    expect(editarPainel).toHaveBeenCalledWith("demo", expect.objectContaining({
+      valor: expect.objectContaining({ dietas: ["vegano", "sem-gluten"], alergenos: ["gluten"] }),
+    }));
+  });
+
   it("leva da tabela de tamanho de volta às medidas com “Corrigir as medidas”", () => {
     /** Editor que só expõe a ação de corrigir. */
     function EditorCorrigir({ aoCorrigirMedidas }: PropsEditorModeloPainel) {

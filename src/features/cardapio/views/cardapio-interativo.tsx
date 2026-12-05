@@ -5,6 +5,7 @@
 // Tudo no navegador, sem rede. Figma: telas "1 · Cardápio" e "8 · Busca sem resultado".
 import { Search, X } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
+import { DIETAS, ROTULO_DIETA } from "../models/alimentacao";
 
 import type { SecaoCardapioViewModel } from "../view-models/cardapio-view-model";
 import { useCategoriaAtiva } from "../view-models/use-categoria-ativa";
@@ -37,7 +38,7 @@ type CardapioInterativoProps = {
 
 /** Busca, chips (filtro e categorias), seções filtradas e o estado vazio. */
 export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterativoProps) {
-  const { busca, setBusca, so3d, alternarSo3d, limpar, secoes, total, filtrando } = useFiltroCardapio(secoesOriginais);
+  const { busca, setBusca, so3d, alternarSo3d, dietas, alternarDieta, limpar, secoes, total, filtrando } = useFiltroCardapio(secoesOriginais);
   const ativa = useCategoriaAtiva(secoes.map((secao) => secao.ancora));
   // Volta o foco ao campo depois de limpar, para o cliente continuar digitando.
   const campoRef = useRef<HTMLInputElement>(null);
@@ -119,18 +120,22 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
         {filtrando ? `${total} ${total === 1 ? "produto encontrado" : "produtos encontrados"}` : ""}
       </p>
 
-      {secoes.length === 0 ? (
-        <BuscaSemResultado busca={busca.trim()} aoVerTudo={limpar} />
-      ) : (
-        <>
           {/* Barra presa logo abaixo do cabeçalho (que também fica fixo, com o QR).
-              Rola na horizontal: primeiro o filtro "Em 3D", depois as categorias. */}
+              Os filtros ficam disponíveis mesmo quando a lista está vazia. */}
           <div data-testid="barra-categorias" className="sticky top-[var(--altura-cabecalho,0px)] z-10 mt-2 bg-marca-fundo">
             <div className="flex gap-2 overflow-x-auto px-4 py-2 [scrollbar-width:none]">
               <button type="button" aria-pressed={so3d} onClick={alternarSo3d} className={CLASSE_CHIP}>
                 Em 3D
               </button>
-              <nav aria-label="Categorias" className="shrink-0">
+              <div role="group" aria-label="Dietas" className="flex shrink-0 gap-2">
+                {DIETAS.map((dieta) => (
+                  <button key={dieta} type="button" aria-pressed={dietas.includes(dieta)}
+                    onClick={() => alternarDieta(dieta)} className={CLASSE_CHIP}>
+                    {ROTULO_DIETA[dieta]}
+                  </button>
+                ))}
+              </div>
+              {secoes.length > 0 && <nav aria-label="Categorias" className="shrink-0">
                 <ul ref={categoriasRef} className="relative flex gap-2">
                   {secoes.map((secao) => (
                     <li key={secao.slug}>
@@ -146,10 +151,13 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
                   <li ref={indicadorRef} hidden aria-hidden="true"
                     className="indicador-categoria pointer-events-none absolute -bottom-1 left-0 h-0.5 rounded-full bg-marca-foco" />
                 </ul>
-              </nav>
+              </nav>}
             </div>
           </div>
 
+      {secoes.length === 0 ? (
+        <BuscaSemResultado busca={busca.trim()} comDietas={dietas.length > 0} aoVerTudo={limpar} />
+      ) : (
           <div className="flex flex-col gap-4 px-4 pt-2">
             {secoes.map((secao, indiceSecao) => (
               <section
@@ -170,7 +178,7 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
                       className="scroll-mt-[calc(var(--altura-cabecalho,0px)+4.5rem)]">
                       <CardProduto
                         produto={produto}
-                        href={comFiltroDoCardapio(produto.href, busca, so3d)}
+                        href={comFiltroDoCardapio(produto.href, busca, so3d, dietas)}
                         prioritario={indiceSecao === 0 && indiceProduto < CARDS_PRIORITARIOS}
                         primeiraFoto={indiceSecao === 0 && indiceProduto === 0}
                       />
@@ -180,7 +188,6 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
               </section>
             ))}
           </div>
-        </>
       )}
     </>
   );
