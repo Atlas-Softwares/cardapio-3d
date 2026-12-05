@@ -32,6 +32,7 @@ const cookie = vi.hoisted(() => ({
 }));
 
 vi.mock("next/headers", () => ({
+  headers: async () => new Headers(),
   cookies: async () => ({
     get: () => cookie.valor ? { value: cookie.valor } : undefined,
     set: cookie.set,

@@ -48,6 +48,16 @@ export const sessoes = pgTable("sessoes", {
   expiraEm: timestamp("expira_em", { withTimezone: true }).notNull(),
 });
 
+/** Contadores compartilhados por e-mail ou IP, sem armazenar os valores em claro. */
+export const tentativasLogin = pgTable("tentativas_login", {
+  /** Tipo do contador seguido do hash da chave. */
+  chave: text().primaryKey(),
+  /** Número de tentativas na janela corrente. */
+  total: integer().notNull(),
+  /** Fim da janela ou do bloqueio quando o contador alcança o limite. */
+  expiraEm: timestamp("expira_em", { withTimezone: true }).notNull(),
+}, (t) => [index().on(t.expiraEm)]);
+
 /** Categorias publicáveis identificadas por slug dentro do restaurante. */
 export const categorias = pgTable("categorias", {
   id: uuid().defaultRandom().primaryKey(),

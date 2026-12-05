@@ -15,6 +15,13 @@
       "when": 1796474079138,
       "tag": "0001_descricao_restaurante",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796475428460,
+      "tag": "0002_limite_tentativas_login",
+      "breakpoints": true
     }
   ]
 }
