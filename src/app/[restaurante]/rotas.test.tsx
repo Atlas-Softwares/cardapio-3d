@@ -136,3 +136,37 @@ describe("loading e not-found de /[restaurante]", () => {
     expect(screen.getByRole("link", { name: "Voltar ao cardápio" })).toHaveAttribute("href", "/demo");
   });
 });
+
+describe("QR de avaliação em todas as telas do restaurante (ESCOPO item 7)", () => {
+  /** Confere que o QR clicável está no cabeçalho fixo. */
+  function conferirQr() {
+    const cabecalho = screen.getByTestId("cabecalho-restaurante");
+    expect(cabecalho.className).toMatch(/\bsticky\b/);
+    expect(cabecalho.className).toMatch(/\btop-0\b/);
+    const qr = within(cabecalho).getByRole("link", { name: /Avalie-nos no Google/ });
+    expect(qr).toHaveAttribute("href", "https://g.page/r/EXEMPLO-CANTINA-DA-PRACA/review");
+    expect(qr).toHaveAttribute("target", "_blank");
+    expect(qr.querySelector("svg")).toBeInTheDocument();
+  }
+
+  it("aparece no cardápio", async () => {
+    const pagina = await CardapioPage({ params: params({ restaurante: "cantina-da-praca" }) });
+    render(await RestauranteLayout({ params: params({ restaurante: "cantina-da-praca" }), children: pagina }));
+    expect(screen.getByRole("navigation", { name: "Categorias" })).toBeInTheDocument();
+    conferirQr();
+  });
+
+  it("aparece na página do produto com modelo 3D (de onde se abre o AR)", async () => {
+    const pagina = await ProdutoPage({
+      params: params({ restaurante: "cantina-da-praca", produto: "prato-referencia-28cm" }),
+    });
+    render(await RestauranteLayout({ params: params({ restaurante: "cantina-da-praca" }), children: pagina }));
+    expect(document.querySelector('[data-slot="visualizador-3d"]')).toBeInTheDocument();
+    conferirQr();
+  });
+
+  it("aparece na página de produto não encontrado", async () => {
+    render(await RestauranteLayout({ params: params({ restaurante: "cantina-da-praca" }), children: <ProdutoNaoEncontrado /> }));
+    conferirQr();
+  });
+});
