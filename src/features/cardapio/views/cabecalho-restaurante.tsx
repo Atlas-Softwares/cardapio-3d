@@ -30,7 +30,9 @@ export function CabecalhoRestaurante({ cabecalho }: CabecalhoRestauranteProps) {
         <Link href={cabecalho.hrefCardapio} className="flex min-h-11 min-w-0 items-center gap-3 rounded-md">
           {/* Logo sempre visível no cabeçalho fixo: carrega já, sem esperar o lazy. */}
           <Image src={cabecalho.logo} alt="" width={40} height={40} loading="eager" className="size-10 shrink-0 rounded-md" />
-          <span className="truncate text-lg font-semibold">{cabecalho.nome}</span>
+          {/* Até 2 linhas antes de cortar: em 390 px "Restaurante Demonstração" não cabe
+              numa linha ao lado do QR. text-base cabe 2 linhas no cabeçalho de 72 px. */}
+          <span className="line-clamp-2 text-base leading-tight font-semibold break-words">{cabecalho.nome}</span>
         </Link>
         {cabecalho.avaliacao && <QrAvaliacao avaliacao={cabecalho.avaliacao} />}
       </div>
