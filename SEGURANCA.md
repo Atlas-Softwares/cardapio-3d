@@ -116,6 +116,15 @@ Severidade: 🔴 alta · 🟠 média · 🟡 baixa.
   - Exigir `LOGIN_IP_HEADER` em produção (ex.: `x-forwarded-for` na Vercel, `cf-connecting-ip` no Cloudflare) e falhar o boot ou registrar alerta se faltar.
   - Sem IP confiável, não aplicar o limite global de IP (manter só o limite por e-mail).
 
+## 11. 🟠 Plataforma, senha provisória e QR das mesas (deploy)
+
+- ✅ **Resolvido no código (`fix/seguranca-plataforma`, 679e3ee..3a66589):** ações da plataforma exigem o papel, ID inválido dá erro controlado, convites limitados (5/min por operador), senha provisória expira em 72 h (migration 0004), sessão só é emitida se a credencial verificada ainda vale, troca revoga todas as sessões, QR das mesas ignora cabeçalhos encaminhados em produção.
+- **Deploy deve:**
+  - Configurar `NEXT_PUBLIC_SITE_URL` com o domínio definitivo (o QR impresso usa esse endereço).
+  - Restringir o cabeçalho `Host` no ingress/CDN aos domínios do produto.
+  - Aplicar e conferir a migration 0004 num Postgres de homologação antes da produção.
+- **Produto:** definir a reemissão segura de credenciais provisórias expiradas (em andamento: `fix/reemitir-convite`).
+
 ## Itens do front (para a onda de segurança)
 
 - [x] **CSP + HSTS** (`fix/csp` f86a71a): sem origens externas; falta conferir com AR no aparelho.
