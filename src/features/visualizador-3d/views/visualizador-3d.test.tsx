@@ -88,6 +88,7 @@ describe("Visualizador3D", () => {
     const { elemento } = await montarVisualizador();
     const activateAR = permitirAr(elemento);
     fireEvent.load(elemento);
+    expect(screen.queryByRole("dialog", { hidden: true })).not.toBeInTheDocument();
     fireEvent.click(botaoMesa()!);
     expect(activateAR).not.toHaveBeenCalled();
 
