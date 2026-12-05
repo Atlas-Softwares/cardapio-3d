@@ -108,7 +108,7 @@ type PropsIndicadorEtapas = {
  */
 function IndicadorEtapas({ atual, testado, irPara }: PropsIndicadorEtapas) {
   return (
-    <ol aria-label="Etapas do produto" className="flex flex-wrap gap-x-5 gap-y-2">
+    <ol aria-label="Etapas do produto" className="grid grid-cols-2 gap-x-2 gap-y-2 sm:flex sm:flex-wrap sm:gap-x-5">
       {ETAPAS.map((rotulo, indice) => {
         const feita = indice === 3 ? testado : indice < atual;
         const marca = (
@@ -133,7 +133,7 @@ function IndicadorEtapas({ atual, testado, irPara }: PropsIndicadorEtapas) {
               onClick={() => irPara(indice)}
               aria-current={indice === atual ? "step" : undefined}
               aria-label={texto}
-              className="inline-flex min-h-toque cursor-pointer items-center gap-2 rounded-full pr-2 aria-[current=step]:font-semibold"
+              className="inline-flex min-h-toque cursor-pointer items-center gap-2 rounded-full pr-2 text-left aria-[current=step]:font-semibold"
             >
               {marca}
               {rotulo}
@@ -274,7 +274,7 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
 
       {aviso && <p role="status" className={classesPainel.mensagem}>{aviso}</p>}
 
-      <form ref={formulario} className="grid gap-5" onSubmit={salvar} noValidate>
+      <form ref={formulario} className="grid grid-cols-1 gap-5" onSubmit={salvar} noValidate>
         <fieldset ref={(elemento) => { paineis.current[0] = elemento; }} hidden={etapa !== 0} className={`${classesPainel.secao} ${classesPainel.formulario}`}>
           <legend className="sr-only">Foto e dados</legend>
           {etapa === 0 && <h3 ref={tituloEtapa} tabIndex={-1} className={`${classesPainel.subtitulo} mb-0 outline-none`}>Foto e dados</h3>}
@@ -346,10 +346,10 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
             publicado={Boolean(produto)} dimensoes={dimensoes} valor={modelo} onChange={setModelo} />}
         </fieldset>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className={etapa >= 2 ? "grid gap-3 sm:flex sm:flex-wrap sm:items-center sm:justify-between" : "flex flex-wrap items-center justify-between gap-3"}>
           {etapa > 0
             ? <button type="button" className={classesPainel.secundario} onClick={() => irPara(etapa - 1)}>
-                <ArrowLeft aria-hidden="true" className="size-5" />
+                <ArrowLeft aria-hidden="true" className="size-5 shrink-0" />
                 {["", "Voltar aos dados", "Voltar às medidas", "Voltar ao modelo 3D"][etapa]}
               </button>
             : <button type="button" className={classesPainel.secundario} disabled={salvando} onClick={concluir}>Fechar formulário</button>}
@@ -361,7 +361,7 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
               testarDepois.current = true;
               formulario.current?.requestSubmit();
             }}>
-              <Smartphone aria-hidden="true" className="size-5" />
+              <Smartphone aria-hidden="true" className="size-5 shrink-0" />
               Salvar e testar no celular
             </button>}
             {etapa < 2 && <button type="button" className={classesPainel.botao} onClick={() => irPara(etapa + 1)}>

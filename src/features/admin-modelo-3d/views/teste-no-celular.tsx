@@ -3,7 +3,7 @@
 // Etapa 4 do produto, "Testar no celular" (Figma 11:249; docs/DESIGN.md, seção 7):
 // os 3 passos, o QR da página pública, o aviso de HTTPS e a pergunta "O tamanho bateu
 // com o prato real?". Só o "Sim, bateu" marca o produto como "Testado no celular".
-import { Camera, Check, Ruler, ScanQrCode, X, type LucideIcon } from "lucide-react";
+import { Camera, Check, QrCode, Ruler, X, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useId, useState } from "react";
 
@@ -18,7 +18,7 @@ const slugPublico = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** Os 3 passos do teste físico. */
 const PASSOS: { Icone: LucideIcon; titulo: string; texto: string }[] = [
-  { Icone: ScanQrCode, titulo: "Abra o prato no celular", texto: "Aponte a câmera do celular para o QR ao lado." },
+  { Icone: QrCode, titulo: "Abra o prato no celular", texto: "Aponte a câmera do celular para o QR do produto." },
   { Icone: Camera, titulo: "Toque em “Ver na minha mesa”", texto: "Aponte para a mesa e coloque o prato virtual." },
   { Icone: Ruler, titulo: "Compare com o prato real", texto: "Ponha o prato de verdade ao lado. Eles devem ter o mesmo tamanho." },
 ];
@@ -58,18 +58,18 @@ export function TesteNoCelular(props: PropsTesteNoCelular) {
   const qr = useQrDoProduto(caminho);
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-      <div className="grid min-w-0 gap-5">
-        <section aria-labelledby={`${id}-passos`} className={`${css.secao} grid gap-4`}>
+    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <div className="grid min-w-0 grid-cols-1 gap-5">
+        <section aria-labelledby={`${id}-passos`} className={`${css.secao} grid gap-4 max-sm:p-4`}>
           <h3 id={`${id}-passos`} className="text-lg leading-6 font-semibold">Teste com um prato de verdade</h3>
           <p className="text-marca-texto-suave">Só o celular mostra se o prato aparece no tamanho certo na mesa. Leva 2 minutos.</p>
           <ol className="grid gap-4">
             {PASSOS.map(({ Icone, titulo, texto }, indice) => (
-              <li key={titulo} className="flex gap-3">
-                <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-controle bg-marca-superficie-2">
-                  <Icone className="size-5 text-marca-foco" />
+              <li key={titulo} className="flex items-start gap-3">
+                <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-controle bg-marca-superficie-2">
+                  <Icone className="size-5 shrink-0 text-marca-foco" />
                 </span>
-                <div>
+                <div className="min-w-0">
                   <p className="font-semibold">{indice + 1}. {titulo}</p>
                   <p className="text-sm text-marca-texto-suave">{texto}</p>
                 </div>
@@ -78,16 +78,16 @@ export function TesteNoCelular(props: PropsTesteNoCelular) {
           </ol>
         </section>
 
-        <section aria-labelledby={`${id}-pergunta`} className={`${css.secao} grid gap-4`}>
+        <section aria-labelledby={`${id}-pergunta`} className={`${css.secao} grid gap-4 max-sm:p-4`}>
           <h3 id={`${id}-pergunta`} className="text-lg leading-6 font-semibold">O tamanho bateu com o prato real?</h3>
           <div className={css.acoes}>
             <button type="button" className={css.botao}
               aria-pressed={resposta === "sim"} disabled={Boolean(motivo)} onClick={() => responder(true)}>
-              <Check aria-hidden="true" className="size-5" />Sim, bateu
+              <Check aria-hidden="true" className="size-5 shrink-0" />Sim, bateu
             </button>
             <button type="button" className={css.secundario} aria-pressed={resposta === "nao"}
               disabled={Boolean(motivo)} onClick={() => responder(false)}>
-              <X aria-hidden="true" className="size-5" />Não, ficou diferente
+              <X aria-hidden="true" className="size-5 shrink-0" />Não, ficou diferente
             </button>
           </div>
           <div role="status">
@@ -110,7 +110,7 @@ export function TesteNoCelular(props: PropsTesteNoCelular) {
         </section>
       </div>
 
-      <section aria-labelledby={`${id}-qr`} className={`${css.secao} grid justify-items-center gap-4 text-center`}>
+      <section aria-labelledby={`${id}-qr`} className={`${css.secao} grid grid-cols-1 justify-items-center gap-4 text-center max-sm:p-4`}>
         <h3 id={`${id}-qr`} className="justify-self-start text-lg leading-6 font-semibold">Abra no celular</h3>
         {qr ? (
           <>
@@ -118,7 +118,7 @@ export function TesteNoCelular(props: PropsTesteNoCelular) {
               <Image src={qr.imagem} alt="QR Code da página pública do produto" width={180} height={180} unoptimized
                 className="rounded-controle border border-marca-borda bg-white" />
             ) : <p role="status" className={css.mensagem}>QR Code indisponível. Abra o link do produto.</p>}
-            <p className="text-sm break-all text-marca-texto-suave">{semProtocolo(qr.url)}</p>
+            <p className="text-sm wrap-anywhere text-marca-texto-suave">{semProtocolo(qr.url)}</p>
             <a href={qr.url} target="_blank" rel="noopener noreferrer"
               className="inline-flex min-h-toque items-center font-semibold underline decoration-marca-foco underline-offset-4">
               Abrir página pública do produto<span className="sr-only"> (abre em nova aba)</span>
