@@ -26,7 +26,6 @@ const base: DadosPainel = {
 beforeEach(() => {
   localStorage.clear();
   vi.mocked(editarPainel).mockReset();
-  vi.spyOn(window, "confirm").mockReturnValue(true);
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -37,6 +36,12 @@ function EditorTeste({ dimensoes, valor, restauranteSlug, onChange }: PropsEdito
     posterUrl: `/modelos/${restauranteSlug}/foto-abacate.svg`,
     dimensoes, origem: "demonstrativo", validacaoEscala: "validada-arquivo", arHabilitado: false,
   })} data-modelo-url={valor?.glbUrl}>{valor ? "Modelo recebido" : "Anexar modelo"}</button>;
+}
+
+/** Responde ao diálogo de confirmação de exclusão aberto agora. */
+async function responderConfirmacao(botao: "Cancelar" | RegExp) {
+  const dialogo = await screen.findByRole("dialog");
+  fireEvent.click(within(dialogo).getByRole("button", { name: botao }));
 }
 
 describe("telas do painel", () => {
@@ -51,10 +56,14 @@ describe("telas do painel", () => {
     login.unmount();
 
     render(<PainelView base={base} EditorModelo3D={EditorTeste} />);
+    expect(screen.getByRole("main")).toHaveAttribute("data-marca", "painel");
+    // Produtos abre primeiro; a antiga "Identidade" agora é "Aparência do cardápio".
+    expect(screen.getByRole("button", { name: "Produtos" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Aparência do cardápio" }));
     for (const elemento of [
       screen.getByRole("main"), screen.getByRole("navigation", { name: "Seções do painel" }),
-      screen.getByRole("button", { name: "Identidade" }), screen.getByLabelText("Nome do restaurante"),
-      screen.getByRole("button", { name: "Salvar identidade" }),
+      screen.getByRole("button", { name: "Aparência do cardápio" }), screen.getByLabelText("Nome do restaurante"),
+      screen.getByRole("button", { name: "Salvar aparência" }),
     ]) {
       expect(elemento).toHaveAttribute("class", expect.stringMatching(/\S/));
     }
@@ -84,6 +93,7 @@ describe("telas do painel", () => {
     vi.mocked(editarPainel).mockResolvedValueOnce({ erro: "Informe um link HTTPS de avaliação do Google." })
       .mockResolvedValueOnce({ dados: { ...base, restaurante: { ...base.restaurante, nome: "Mesa Verde" } } });
     render(<PainelView base={base} />);
+    fireEvent.click(screen.getByRole("button", { name: "Aparência do cardápio" }));
     fireEvent.change(screen.getByLabelText("Nome do restaurante"), { target: { value: "Mesa Verde" } });
     expect(within(screen.getByRole("region", { name: "Prévia do cardápio" })).getByText("Mesa Verde")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Texto"), { target: { value: base.restaurante.tema.fundo } });
@@ -91,11 +101,11 @@ describe("telas do painel", () => {
     const link = screen.getByLabelText("Link de avaliação do Google");
     fireEvent.change(link, { target: { value: "http://g.page/r/exemplo/review" } });
     expect(screen.queryByRole("img", { name: "QR Code de avaliação" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Salvar identidade" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar aparência" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Informe um link HTTPS");
     fireEvent.change(link, { target: { value: "https://g.page/r/exemplo/review" } });
     expect(await screen.findByRole("img", { name: "QR Code de avaliação" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Salvar identidade" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar aparência" }));
     expect(await screen.findByRole("heading", { name: "Mesa Verde" })).toBeInTheDocument();
   });
 
@@ -132,10 +142,14 @@ describe("telas do painel", () => {
     fireEvent.change(nome, { target: { value: "Sobremesas" } });
     fireEvent.click(salvar);
     const excluir = await screen.findByRole("button", { name: "Excluir Sobremesas" });
-    vi.mocked(window.confirm).mockReturnValueOnce(false);
     fireEvent.click(excluir);
+    const dialogo = await screen.findByRole("dialog", { name: "Excluir a categoria “Sobremesas”?" });
+    expect(dialogo).toHaveAccessibleDescription("Ela sai do cardápio na hora. Não dá para desfazer.");
+    expect(within(dialogo).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    await responderConfirmacao("Cancelar");
     expect(editarPainel).toHaveBeenCalledTimes(3);
     fireEvent.click(excluir);
+    await responderConfirmacao(/Excluir categoria/);
     expect(await screen.findByText("Categoria excluída.")).toBeInTheDocument();
     expect(editarPainel).toHaveBeenLastCalledWith("demo", { tipo: "excluir-categoria", id: doces.id });
   });
@@ -153,30 +167,50 @@ describe("telas do painel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Produtos" }));
     fireEvent.click(screen.getByRole("button", { name: "Novo produto" }));
     expect(view.container.querySelector('[data-slot="editor-modelo-3d"]')).toBeInTheDocument();
-    const valores = [
-      ["Nome do produto", "Salada"], ["Descrição", "Salada da casa"], ["Preço (R$)", "12.90"],
-      ["Categoria", base.categorias[0].slug], ["Largura (cm)", "20"], ["Profundidade (cm)", "18"], ["Altura (cm)", "4.5"],
-    ];
-    for (const [rotulo, value] of valores) fireEvent.change(screen.getByLabelText(rotulo), { target: { value } });
+    // Etapa 1: foto e dados. O cadastro só avança com os campos preenchidos.
+    for (const [rotulo, value] of [
+      ["Nome do produto", "Salada"], ["Descrição", "Salada da casa"], ["Preço (R$)", "12.90"], ["Categoria", base.categorias[0].slug],
+    ]) fireEvent.change(screen.getByLabelText(rotulo), { target: { value } });
+    fireEvent.click(screen.getByRole("button", { name: /Continuar: medidas/ }));
+    expect(screen.getByRole("button", { name: "Foto e dados" })).toHaveAttribute("aria-current", "step");
     fireEvent.change(screen.getByLabelText("Foto de capa"), {
       target: { files: [new File(["arquivo de teste"], "capa.png", { type: "image/png" })] },
     });
+    fireEvent.click(screen.getByRole("button", { name: /Continuar: medidas/ }));
+    // Etapa 2: medidas; zero não passa.
+    expect(screen.getByRole("button", { name: "Medidas do prato" })).toHaveAttribute("aria-current", "step");
+    expect(screen.getByRole("button", { name: "Foto e dados (feita)" })).toBeInTheDocument();
+    for (const [rotulo, value] of [["Largura do prato (cm)", "20"], ["Profundidade (cm)", "18"], ["Altura (cm)", "4.5"]]) {
+      fireEvent.change(screen.getByLabelText(rotulo), { target: { value } });
+    }
+    fireEvent.click(screen.getByRole("button", { name: /Continuar: modelo 3D/ }));
+    // Etapa 3: o editor 3D, sem um segundo título "Modelo 3D" do formulário.
+    expect(screen.getByRole("button", { name: "Modelo 3D" })).toHaveAttribute("aria-current", "step");
+    expect(screen.queryByRole("heading", { name: "Modelo 3D" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Anexar modelo" }));
     fireEvent.click(screen.getByRole("button", { name: "Salvar produto" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Editar Salada" }));
+    expect(await screen.findByText("Revise a escala")).toBeInTheDocument();
+    expect(screen.getByText("1 precisa de atenção")).toBeInTheDocument();
+    expect(screen.getByText("Pratos · R$ 12,90")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Editar Salada" }));
     expect(editarPainel).toHaveBeenCalledWith("demo", expect.objectContaining({
       tipo: "produto", foto: expect.objectContaining({ name: "capa.png" }),
       modelo: expect.objectContaining({ glb: expect.objectContaining({ name: "modelo.glb" }) }),
     }));
-    expect(screen.getByText("Escala reprovada")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Salada" })).toHaveAttribute("src", "/arquivos/foto.webp");
+    expect(screen.getByLabelText("Altura (cm)")).toHaveValue(4.5);
+    fireEvent.click(screen.getByRole("button", { name: "Modelo 3D" }));
     expect(screen.getByRole("button", { name: "Modelo recebido" })).toHaveAttribute("data-modelo-url", "/arquivos/modelo.glb");
     expect(localStorage.getItem("cardapio3d:painel:v1:demo")).toBeNull();
-    expect(screen.getByLabelText("Altura (cm)")).toHaveValue(4.5);
-    expect(screen.getByRole("img", { name: "Salada" })).toHaveAttribute("src", "/arquivos/foto.webp");
-    vi.mocked(window.confirm).mockReturnValueOnce(false);
+    fireEvent.click(screen.getByRole("button", { name: "Voltar aos produtos" }));
     fireEvent.click(screen.getByRole("button", { name: "Excluir Salada" }));
+    expect(await screen.findByRole("dialog", { name: "Excluir “Salada”?" })).toHaveAccessibleDescription(
+      "Ele sai do cardápio na hora, junto com a foto e o modelo 3D. Não dá para desfazer.",
+    );
+    await responderConfirmacao("Cancelar");
     expect(editarPainel).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Excluir Salada" }));
+    await responderConfirmacao(/Excluir prato/);
     expect(await screen.findByText("Produto excluído.")).toBeInTheDocument();
   });
 });
