@@ -351,7 +351,7 @@ function renderClient(screen, moveFocus=true) {
     if (screen === 'product') details = photo + measurements();
     if (screen === 'loading') details = '<figure class="stage">' + progress + svg('dish') + '</figure>' + measurements();
     if (screen === 'ready') details = model + measurements();
-    if (screen === 'unavailable') details = model + '<div class="notice"><h3>Este celular não abre a câmera em 3D</h3><p class="small">Tudo bem: gire o prato aqui com o dedo e veja o tamanho real abaixo.</p></div>' + measurements();
+    if (screen === 'unavailable') details = model + '<div class="notice"><h3>Este aparelho não abre a câmera em 3D</h3><p class="small">Tudo bem: gire o prato aqui com o dedo e veja o tamanho real abaixo.</p></div>' + measurements();
     if (screen === 'camera-failed') details = model + '<div class="notice" role="alert"><h3>Não foi possível abrir a câmera</h3><p class="small">Gire o prato aqui com o dedo. Você pode tentar de novo depois.</p></div>' + measurements();
     if (screen === 'failed') details = photo + '<div class="notice error" role="alert"><h3>Não foi possível carregar o 3D</h3><p class="small">Pode ser a internet. A foto e as medidas continuam aqui.</p></div>' + navButton('Tentar de novo','retry','wide retry') + measurements();
     clientView.innerHTML = '<div class="stack"><div>' + navButton('← Cardápio','menu','plain') + '</div><div class="tight"><h1>' + chosen.name + '</h1>' + summary + '</div>' + details + '</div>';
