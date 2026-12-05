@@ -13,16 +13,17 @@ import { editarPainel } from "../../features/admin/services/acoes-painel";
 import { entrarNoPainel, sairDoPainel } from "../../features/admin/services/acoes-sessao";
 import { proxy } from "../../proxy";
 import { TEMA_PADRAO } from "../../features/cardapio/models/restaurante";
-import { interpretarChave } from "../armazenamento/local";
+import { zipArmazenado } from "../../test/zip-armazenado";
+import { armazenamento, interpretarChave } from "../armazenamento/local";
 import { arquivoPublicado } from "../armazenamento/publicacao";
-import { entrar } from "../auth/login";
+import { entrar, sair } from "../auth/login";
 import { criarSessao, encerrarSessao, lerSessao } from "../auth/sessao";
 import { COOKIE_SESSAO } from "../auth/sessao";
 import { gerarHashSenha, verificarSenha } from "../auth/senha";
 import { fecharBanco, obterBanco } from "../db/cliente";
 import { categorias, membros, modelos3d, produtos, restaurantes, sessoes, usuarios } from "../db/schema";
 import { listarCategorias, listarProdutos, listarRestaurantes, obterProduto, obterRestaurante } from "./cardapio";
-import { confirmarEscalaNoAparelho, definirAr, lerPainel, salvarCategoria, salvarIdentidade, salvarModelo, salvarProduto } from "./painel";
+import { confirmarEscalaNoAparelho, definirAr, excluirCategoria, excluirProduto, lerPainel, salvarCategoria, salvarIdentidade, salvarModelo, salvarProduto } from "./painel";
 
 const cookie = vi.hoisted(() => ({
   valor: undefined as string | undefined,
@@ -275,5 +276,110 @@ describe("cardápio público", () => {
     await expect(obterProduto("casa-a", "rascunho")).resolves.toBeNull();
     await expect(obterProduto("casa-a", "categoria-oculta")).resolves.toBeNull();
     await expect(obterProduto("casa-b", "prato")).resolves.toBeNull();
+  });
+});
+
+const idAusente = "00000000-0000-4000-8000-000000000000";
+const medidasPrato = { larguraCm: 28, profundidadeCm: 28, alturaCm: 2.5 };
+
+/** Cria uma entrada de produto independente dos casos de leitura existentes. */
+function produtoEditavel(slug: string) {
+  return { categoriaId: categoriaA, slug, nome: slug, descricao: "", precoCentavos: 150, fotoUrl: "/foto.png" };
+}
+
+/** Lê o GLB já calibrado usado na demonstração. */
+async function arquivoPrato() {
+  return new File([Uint8Array.from(await readFile("public/modelos/demo/prato-teste-28cm.glb"))], "prato.glb");
+}
+
+describe("operações do cadastro", () => {
+  it("cria, edita e exclui categoria e produto, tornando o produto invisível após a exclusão", async () => {
+    await criarSessao(adminA);
+    await expect(salvarCategoria("casa-a", { nome: "Falha", slug: "SLUG ILEGAL" })).rejects.toThrow("Slug");
+    const categoria = await salvarCategoria("casa-a", { nome: "Nova", slug: "nova", publicado: true });
+    await expect(salvarCategoria("casa-a", { nome: "Editada", slug: "nova" }, categoria.id))
+      .resolves.toMatchObject({ nome: "Editada" });
+    await expect(excluirCategoria("casa-a", idAusente)).rejects.toThrow("Categoria");
+    const entrada = { ...produtoEditavel("prato-novo"), categoriaId: categoria.id, publicado: true, fotoUrl: "https://fotos.example/prato.png" };
+    await expect(salvarProduto("casa-a", { ...entrada, precoCentavos: -1 })).rejects.toThrow("Preço");
+    await expect(salvarProduto("casa-a", { ...entrada, precoCentavos: 1.5 })).rejects.toThrow("Preço");
+    await expect(salvarProduto("casa-a", { ...entrada, dimensoes: { ...medidasPrato, alturaCm: 0 } })).rejects.toThrow("medidas");
+    for (const fotoUrl of ["/foto com espaço.png", "http://fotos.example/prato.png", "https://u@fotos.example/prato.png", "https://:s@fotos.example/prato.png"]) {
+      await expect(salvarProduto("casa-a", { ...entrada, fotoUrl })).rejects.toThrow("imagem");
+    }
+    await expect(salvarProduto("casa-a", entrada, idAusente)).rejects.toThrow("Produto");
+    const produto = await salvarProduto("casa-a", entrada);
+    await salvarProduto("casa-a", { ...entrada, dimensoes: medidasPrato }, produto.id);
+    await expect(obterProduto("casa-a", entrada.slug)).resolves.toMatchObject({ id: produto.id, foto: { url: entrada.fotoUrl } });
+    await expect(excluirProduto("casa-a", idAusente)).rejects.toThrow("Produto");
+    await excluirProduto("casa-a", produto.id);
+    await excluirCategoria("casa-a", categoria.id);
+    await expect(obterProduto("casa-a", entrada.slug)).resolves.toBeNull();
+    expect(updateTag).toHaveBeenCalledWith("restaurante:casa-a");
+  });
+
+  it("substitui a sessão usando cookie Secure em produção e encaminha a ação de logout", async () => {
+    await expect(entrar("a".repeat(255), senha)).rejects.toThrow(/credenciais/i);
+    await expect(entrar("teste@casa-a.test", "s".repeat(1025))).rejects.toThrow(/credenciais/i);
+    await criarSessao(adminA);
+    const anterior = cookie.valor;
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      await criarSessao(adminA);
+      const novo = cookie.valor;
+      expect(novo).not.toBe(anterior);
+      expect(cookie.set).toHaveBeenLastCalledWith("cardapio_sessao", novo, expect.objectContaining({ secure: true }));
+      cookie.valor = anterior;
+      await expect(lerSessao()).resolves.toBeNull();
+      cookie.valor = novo;
+      await sair();
+      expect(cookie.valor).toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("valida o upload e só habilita AR com USDZ após confirmação explícita", async () => {
+    await criarSessao(adminA);
+    const produto = await salvarProduto("casa-a", { ...produtoEditavel("com-usdz"), publicado: true });
+    const entrada = { glb: await arquivoPrato(), origem: "modelagem" as const, arHabilitado: true, posterUrl: "/foto.png" };
+    await expect(salvarModelo("casa-a", idAusente, entrada)).rejects.toThrow("Produto");
+    await expect(salvarModelo("casa-a", produto.id, entrada)).rejects.toThrow("medidas");
+    await expect(confirmarEscalaNoAparelho("casa-a", produto.id)).rejects.toThrow("sem modelo");
+    await salvarProduto("casa-a", { ...produtoEditavel("com-usdz"), dimensoes: medidasPrato }, produto.id);
+    const grande = new File([new Uint8Array(15_000_001)], "grande.usdz");
+    await expect(salvarModelo("casa-a", produto.id, { ...entrada, usdz: grande })).rejects.toThrow("15 MB");
+    const usdz = new File([zipArmazenado("prato.usda").bytes], "prato.usdz");
+    await expect(salvarModelo("casa-a", produto.id, { ...entrada, usdz })).rejects.toThrow("escala conferida");
+    await salvarModelo("casa-a", produto.id, { ...entrada, usdz, arHabilitado: false, credito: "Equipe" });
+    await expect(definirAr("casa-a", produto.id, true)).rejects.toThrow("utilizável");
+    const salvo = await obterProduto("casa-a", produto.slug);
+    expect(salvo?.modelo).toMatchObject({ validacaoEscala: "pendente", arHabilitado: false, credito: "Equipe" });
+    const chave = salvo!.modelo!.usdzUrl!.slice("/arquivos/".length);
+    await expect(arquivoPublicado(chave)).resolves.toMatchObject({ extensao: "usdz" });
+    await confirmarEscalaNoAparelho("casa-a", produto.id);
+    await definirAr("casa-a", produto.id, true);
+    await definirAr("casa-a", produto.id, false);
+    await salvarProduto("casa-a", { ...produtoEditavel("com-usdz"), dimensoes: { ...medidasPrato, alturaCm: 2.52 } }, produto.id);
+    await expect(obterProduto("casa-a", produto.slug)).resolves.toMatchObject({ modelo: { validacaoEscala: "pendente" } });
+    await salvarProduto("casa-a", { ...produtoEditavel("com-usdz"), dimensoes: { ...medidasPrato, alturaCm: 4 } }, produto.id);
+    await expect(confirmarEscalaNoAparelho("casa-a", produto.id)).rejects.toThrow("compatível");
+    await salvarProduto("casa-a", { ...produtoEditavel("com-usdz"), dimensoes: null }, produto.id);
+    await expect(confirmarEscalaNoAparelho("casa-a", produto.id)).rejects.toThrow("sem modelo");
+    await excluirProduto("casa-a", produto.id);
+    await expect(arquivoPublicado(chave)).resolves.toBeNull();
+  });
+
+  it("publica apenas a imagem referenciada e recusa chaves fora do armazenamento", async () => {
+    await criarSessao(adminA);
+    const produto = await salvarProduto("casa-a", { ...produtoEditavel("com-foto"), publicado: true });
+    const chave = await armazenamento.salvar(restauranteA, produto.id, "png", Uint8Array.of(1, 2, 3));
+    await expect(arquivoPublicado(chave)).resolves.toBeNull();
+    await salvarProduto("casa-a", { ...produtoEditavel("com-foto"), fotoUrl: armazenamento.url(chave) }, produto.id);
+    await expect(arquivoPublicado(chave)).resolves.toMatchObject({ extensao: "png" });
+    await expect(arquivoPublicado("arquivo-fora-do-catalogo")).resolves.toBeNull();
+    expect(() => armazenamento.url("fora")).toThrow("Chave");
+    expect(() => armazenamento.ler("fora")).toThrow("Chave");
+    await excluirProduto("casa-a", produto.id);
   });
 });
