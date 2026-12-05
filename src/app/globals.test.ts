@@ -38,4 +38,24 @@ describe("globals.css", () => {
     expect(razaoDeContraste("#1d4f8a", TEMA_PADRAO.fundo)).toBeGreaterThanOrEqual(3);
     expect(CSS).toMatch(/\[data-marca="painel"\][^}]*--marca-primaria: #1d4f8a;/);
   });
+
+  it("declara durações de 120 a 300 ms e curvas distintas de entrada e saída", () => {
+    for (const [nome, duracao] of [["rapida", 120], ["media", 200], ["lenta", 280]]) {
+      expect(CSS).toContain(`--duracao-${nome}: ${duracao}ms;`);
+    }
+    const entrada = CSS.match(/--ease-entrada: ([^;]+);/)?.[1];
+    const saida = CSS.match(/--ease-saida: ([^;]+);/)?.[1];
+    expect(entrada).toMatch(/^cubic-bezier/);
+    expect(saida).toMatch(/^cubic-bezier/);
+    expect(entrada).not.toBe(saida);
+  });
+
+  it("respeita movimento reduzido nas capturas, libera os cliques e permite saída discreta dos diálogos", () => {
+    const reduzido = CSS.split("@media (prefers-reduced-motion: reduce)")[1];
+    expect(reduzido).toMatch(/::view-transition-group\(\*\)[\s\S]*::view-transition-image-pair\(\*\)[\s\S]*::view-transition-old\(\*\)[\s\S]*::view-transition-new\(\*\)\s*\{\s*animation: none !important;/);
+    expect(CSS).toMatch(/::view-transition\s*\{\s*pointer-events: none;/);
+    expect(CSS).toContain("@starting-style");
+    expect(CSS).toContain("overlay var(--duracao-rapida) allow-discrete");
+    expect(CSS).toContain("display var(--duracao-rapida) allow-discrete");
+  });
 });

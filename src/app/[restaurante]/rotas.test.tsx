@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { obterBanco } from "@/server/db/cliente";
@@ -22,6 +22,7 @@ vi.mock("next/navigation", () => ({
   }),
   // Usado pela tela de produto não encontrado para voltar ao cardápio.
   useParams: () => ({ restaurante: "demo" }),
+  usePathname: () => "/demo/prato-referencia-28cm",
 }));
 
 /** Params no formato do Next 16 (Promise). */
@@ -42,6 +43,7 @@ describe("layout /[restaurante]", () => {
     expect(screen.getByRole("link", { name: "Restaurante Demonstração" })).toHaveAttribute("href", "/demo");
     const qr = screen.getByRole("button", { name: "Avalie no Google" });
     expect(qr.querySelector("svg")).toBeInTheDocument();
+    fireEvent.click(qr);
     const link = screen.getByRole("link", { name: /Abrir avaliação no Google/, hidden: true });
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
@@ -98,7 +100,7 @@ describe("página /[restaurante]/[produto]", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Abacate (modelo demonstrativo)" })).toBeInTheDocument();
     expect(document.querySelector('[data-slot="visualizador-3d"]')).toHaveAttribute("data-glb", "/modelos/demo/abacate.glb");
     expect(screen.getByText("Tamanho real do prato")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Voltar ao cardápio" })).toHaveAttribute("href", "/demo#categoria-entradas");
+    expect(screen.getByRole("link", { name: "Voltar ao cardápio" })).toHaveAttribute("href", "/demo#produto-abacate-demonstrativo");
   });
 
   it("produto sem modelo mostra só a foto", async () => {
@@ -176,6 +178,7 @@ describe("QR de avaliação em todas as telas do restaurante (ESCOPO item 7)", (
     expect(cabecalho.className).toMatch(/\btop-0\b/);
     const qr = within(cabecalho).getByRole("button", { name: "Avalie no Google" });
     expect(qr.querySelector("svg")).toBeInTheDocument();
+    fireEvent.click(qr);
     const link = within(cabecalho).getByRole("link", { name: /Abrir avaliação no Google/, hidden: true });
     expect(link).toHaveAttribute("href", "https://g.page/r/EXEMPLO-CANTINA-DA-PRACA/review");
     expect(link).toHaveAttribute("target", "_blank");

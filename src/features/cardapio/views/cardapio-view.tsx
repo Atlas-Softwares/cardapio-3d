@@ -2,6 +2,7 @@
 // navegação por categorias e cards).
 import type { SecaoCardapioViewModel } from "../view-models/cardapio-view-model";
 import { CardapioInterativo } from "./cardapio-interativo";
+import { TransicaoCardapio } from "./transicoes-cardapio";
 
 /** Props da página do cardápio. */
 type CardapioViewProps = {
@@ -13,7 +14,7 @@ type CardapioViewProps = {
 
 /** Cardápio pensado para o celular; sem produtos, mostra um aviso no lugar da lista. */
 export function CardapioView({ nomeRestaurante, secoes }: CardapioViewProps) {
-  return (
+  const conteudo = (
     <main className="mx-auto max-w-3xl pb-10">
       <h1 className="sr-only">Cardápio — {nomeRestaurante}</h1>
       {secoes.length === 0 ? (
@@ -23,4 +24,5 @@ export function CardapioView({ nomeRestaurante, secoes }: CardapioViewProps) {
       )}
     </main>
   );
+  return <TransicaoCardapio>{conteudo}</TransicaoCardapio>;
 }

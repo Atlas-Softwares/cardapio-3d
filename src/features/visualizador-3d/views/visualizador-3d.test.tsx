@@ -47,6 +47,24 @@ describe("Visualizador3D", () => {
     expect(screen.getByText("Abre a câmera e mostra o prato no tamanho real")).toBeInTheDocument();
   });
 
+  it("antecipa o GLB público só após intenção no botão, sem montar o visualizador", () => {
+    vi.useFakeTimers();
+    const { container } = render(<Visualizador3D modelo={modelo} nome={nome} barraFixa />);
+    const girar = screen.getByRole("button", { name: "Girar em 3D" });
+    /** Encontra o preload do modelo disparado pelo botão. */
+    const preloadGlb = () => document.head.querySelector(`link[rel="preload"][as="fetch"][href="${modelo.glbUrl}"]`);
+    expect(preloadGlb()).toBeNull();
+    fireEvent.pointerEnter(girar);
+    fireEvent.pointerLeave(girar);
+    act(() => vi.advanceTimersByTime(180));
+    expect(preloadGlb()).toBeNull();
+    fireEvent.pointerEnter(girar);
+    act(() => vi.advanceTimersByTime(180));
+    expect(preloadGlb()).toHaveAttribute("crossorigin", "");
+    expect(container.querySelector("model-viewer")).toBeNull();
+    preloadGlb()?.remove();
+  });
+
   it("usa a descrição da capa como texto alternativo quando informada", () => {
     render(<Visualizador3D modelo={modelo} nome={nome} descricaoCapa="Foto do abacate" />);
     expect(screen.getByRole("img", { name: "Foto do abacate" })).toBeInTheDocument();
@@ -73,7 +91,8 @@ describe("Visualizador3D", () => {
     fireEvent.click(botaoMesa()!);
     expect(activateAR).not.toHaveBeenCalled();
 
-    const folha = screen.getByRole("dialog", { name: "Ver o prato na sua mesa" }) as HTMLDialogElement;
+    const folha = await screen.findByRole<HTMLDialogElement>("dialog", { name: "Ver o prato na sua mesa" });
+    expect(folha).toHaveClass("movimento-dialogo", "movimento-folha");
     expect(folha.open).toBe(true);
     expect(folha).toHaveFocus();
     expect(within(folha).getByText("1. Permita a câmera")).toBeInTheDocument();
@@ -91,7 +110,7 @@ describe("Visualizador3D", () => {
     permitirAr(elemento);
     fireEvent.load(elemento);
     fireEvent.click(botaoMesa()!);
-    const folha = screen.getByRole("dialog", { name: "Ver o prato na sua mesa" }) as HTMLDialogElement;
+    const folha = await screen.findByRole<HTMLDialogElement>("dialog", { name: "Ver o prato na sua mesa" });
     fireEvent.click(within(folha).getByRole("button", { name: "Agora não" }));
     expect(folha.open).toBe(false);
     expect(botaoMesa()).toHaveFocus();
@@ -122,7 +141,7 @@ describe("Visualizador3D", () => {
     fireEvent.click(botaoMesa()!);
     const elemento = container.querySelector("model-viewer")!;
     expect(elemento).toBeInTheDocument();
-    const folha = screen.getByRole("dialog", { hidden: true }) as HTMLDialogElement;
+    const folha = await screen.findByRole<HTMLDialogElement>("dialog", { name: "Ver o prato na sua mesa" });
     expect(folha.open).toBe(true);
     expect(within(folha).getByRole("button", { name: /Preparando o prato em 3D… 0%/ })).toBeDisabled();
     await waitFor(() => expect(elemento).toHaveAttribute("src", modelo.glbUrl));
@@ -196,7 +215,7 @@ describe("Visualizador3D", () => {
   it("folha aberta e o aparelho sem AR: a folha fecha e o foco vai para o palco, descrito pelo aviso", async () => {
     const { container } = render(<Visualizador3D modelo={modelo} nome={nome} />);
     fireEvent.click(botaoMesa()!);
-    const folha = screen.getByRole("dialog", { hidden: true }) as HTMLDialogElement;
+    const folha = await screen.findByRole<HTMLDialogElement>("dialog", { name: "Ver o prato na sua mesa" });
     expect(folha.open).toBe(true);
     const elemento = container.querySelector("model-viewer")!;
     await waitFor(() => expect(elemento).toHaveAttribute("src", modelo.glbUrl));

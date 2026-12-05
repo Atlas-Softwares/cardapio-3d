@@ -27,7 +27,7 @@ const CLASSES = {
 export function AvisoVisualizador({ tipo, titulo, texto, id }: AvisoVisualizadorProps) {
   const Icone = tipo === "erro" ? CircleAlert : Info;
   return (
-    <div id={id} role={tipo === "erro" ? "alert" : "status"} className={`flex gap-3 rounded-cartao p-4 ${CLASSES[tipo].caixa}`}>
+    <div id={id} role={tipo === "erro" ? "alert" : "status"} className={`movimento-aparecer flex gap-3 rounded-cartao p-4 ${CLASSES[tipo].caixa}`}>
       <Icone aria-hidden="true" className={`mt-0.5 size-5 shrink-0 ${CLASSES[tipo].icone}`} />
       <div className="flex flex-col gap-1">
         <p className="font-semibold">{titulo}</p>

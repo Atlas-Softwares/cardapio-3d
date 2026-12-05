@@ -106,6 +106,135 @@ body {
   color: var(--marca-texto);
 }
 
+@theme static {
+  --duracao-rapida: 120ms;
+  --duracao-media: 200ms;
+  --duracao-lenta: 280ms;
+  --ease-saida: cubic-bezier(0.2, 0.75, 0.25, 1);
+  --ease-entrada: cubic-bezier(0.45, 0, 0.75, 0.35);
+}
+
+@keyframes movimento-opacidade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes movimento-vertical {
+  from { opacity: 0; translate: 0 var(--deslocamento-vertical, 0.5rem); }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes movimento-rota {
+  from { opacity: 0; translate: var(--deslocamento-rota) 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(root) { animation: none; }
+::view-transition-old(root) { display: none; }
+::view-transition-new(root) { animation: none; }
+::view-transition-group(cabecalho-cardapio) { animation: none; z-index: 2; }
+::view-transition-old(cabecalho-cardapio) { display: none; }
+::view-transition-new(cabecalho-cardapio) { animation: none; }
+
+::view-transition-group(.foto-produto),
+::view-transition-old(.foto-produto),
+::view-transition-new(.foto-produto) {
+  animation-duration: var(--duracao-lenta);
+  animation-timing-function: var(--ease-saida);
+}
+
+::view-transition-group(.foto-produto) { z-index: 1; }
+
+::view-transition-old(.abrir-produto),
+::view-transition-new(.voltar-cardapio) { --deslocamento-rota: -1rem; }
+
+::view-transition-new(.abrir-produto),
+::view-transition-old(.voltar-cardapio) { --deslocamento-rota: 1rem; }
+
+::view-transition-old(.abrir-produto),
+::view-transition-old(.voltar-cardapio) {
+  animation: movimento-rota var(--duracao-rapida) var(--ease-saida) both reverse;
+}
+
+::view-transition-new(.abrir-produto),
+::view-transition-new(.voltar-cardapio) {
+  animation: movimento-rota var(--duracao-media) var(--ease-saida) both;
+}
+
+::view-transition-group(.abrir-produto),
+::view-transition-group(.voltar-cardapio),
+::view-transition-group(.revelar-conteudo),
+::view-transition-group(.recolher-esqueleto),
+::view-transition-group(.linha-painel) { animation-duration: var(--duracao-media); }
+
+::view-transition-new(.revelar-conteudo) {
+  animation: movimento-opacidade var(--duracao-media) var(--ease-saida) both;
+}
+
+::view-transition-old(.recolher-esqueleto),
+::view-transition-old(.linha-painel) {
+  animation: movimento-opacidade var(--duracao-rapida) var(--ease-saida) both reverse;
+}
+
+::view-transition-new(.linha-painel) {
+  animation: movimento-opacidade var(--duracao-media) var(--ease-saida) both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .movimento-pressionar {
+    transition: scale var(--duracao-rapida) var(--ease-saida);
+  }
+
+  .movimento-pressionar:active:not(:disabled) { scale: 0.98; }
+  .movimento-aparecer { animation: movimento-opacidade var(--duracao-rapida) var(--ease-saida) backwards; }
+  .movimento-subir { animation: movimento-vertical var(--duracao-media) var(--ease-saida) backwards; }
+
+  .indicador-categoria {
+    transition: translate var(--duracao-media) var(--ease-saida), width var(--duracao-media) var(--ease-saida);
+  }
+
+  dialog.movimento-dialogo {
+    opacity: 0;
+    translate: 0 var(--deslocamento-dialogo, 0.5rem);
+    transition: opacity var(--duracao-rapida) var(--ease-entrada),
+      translate var(--duracao-rapida) var(--ease-entrada);
+    transition: opacity var(--duracao-rapida) var(--ease-entrada),
+      translate var(--duracao-rapida) var(--ease-entrada),
+      display var(--duracao-rapida) allow-discrete,
+      overlay var(--duracao-rapida) allow-discrete;
+  }
+
+  dialog.movimento-folha { --deslocamento-dialogo: 1rem; }
+
+  dialog.movimento-dialogo[open] {
+    opacity: 1;
+    translate: 0 0;
+    transition-duration: var(--duracao-media);
+    transition-timing-function: var(--ease-saida);
+  }
+
+  dialog.movimento-dialogo::backdrop {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duracao-rapida) var(--ease-entrada);
+    transition: opacity var(--duracao-rapida) var(--ease-entrada),
+      display var(--duracao-rapida) allow-discrete,
+      overlay var(--duracao-rapida) allow-discrete;
+  }
+
+  dialog.movimento-dialogo[open]::backdrop { opacity: 1; pointer-events: auto; }
+  dialog.movimento-dialogo:not([open]) { pointer-events: none; }
+
+  @starting-style {
+    dialog.movimento-dialogo[open] { opacity: 0; translate: 0 var(--deslocamento-dialogo, 0.5rem); }
+    dialog.movimento-dialogo[open]::backdrop { opacity: 0; }
+  }
+}
+
 /* Quem prefere menos movimento não vê animações nem transições. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -115,5 +244,12 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-image-pair(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

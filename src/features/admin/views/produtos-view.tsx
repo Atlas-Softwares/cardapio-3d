@@ -5,7 +5,7 @@
 // Modelo 3D → Testar no celular), com confirmação antes de excluir.
 import { ArrowLeft, ArrowRight, Check, Plus, Smartphone, Trash2 } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useRef, useState, type ComponentType, type FormEvent } from "react";
+import { useCallback, useDeferredValue, useEffect, useRef, useState, ViewTransition, type ComponentType, type FormEvent } from "react";
 
 import { consultarArquivo } from "@/features/admin-modelo-3d/services/arquivos-sessao";
 import type { Categoria } from "@/features/cardapio/models/categoria";
@@ -14,10 +14,10 @@ import type { DimensoesFisicas, Modelo3D } from "@/shared/types/modelo-3d";
 
 import { slugDoNome, type ProdutoPainel } from "../models/painel";
 import { resumoDasSituacoes, situacaoDoProduto } from "../models/situacao-produto";
-import { useConfirmacao } from "../view-models/use-confirmacao";
+import { DialogoConfirmacao, useConfirmacao } from "../view-models/use-confirmacao";
 import { usePainel } from "../view-models/painel-store";
+import type { RascunhoProduto } from "../view-models/use-rascunho-produto";
 import { classesPainel } from "./classes-painel";
-import { DialogoConfirmacao } from "./dialogo-confirmacao";
 import { SeloSituacao } from "./selo-situacao";
 
 /** Contrato do editor encaixado na seção de modelo 3D. */
@@ -46,6 +46,8 @@ export type PropsTesteModeloPainel = Omit<PropsEditorModeloPainel, "posterUrl" |
 
 /** Entradas de composição da tela de produtos. */
 type PropsProdutos = {
+  /** Proteção de alterações ainda não gravadas na ficha. */
+  rascunho: RascunhoProduto;
   /** Editor opcional a ser montado no slot 3D (etapa 3). */
   EditorModelo3D?: ComponentType<PropsEditorModeloPainel>;
   /** Teste no celular opcional, montado na etapa 4. */
@@ -146,7 +148,7 @@ function IndicadorEtapas({ atual, testado, irPara }: PropsIndicadorEtapas) {
 }
 
 /** Exibe e edita um produto em etapas, mantendo o rascunho do modelo 3D junto ao formulário. */
-function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3D, TesteModelo3D, etapaInicial = 0, aviso }: PropsFormulario) {
+function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3D, TesteModelo3D, etapaInicial = 0, aviso, rascunho }: PropsFormulario) {
   const { dados, editar, carregarImagem, salvando } = usePainel();
   const [nome, setNome] = useState(produto?.nome ?? "");
   const [dimensoes, setDimensoes] = useState(produto?.dimensoes ?? medidasVazias);
@@ -155,6 +157,13 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
   const [modelo, setModelo] = useState(produto?.modelo);
   const [erro, setErro] = useState<string>();
   const [etapa, setEtapa] = useState(etapaInicial);
+  const [editorVisitado, setEditorVisitado] = useState(etapaInicial === 2);
+  const { marcarAlterado } = rascunho;
+  /** Registra mudanças do editor que não passam pelos campos HTML da ficha. */
+  const alterarModelo = useCallback((novo?: Modelo3D) => {
+    marcarAlterado();
+    setModelo(novo);
+  }, [marcarAlterado]);
   const formulario = useRef<HTMLFormElement>(null);
   const testarDepois = useRef(false);
   const titulo = useRef<HTMLHeadingElement>(null);
@@ -204,6 +213,7 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
         return;
       }
     }
+    if (destino === 2) setEditorVisitado(true);
     setEtapa(destino);
   }
 
@@ -285,7 +295,7 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
 
       {aviso && <p role="status" className={classesPainel.mensagem}>{aviso}</p>}
 
-      <form ref={formulario} className="grid grid-cols-1 gap-5" onSubmit={salvar} noValidate>
+      <form ref={formulario} className="grid grid-cols-1 gap-5" onSubmit={salvar} onChangeCapture={marcarAlterado} noValidate>
         <fieldset ref={(elemento) => { paineis.current[0] = elemento; }} hidden={etapa !== 0} className={`${classesPainel.secao} ${classesPainel.formulario}`}>
           <legend className="sr-only">Foto e dados</legend>
           {etapa === 0 && <h3 ref={(elemento) => { tituloEtapa.current = elemento; }} tabIndex={-1} className={`${classesPainel.subtitulo} mb-0 outline-none`}>Foto e dados</h3>}
@@ -349,9 +359,9 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
         <fieldset ref={(elemento) => { paineis.current[2] = elemento; }} hidden={etapa !== 2} className="min-w-0">
           <legend className="sr-only">Modelo 3D</legend>
           {etapa === 2 && <p ref={(elemento) => { tituloEtapa.current = elemento; }} tabIndex={-1} className="sr-only">Etapa 3 de 4: modelo 3D</p>}
-          <div data-slot="editor-modelo-3d">{EditorModelo3D &&
+          <div data-slot="editor-modelo-3d">{editorVisitado && EditorModelo3D &&
             <EditorModelo3D restauranteSlug={restauranteSlug} produtoSlug={produtoSlug} posterUrl={foto?.url}
-              dimensoes={dimensoes} valor={modelo} onChange={setModelo} aoCorrigirMedidas={() => irPara(1)} />}
+              dimensoes={dimensoes} valor={modelo} onChange={alterarModelo} aoCorrigirMedidas={() => irPara(1)} />}
           </div>
         </fieldset>
 
@@ -360,7 +370,7 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
           {etapa === 3 && <p ref={(elemento) => { tituloEtapa.current = elemento; }} tabIndex={-1} className="sr-only">Etapa 4 de 4: testar no celular</p>}
           {/* Montado só nesta etapa: o QR é gerado quando a pessoa chega ao teste. */}
           {etapa === 3 && TesteModelo3D && <TesteModelo3D restauranteSlug={restauranteSlug} produtoSlug={produtoSlug}
-            publicado={Boolean(produto)} dimensoes={dimensoes} valor={modelo} onChange={setModelo} />}
+            publicado={Boolean(produto)} dimensoes={dimensoes} valor={modelo} onChange={alterarModelo} />}
         </fieldset>
 
         <div className={etapa >= 2 ? "grid gap-3 sm:flex sm:flex-wrap sm:items-center sm:justify-between" : "flex flex-wrap items-center justify-between gap-3"}>
@@ -394,14 +404,17 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
 }
 
 /** Lista os produtos com a situação e abre o cadastro para inclusão ou edição. */
-export function ProdutosView({ EditorModelo3D, TesteModelo3D }: PropsProdutos) {
+export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho }: PropsProdutos) {
   const { dados, editar, salvando } = usePainel();
+  // A atualização visual pode ser interrompida. Os dados e as operações continuam usando o cadastro atual.
+  const linhas = useDeferredValue(dados.produtos);
+  const produtosAtuais = new Set(dados.produtos.map(({ id }) => id));
   const [selecionado, setSelecionado] = useState<string>();
   const [adicionando, setAdicionando] = useState(false);
   const [mensagem, setMensagem] = useState<{ texto: string; erro?: boolean }>();
   // Produto salvo por "Salvar e testar no celular": reabre na etapa 4 com a versão do servidor.
   const [testar, setTestar] = useState<{ slug: string; vez: number }>();
-  const { pedido, confirmar, responder } = useConfirmacao();
+  const { pedido, solicitado, confirmar, responder } = useConfirmacao();
   const produto = dados.produtos.find(({ id }) => id === selecionado) ??
     (testar ? dados.produtos.find(({ slug }) => slug === testar.slug) : undefined);
   const abrindoTeste = Boolean(testar && produto?.slug === testar.slug);
@@ -420,6 +433,7 @@ export function ProdutosView({ EditorModelo3D, TesteModelo3D }: PropsProdutos) {
 
   /** Fecha o formulário ativo. */
   function fechar() {
+    rascunho.limparRascunho();
     voltarFoco.current = formularioAberto;
     setSelecionado(undefined);
     setAdicionando(false);
@@ -450,7 +464,8 @@ export function ProdutosView({ EditorModelo3D, TesteModelo3D }: PropsProdutos) {
 
   if (produto || adicionando) {
     return <FormularioProduto key={produto ? `${produto.id}:${abrindoTeste ? testar?.vez : 0}` : "novo"} produto={produto}
-      categorias={dados.categorias} EditorModelo3D={EditorModelo3D} TesteModelo3D={TesteModelo3D} concluir={fechar}
+      categorias={dados.categorias} EditorModelo3D={EditorModelo3D} TesteModelo3D={TesteModelo3D} rascunho={rascunho}
+      concluir={() => { if (rascunho.podeSair()) fechar(); }}
       etapaInicial={abrindoTeste ? 3 : 0} aviso={abrindoTeste ? "Produto salvo. Agora teste no celular." : undefined}
       salvo={salvo} />;
   }
@@ -471,9 +486,10 @@ export function ProdutosView({ EditorModelo3D, TesteModelo3D }: PropsProdutos) {
     <p role="alert" className={mensagem?.erro ? classesPainel.erro : "sr-only"}>{mensagem?.erro ? mensagem.texto : ""}</p>
     <p role="status" className={mensagem && !mensagem.erro ? classesPainel.mensagem : "sr-only"}>{!mensagem?.erro ? mensagem?.texto : ""}</p>
     <div className={`${classesPainel.secao} py-2 sm:py-2`}>
-      {dados.produtos.length === 0 ? <p className="py-4">Nenhum produto cadastrado.</p> :
-        <ul className={classesPainel.lista}>{dados.produtos.map((item) =>
-          <li key={item.id} className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 border-b border-marca-borda py-4 last:border-b-0 md:grid-cols-[3.5rem_minmax(0,1fr)_auto_auto]">
+      {linhas.length === 0 ? <p className="py-4">Nenhum produto cadastrado.</p> :
+        <ul className={classesPainel.lista}>{linhas.map((item) =>
+          <ViewTransition key={item.id} default="none" enter="linha-painel" exit="linha-painel">
+          <li inert={!produtosAtuais.has(item.id)} className="movimento-aparecer grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 border-b border-marca-borda py-4 last:border-b-0 md:grid-cols-[3.5rem_minmax(0,1fr)_auto_auto]">
             {item.foto.url
               ? <Image className={`${classesPainel.miniatura} size-14 object-cover`} unoptimized src={item.foto.url} alt="" width={56} height={56} />
               : <span aria-hidden="true" className="size-14 rounded-controle bg-marca-superficie-2" />}
@@ -496,8 +512,8 @@ export function ProdutosView({ EditorModelo3D, TesteModelo3D }: PropsProdutos) {
                 <Trash2 aria-hidden="true" className="size-5" />
               </button>
             </div>
-          </li>)}</ul>}
+          </li></ViewTransition>)}</ul>}
     </div>
-    <DialogoConfirmacao pedido={pedido} responder={responder} />
+    {solicitado && <DialogoConfirmacao pedido={pedido} responder={responder} />}
   </section>;
 }

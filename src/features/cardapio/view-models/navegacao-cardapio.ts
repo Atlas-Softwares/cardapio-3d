@@ -1,0 +1,65 @@
+import { useEffect, useSyncExternalStore } from "react";
+
+const MUDANCA = "filtro-cardapio";
+
+/** Acrescenta os filtros ao destino antes de uma eventual âncora. */
+export function comFiltroDoCardapio(href: string, busca: string, so3d: boolean) {
+  const [caminho, ancora] = href.split("#");
+  const [rota, consulta] = caminho.split("?");
+  const params = new URLSearchParams(consulta);
+  if (busca) params.set("q", busca);
+  else params.delete("q");
+  if (so3d) params.set("3d", "1");
+  else params.delete("3d");
+  const query = params.toString();
+  return rota + (query ? "?" + query : "") + (ancora ? "#" + ancora : "");
+}
+
+/** Identifica o card pelo slug público que compõe seu link. */
+export function ancoraDoProduto(href: string) {
+  return "produto-" + href.split("/").at(-1);
+}
+
+/** Atualiza a entrada de histórico atual sem navegar nem consultar o servidor. */
+export function atualizarFiltroNaUrl(busca: string, so3d: boolean) {
+  const { pathname, search, hash } = window.location;
+  const ancora = hash.startsWith("#produto-") ? "" : hash;
+  window.history.replaceState(null, "", comFiltroDoCardapio(pathname + search + ancora, busca, so3d));
+  window.dispatchEvent(new Event(MUDANCA));
+}
+
+/** Observa alterações locais e a navegação Voltar/Avançar. */
+function observarUrl(avisar: () => void) {
+  window.addEventListener("popstate", avisar);
+  window.addEventListener(MUDANCA, avisar);
+  return () => {
+    window.removeEventListener("popstate", avisar);
+    window.removeEventListener(MUDANCA, avisar);
+  };
+}
+
+/** Consulta atual no navegador. */
+function consultaAtual() {
+  return window.location.search;
+}
+
+/** A página pré-renderizada mostra todo o cardápio. */
+function consultaEstatica() {
+  return "";
+}
+
+/** Restaura filtros da URL sem tornar dinâmica a renderização do servidor. */
+export function useFiltroDaUrl() {
+  const params = new URLSearchParams(useSyncExternalStore(observarUrl, consultaAtual, consultaEstatica));
+  return { busca: params.get("q") ?? "", so3d: params.get("3d") === "1" };
+}
+
+/** Restaura o card após a hidratação, quando a lista filtrada já está no DOM. */
+export function useRestaurarCard(busca: string, so3d: boolean) {
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (!hash.startsWith("#produto-")) return;
+    const quadro = requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView?.());
+    return () => cancelAnimationFrame(quadro);
+  }, [busca, so3d]);
+}

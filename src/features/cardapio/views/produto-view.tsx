@@ -3,12 +3,13 @@
 // e a barra fixa "Ver na minha mesa"; sem modelo, só a foto (ESCOPO item 5).
 import { ArrowLeft, Ruler } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import { LinkVoltarCardapio as Link } from "../view-models/link-voltar-cardapio";
 
 import { Visualizador3D } from "@/features/visualizador-3d/views/visualizador-3d";
 
 import type { FotoProduto } from "../models/produto";
 import type { DetalheProdutoViewModel, ModeloProdutoViewModel } from "../view-models/produto-view-model";
+import { CapaEmTransicao, TransicaoCardapio } from "./transicoes-cardapio";
 
 /** Props da página do produto. */
 type ProdutoViewProps = {
@@ -44,6 +45,7 @@ function SecaoModelo({ nome, foto, modelo }: SecaoModeloProps) {
           barraFixa
           capaPrioritaria
           legendaCapa={foto.ilustrativa ? TEXTO_ILUSTRATIVA : undefined}
+          animarCapa
         />
       </div>
 
@@ -75,12 +77,13 @@ function SecaoModelo({ nome, foto, modelo }: SecaoModeloProps) {
 
 /** Página do produto; sem modelo utilizável, mostra só a foto. */
 export function ProdutoView({ produto }: ProdutoViewProps) {
-  return (
+  const conteudo = (
     <main className="mx-auto flex max-w-3xl flex-col gap-5 px-4 pt-4 pb-10">
       {/* Texto visível curto ("Cardápio", como no Figma); o nome acessível diz a ação e
           contém o texto visível (WCAG 2.5.3, quem usa comando de voz fala "Cardápio"). */}
       <Link
         href={produto.hrefVoltar}
+        transitionTypes={["voltar-cardapio"]}
         aria-label="Voltar ao cardápio"
         className="-ml-2 inline-flex min-h-toque w-fit items-center gap-2 rounded-full px-2 font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"
       >
@@ -98,20 +101,22 @@ export function ProdutoView({ produto }: ProdutoViewProps) {
         <SecaoModelo nome={produto.nome} foto={produto.foto} modelo={produto.modelo} />
       ) : (
         <figure className="flex flex-col gap-2">
-          <Image
-            src={produto.foto.url}
-            alt={produto.foto.descricao}
-            width={400}
-            height={300}
-            // Foto principal (LCP): carrega já, com prioridade alta. Sem loading="eager"
-            // o next/image marca lazy e o navegador adia a imagem mais importante.
-            loading="eager"
-            fetchPriority="high"
-            // Largura real exibida: tela inteira menos o padding (px-4), até max-w-3xl.
-            // Só faz diferença para fotos JPG/PNG/WebP otimizadas; SVG vai como está.
-            sizes="(min-width: 768px) 736px, calc(100vw - 2rem)"
-            className="aspect-[4/3] w-full rounded-cartao bg-marca-superficie-2 object-cover"
-          />
+          <CapaEmTransicao>
+            <Image
+              src={produto.foto.url}
+              alt={produto.foto.descricao}
+              width={400}
+              height={300}
+              // Foto principal (LCP): carrega já, com prioridade alta. Sem loading="eager"
+              // o next/image marca lazy e o navegador adia a imagem mais importante.
+              loading="eager"
+              fetchPriority="high"
+              // Largura real exibida: tela inteira menos o padding (px-4), até max-w-3xl.
+              // Só faz diferença para fotos JPG/PNG/WebP otimizadas; SVG vai como está.
+              sizes="(min-width: 768px) 736px, calc(100vw - 2rem)"
+              className="aspect-[4/3] w-full rounded-cartao bg-marca-superficie-2 object-cover"
+            />
+          </CapaEmTransicao>
           {produto.foto.ilustrativa && (
             <figcaption className="text-xs text-marca-texto-suave">{TEXTO_ILUSTRATIVA}</figcaption>
           )}
@@ -119,4 +124,5 @@ export function ProdutoView({ produto }: ProdutoViewProps) {
       )}
     </main>
   );
+  return <TransicaoCardapio>{conteudo}</TransicaoCardapio>;
 }

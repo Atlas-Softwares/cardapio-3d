@@ -1,5 +1,6 @@
 // Esqueletos mostrados enquanto o cardápio ou o produto carregam (loading.tsx).
 // Ficam dentro do layout do restaurante: o cabeçalho com o QR continua visível.
+import { ViewTransition } from "react";
 
 /**
  * Bloco que pulsa no lugar de um conteúdo. Sem pulsar para quem pede menos
@@ -11,7 +12,7 @@ function Bloco({ className }: { /** Tamanho e forma do bloco (classes Tailwind).
 
 /** Esqueleto da lista do cardápio: busca, chips e cards no tamanho do card real. */
 export function EsqueletoCardapio() {
-  return (
+  const esqueleto = (
     <main aria-busy="true" className="mx-auto flex max-w-3xl flex-col gap-4 px-4 pt-4 pb-10">
       <p className="sr-only" role="status">
         Carregando o cardápio…
@@ -41,11 +42,12 @@ export function EsqueletoCardapio() {
       </div>
     </main>
   );
+  return <ViewTransition exit="recolher-esqueleto" default="none">{esqueleto}</ViewTransition>;
 }
 
 /** Esqueleto da página do produto: voltar, título, preço, texto e foto. */
 export function EsqueletoProduto() {
-  return (
+  const esqueleto = (
     <main aria-busy="true" className="mx-auto flex max-w-3xl flex-col gap-5 px-4 pt-4 pb-10">
       <p className="sr-only" role="status">
         Carregando o produto…
@@ -59,4 +61,5 @@ export function EsqueletoProduto() {
       <Bloco className="aspect-[4/3] w-full rounded-cartao" />
     </main>
   );
+  return <ViewTransition exit="recolher-esqueleto" default="none">{esqueleto}</ViewTransition>;
 }

@@ -5,7 +5,7 @@
 
 /** Base dos botões: alvo de toque de 44 px, pílula, foco visível. */
 const botao =
-  "inline-flex min-h-toque min-w-11 items-center justify-center gap-2 self-start justify-self-start rounded-full border px-5 py-2 font-semibold enabled:cursor-pointer disabled:opacity-55";
+  "movimento-pressionar inline-flex min-h-toque min-w-11 items-center justify-center gap-2 self-start justify-self-start rounded-full border px-5 py-2 font-semibold enabled:cursor-pointer disabled:opacity-55";
 
 /**
  * Atributo do tema do painel: vai no `<main>` de cada tela administrativa.

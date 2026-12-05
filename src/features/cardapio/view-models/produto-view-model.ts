@@ -1,7 +1,6 @@
 // Dados prontos para a página de detalhe do produto.
 import type { Modelo3D } from "@/shared/types/modelo-3d";
 
-import { ancoraDaCategoria } from "../models/categoria";
 import { formatarPreco } from "../models/preco";
 import {
   formatarCm,
@@ -49,7 +48,7 @@ export type DetalheProdutoViewModel = {
   preco: string;
   /** Foto de capa. */
   foto: FotoProduto;
-  /** Link de volta ao cardápio, já na categoria do produto. */
+  /** Link de volta ao cardápio, já no card do produto. */
   hrefVoltar: string;
   /** Dados 3D; `null` quando o produto aparece só com foto. */
   modelo: ModeloProdutoViewModel | null;
@@ -81,7 +80,7 @@ export function montarDetalheProduto(restauranteSlug: string, produto: Produto):
     descricao: produto.descricao,
     preco: formatarPreco(produto.precoCentavos),
     foto: produto.foto,
-    hrefVoltar: `/${restauranteSlug}#${ancoraDaCategoria(produto.categoriaSlug)}`,
+    hrefVoltar: `/${restauranteSlug}#produto-${produto.slug}`,
     modelo: temModeloUtilizavel(produto) ? montarModelo(produto) : null,
   };
 }

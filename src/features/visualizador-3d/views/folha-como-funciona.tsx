@@ -45,7 +45,7 @@ export function FolhaComoFunciona({
       onKeyDown={aoTeclarNaFolha}
       onClose={fecharFolha}
       // Folha presa à base: largura total no celular, até 28rem no desktop.
-      className="mx-auto mt-auto mb-0 w-full max-w-md rounded-t-folha bg-marca-superficie p-0 text-marca-texto shadow-flutuante outline-none backdrop:bg-black/60"
+      className="movimento-dialogo movimento-folha mx-auto mt-auto mb-0 w-full max-w-md rounded-t-folha bg-marca-superficie p-0 text-marca-texto shadow-flutuante outline-none backdrop:bg-black/60"
     >
       <div className="flex flex-col gap-5 px-6 pt-3 pb-6">
         <span aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-marca-borda" />
@@ -70,7 +70,7 @@ export function FolhaComoFunciona({
             type="button"
             onClick={aoAbrirCamera}
             disabled={!podeAbrir}
-            className="inline-flex min-h-toque-principal w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-marca-primaria px-5 font-semibold text-marca-sobre-primaria focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco disabled:cursor-wait disabled:opacity-70"
+            className="movimento-pressionar inline-flex min-h-toque-principal w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-marca-primaria px-5 font-semibold text-marca-sobre-primaria focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco disabled:cursor-wait disabled:opacity-70"
           >
             <Camera aria-hidden="true" className="size-5" />
             {podeAbrir ? "Abrir a câmera" : `Preparando o prato em 3D… ${percentual}%`}
@@ -78,7 +78,7 @@ export function FolhaComoFunciona({
           <button
             type="button"
             onClick={fecharFolha}
-            className="min-h-toque w-full cursor-pointer rounded-full font-semibold text-marca-texto underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"
+            className="movimento-pressionar min-h-toque w-full cursor-pointer rounded-full font-semibold text-marca-texto underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"
           >
             Agora não
           </button>

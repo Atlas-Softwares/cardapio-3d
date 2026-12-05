@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -34,6 +34,7 @@ function categoriasNaNavegacao(): string[] {
 // Cada teste começa sem restaurante na URL.
 beforeEach(() => {
   delete paramsAtuais.restaurante;
+  window.history.replaceState(null, "", "/");
 });
 
 describe("CardapioView — busca e filtro", () => {
@@ -59,11 +60,24 @@ describe("CardapioView — busca e filtro", () => {
     expect(categoriasNaNavegacao()).toEqual(["Teste de escala"]);
     expect(screen.getByRole("link", { name: /Prato de referência/ })).toHaveAttribute(
       "href",
-      "/cantina-da-praca/prato-referencia-28cm",
+      "/cantina-da-praca/prato-referencia-28cm?3d=1",
     );
 
     await usuario.click(filtro);
     expect(categoriasNaNavegacao()).toHaveLength(3);
+  });
+
+  it("restaura os filtros e rola até o card da URL", async () => {
+    window.history.replaceState(null, "", "/cantina-da-praca?q=refer%C3%AAncia&3d=1#produto-prato-referencia-28cm");
+    const usuario = renderCantina();
+    const card = document.getElementById("produto-prato-referencia-28cm")!;
+    card.scrollIntoView = vi.fn();
+    expect(screen.getByRole("searchbox")).toHaveValue("referência");
+    expect(screen.getByRole("button", { name: "Em 3D" })).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(card.scrollIntoView).toHaveBeenCalled());
+    await usuario.click(screen.getByRole("button", { name: "Limpar busca" }));
+    expect(window.location.search).toBe("?3d=1");
+    expect(window.location.hash).toBe("");
   });
 
   it("sem resultado mostra o estado vazio da tela 8 e 'Ver cardápio completo' volta tudo", async () => {

@@ -21,7 +21,7 @@ type QrAvaliacaoProps = {
  * dar acesso à página de origem (noopener noreferrer).
  */
 export function QrAvaliacao({ avaliacao }: QrAvaliacaoProps) {
-  const { aberto, dialogoRef, gatilhoRef, abrir, fechar, aoClicarNoDialogo, aoCancelar, aoTeclar } = useDialogoAvaliacao();
+  const { aberto, conteudoSolicitado, dialogoRef, gatilhoRef, abrir, fechar, aoClicarNoDialogo, aoCancelar, aoTeclar } = useDialogoAvaliacao();
   // Ids únicos para ligar título e descrição ao diálogo (aria-labelledby/describedby).
   const titulo = useId();
   const descricao = useId();
@@ -37,7 +37,7 @@ export function QrAvaliacao({ avaliacao }: QrAvaliacaoProps) {
         aria-label="Avalie no Google"
         aria-haspopup="dialog"
         aria-expanded={aberto}
-        className="flex min-h-toque shrink-0 cursor-pointer items-center gap-2 rounded-controle p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+        className="movimento-pressionar flex min-h-toque shrink-0 cursor-pointer items-center gap-2 rounded-controle p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
       >
         {/* Rótulo em duas linhas ao lado do QR (Figma: "★ Avalie / no Google"), para
             caber no cabeçalho de 64 px. A estrela é decorativa. */}
@@ -69,9 +69,9 @@ export function QrAvaliacao({ avaliacao }: QrAvaliacaoProps) {
         onCancel={aoCancelar}
         onKeyDown={aoTeclar}
         onClose={fechar}
-        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-folha bg-marca-superficie p-0 text-marca-texto shadow-flutuante outline-none backdrop:bg-black/60"
+        className="movimento-dialogo m-auto w-[calc(100%-2rem)] max-w-sm rounded-folha bg-marca-superficie p-0 text-marca-texto shadow-flutuante outline-none backdrop:bg-black/60"
       >
-        <div className="flex flex-col items-center gap-4 p-6 text-center">
+        {conteudoSolicitado && <div className="flex flex-col items-center gap-4 p-6 text-center">
           <h2 id={titulo} className="text-lg leading-6 font-semibold">
             Avalie a gente no Google
           </h2>
@@ -90,7 +90,7 @@ export function QrAvaliacao({ avaliacao }: QrAvaliacaoProps) {
               href={avaliacao.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-toque-principal w-full items-center justify-center gap-2 rounded-full bg-marca-primaria px-5 font-semibold text-marca-sobre-primaria focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"
+              className="movimento-pressionar inline-flex min-h-toque-principal w-full items-center justify-center gap-2 rounded-full bg-marca-primaria px-5 font-semibold text-marca-sobre-primaria focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"
             >
               Abrir avaliação no Google
               <ExternalLink aria-hidden="true" className="size-5" />
@@ -99,12 +99,12 @@ export function QrAvaliacao({ avaliacao }: QrAvaliacaoProps) {
             <button
               type="button"
               onClick={fechar}
-              className="inline-flex min-h-toque w-full cursor-pointer items-center justify-center rounded-full border border-marca-borda-campo px-5 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"
+              className="movimento-pressionar inline-flex min-h-toque w-full cursor-pointer items-center justify-center rounded-full border border-marca-borda-campo px-5 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"
             >
               Fechar
             </button>
           </div>
-        </div>
+        </div>}
       </dialog>
     </>
   );

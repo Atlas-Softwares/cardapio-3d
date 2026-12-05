@@ -35,6 +35,8 @@ describe("QrAvaliacao", () => {
 
   it("abre o diálogo com título, QR grande, texto e foco nele", async () => {
     const { botao, dialogo } = await abrir();
+    expect(dialogo).toHaveClass("movimento-dialogo");
+    expect(botao).toHaveClass("movimento-pressionar");
     expect(dialogo.open).toBe(true);
     expect(botao).toHaveAttribute("aria-expanded", "true");
     expect(dialogo).toHaveFocus();

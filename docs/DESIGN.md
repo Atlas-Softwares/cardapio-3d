@@ -209,6 +209,13 @@ O resumo conta testados, pendentes de teste e casos que precisam de atenção (e
 - **Cor:** status sempre com ícone e texto.
 - **Idioma:** `lang="pt-BR"`. Preço e medidas usam vírgula decimal.
 
+### 8.1 Movimento
+
+- **Tokens.** `--duracao-rapida` (120 ms) para resposta ao toque e saída, `--duracao-media` (200 ms) para entrada e `--duracao-lenta` (280 ms) para o deslocamento da foto. `--ease-saida` desacelera na chegada e `--ease-entrada` acelera na saída dos diálogos.
+- **Cardápio e produto.** A miniatura e a capa ou o palco têm a mesma identidade de transição, formada pelos slugs do restaurante e do produto. O conteúdo desliza em direções opostas ao abrir um prato e ao voltar pelo link “Cardápio”. O cabeçalho fica fixo. Quando aparece um esqueleto, ele cede lugar ao conteúdo com fade. A animação da foto depende de card e capa estarem disponíveis na mesma navegação. O botão Voltar do navegador pode fazer a transição da foto, sem deslize direcional.
+- **Resposta visual.** Botões e chips encolhem levemente durante o toque, a faixa sob a categoria ativa desliza e selos e avisos aparecem com fade. A barra “Ver na minha mesa” sobe alguns pixels. Os diálogos nativos e seus fundos entram e saem com transições discretas quando o navegador oferece suporte. As linhas do painel entram e saem com fade, e os controles de um item excluído ficam inertes enquanto a lista atualiza.
+- **Acesso durante as animações.** A camada de transição não captura cliques. A navegação, os estados e o foco seguem os mesmos controles com ou sem suporte. Com movimento reduzido, as transições de rota, a pulsação, o deslocamento e o efeito de pressionar são suprimidos.
+
 ## 9. Decisões da proposta adotadas na implementação
 
 1. **Paleta:** padrão Brasa (apetite) para o cardápio e azul Céu (confiança) para o painel, que não muda com a marca do restaurante.
