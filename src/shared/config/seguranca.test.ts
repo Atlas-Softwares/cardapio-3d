@@ -18,7 +18,7 @@ describe("cabeçalhos de segurança", () => {
       "style-src": ["'self'", "'unsafe-inline'"],
       "img-src": ["'self'", "blob:", "data:"],
       "font-src": ["'self'"],
-      "connect-src": ["'self'", "blob:", "data:"],
+      "connect-src": ["'self'", "blob:", "data:", "https://*.public.blob.vercel-storage.com", "https://vercel.com/api/blob"],
       "worker-src": ["'self'", "blob:"],
       "media-src": ["'self'", "blob:"],
       "object-src": ["'none'"],

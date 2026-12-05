@@ -9,6 +9,8 @@ import Image from "next/image";
 import { useId, useRef } from "react";
 
 import { CapaEmTransicao } from "@/features/cardapio/views/transicoes-cardapio";
+import type { ProdutoDoEvento } from "@/features/estatisticas/models/evento";
+import { registrarAcaoProduto, useEventoProduto } from "@/features/estatisticas/view-models/use-eventos-produto";
 import type { Modelo3D } from "@/shared/types/modelo-3d";
 
 import { atributosAr, podeOferecerAr } from "../models/atributos-ar";
@@ -41,6 +43,8 @@ type PropsVisualizador3D = {
   legendaCapa?: string;
   /** Inclui o palco na transição compartilhada com a miniatura do cardápio. */
   animarCapa?: boolean;
+  /** Identidade pública, omitida em prévias e na demonstração avulsa. */
+  contextoEvento?: ProdutoDoEvento;
 };
 
 /** Botão principal (52 px, largura total, cor da marca). */
@@ -71,6 +75,7 @@ function Visualizador({
   capaPrioritaria = false,
   legendaCapa,
   animarCapa = false,
+  contextoEvento,
 }: PropsVisualizador3D) {
   const arPermitido = podeOferecerAr(modelo);
   const { elementoRef, tentativa, carga, percentual, ar, carregar, abrirAr } = useVisualizador3D(
@@ -103,13 +108,17 @@ function Visualizador({
   const temGlb = modelo.glbUrl.trim() !== "";
   const montaVisualizador = carga === "carregando" || carga === "pronto";
   const avisoAr = carga === "pronto" && arPermitido && (ar === "ar-indisponivel" || ar === "ar-falhou");
+  useEventoProduto(contextoEvento, avisoAr ? ar : undefined);
 
   const botaoVerNaMesa = situacao !== "oculto" && (
     <div className="flex flex-col items-center gap-2">
       <button
         ref={gatilhoRef}
         type="button"
-        onClick={aoTocarVerNaMesa}
+        onClick={() => {
+          registrarAcaoProduto(contextoEvento, "abrir-ar");
+          aoTocarVerNaMesa();
+        }}
         disabled={situacao === "preparando"}
         aria-haspopup="dialog"
         className={classePrincipal}
@@ -164,7 +173,10 @@ function Visualizador({
         {carga === "capa" && temGlb && (
           <button
             type="button"
-            onClick={carregarComFoco}
+            onClick={() => {
+              registrarAcaoProduto(contextoEvento, "abrir-3d");
+              carregarComFoco();
+            }}
             {...anteciparGlb}
             className={`${classePilula} movimento-pressionar min-h-toque cursor-pointer border border-marca-borda-campo font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco`}
           >

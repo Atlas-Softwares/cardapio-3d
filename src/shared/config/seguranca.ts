@@ -16,7 +16,9 @@ export function montarCabecalhosSeguranca(ambiente: string | undefined) {
     // Draco/KTX2 buscariam bytes em www.gstatic.com, mas o preparo e o painel recusam
     // essas extensões e meshopt. O cardápio deixa a URL externa de meshopt sem
     // configuração e também dispensa o loader Lottie do jsDelivr.
-    "connect-src 'self' blob: data:",
+    // Em produção, GLB/USDZ redirecionam ao Vercel Blob e o painel envia arquivos direto
+    // para a API do Blob (o limite das funções é 4,5 MB por requisição).
+    "connect-src 'self' blob: data: https://*.public.blob.vercel-storage.com https://vercel.com/api/blob",
     // Workers locais podem ser montados a partir de um Blob.
     "worker-src 'self' blob:",
     // Restringe mídias a arquivos locais e URLs de objeto criadas na página.

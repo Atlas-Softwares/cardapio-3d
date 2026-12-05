@@ -3,7 +3,7 @@
 // Moldura do painel do restaurante (Figma 10:28): barra lateral com o nome do produto
 // e do restaurante, as seções, os atalhos (cardápio público, QR das mesas) e "Sair";
 // à direita, a seção aberta. Tema data-marca="painel".
-import { Eye, LogOut, Palette, QrCode, Shapes, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import { ChartNoAxesColumn, Eye, LogOut, Palette, QrCode, Shapes, UtensilsCrossed, type LucideIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState, type ComponentType } from "react";
@@ -21,16 +21,19 @@ import { ProdutosView, type PropsEditorModeloPainel, type PropsTesteModeloPainel
 const EditorModelo3DPadrao = dynamic(() => import("@/features/admin-modelo-3d/views/editor-modelo-3d").then((m) => m.EditorModelo3D));
 /** O teste no celular é solicitado apenas na última etapa. */
 const TesteNoCelular = dynamic(() => import("@/features/admin-modelo-3d/views/teste-no-celular").then((m) => m.TesteNoCelular));
+/** A seção de estatísticas é carregada quando selecionada. */
+const EstatisticasView = dynamic(() => import("@/features/estatisticas/views/estatisticas-view").then((m) => m.EstatisticasView));
 
 /** Seções do painel, na ordem do Figma, com o ícone de cada uma. */
 const secoes: { nome: Secao; Icone: LucideIcon }[] = [
   { nome: "Produtos", Icone: UtensilsCrossed },
   { nome: "Categorias", Icone: Shapes },
   { nome: "Aparência do cardápio", Icone: Palette },
+  { nome: "Estatísticas", Icone: ChartNoAxesColumn },
 ];
 
 /** Nome de uma seção do painel. */
-type Secao = "Produtos" | "Categorias" | "Aparência do cardápio";
+type Secao = "Produtos" | "Categorias" | "Aparência do cardápio" | "Estatísticas";
 
 /** Classe dos itens da barra lateral (seções e atalhos). */
 const itemLateral =
@@ -38,6 +41,8 @@ const itemLateral =
 
 /** Dados iniciais e pontos de composição da aplicação administrativa. */
 type PropsPainel = {
+  /** Envia arquivos direto ao Vercel Blob (produção). */
+  envioDireto?: boolean;
   /** Restaurantes autorizados na sessão. */
   restaurantes?: { slug: string; nome: string }[];
   /** Dados iniciais do restaurante permitido. */
@@ -49,9 +54,9 @@ type PropsPainel = {
 };
 
 /** Monta o painel com o store de um único restaurante. */
-export function PainelView({ base, restaurantes, EditorModelo3D = EditorModelo3DPadrao, TesteModelo3D = TesteNoCelular }: PropsPainel) {
+export function PainelView({ base, restaurantes, envioDireto, EditorModelo3D = EditorModelo3DPadrao, TesteModelo3D = TesteNoCelular }: PropsPainel) {
   return <main {...temaPainel} className={classesPainel.pagina}>
-    <PainelProvider base={base}>
+    <PainelProvider base={base} envioDireto={envioDireto}>
       <ConteudoPainel restaurantes={restaurantes} EditorModelo3D={EditorModelo3D} TesteModelo3D={TesteModelo3D} />
     </PainelProvider>
   </main>;
@@ -109,6 +114,7 @@ function ConteudoPainel({ EditorModelo3D, TesteModelo3D, restaurantes }: Omit<Pr
       <div className="mx-auto max-w-5xl">
         {secao === "Aparência do cardápio" && <IdentidadeView />}
         {secao === "Categorias" && <CategoriasView />}
+        {secao === "Estatísticas" && <EstatisticasView restaurante={dados.restaurante.slug} />}
         <div hidden={secao !== "Produtos"}>
           <ProdutosView EditorModelo3D={EditorModelo3D} TesteModelo3D={TesteModelo3D} rascunho={rascunho} />
         </div>
