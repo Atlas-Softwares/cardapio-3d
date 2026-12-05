@@ -63,6 +63,8 @@ export default defineConfig({
       include: ["src/**/*.{ts,tsx}"],
       exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/**/*.d.ts"],
       reporter: ["text-summary", "text", "html"],
+      // Percentuais inteiros imediatamente abaixo da cobertura medida na onda 5.
+      thresholds: { statements: 93, branches: 89, functions: 94, lines: 95 },
     },
   },
 });
