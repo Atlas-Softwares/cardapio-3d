@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { obterBanco } from "../db/cliente";
-import { membros, restaurantes, sessoes } from "../db/schema";
+import { membros, restaurantes, sessoes, usuarios } from "../db/schema";
 
 export const COOKIE_SESSAO = "cardapio_sessao";
 const duracaoSegundos = 7 * 24 * 60 * 60;
@@ -34,8 +34,9 @@ export async function criarSessao(usuarioId: string) {
 }
 
 /** Retorna apenas sessões válidas e ainda não expiradas. */
-export async function lerSessao() {
-  return lerSessaoPorToken((await cookies()).get(COOKIE_SESSAO)?.value);
+export async function lerSessao(aceitarProvisoria = false) {
+  const sessao = await lerSessaoPorToken((await cookies()).get(COOKIE_SESSAO)?.value);
+  return sessao?.trocaObrigatoria && !aceitarProvisoria ? null : sessao;
 }
 
 /** Resolve um token recebido no proxy ou nas rotas para a sessão vigente no banco. */
@@ -44,7 +45,10 @@ export async function lerSessaoPorToken(token: string | undefined) {
   const [sessao] = await (await obterBanco()).select({
     usuarioId: sessoes.usuarioId,
     expiraEm: sessoes.expiraEm,
-  }).from(sessoes).where(and(eq(sessoes.tokenHash, hashToken(token)), gt(sessoes.expiraEm, new Date())));
+    papel: usuarios.papel,
+    trocaObrigatoria: usuarios.trocaObrigatoria,
+  }).from(sessoes).innerJoin(usuarios, eq(usuarios.id, sessoes.usuarioId))
+    .where(and(eq(sessoes.tokenHash, hashToken(token)), gt(sessoes.expiraEm, new Date())));
   return sessao ?? null;
 }
 
@@ -59,7 +63,7 @@ export async function encerrarSessao() {
 /** Lista os vínculos administrativos da sessão na ordem usada pelo painel. */
 export async function listarRestaurantesAdministrados() {
   const sessao = await lerSessao();
-  if (!sessao) return [];
+  if (sessao?.papel !== "restaurante") return [];
   return (await obterBanco()).select({ slug: restaurantes.slug, nome: restaurantes.nome })
     .from(membros).innerJoin(restaurantes, eq(restaurantes.id, membros.restauranteId))
     .where(and(eq(membros.usuarioId, sessao.usuarioId), eq(membros.papel, "admin")))
@@ -69,7 +73,7 @@ export async function listarRestaurantesAdministrados() {
 /** Resolve o restaurante exclusivamente pelo vínculo do usuário autenticado. */
 export async function exigirAdminDe(restauranteSlug: string) {
   const sessao = await lerSessao();
-  if (!sessao) throw new Error("Acesso administrativo negado.");
+  if (sessao?.papel !== "restaurante") throw new Error("Acesso administrativo negado.");
   const [vinculo] = await (await obterBanco()).select({ restauranteId: membros.restauranteId })
     .from(membros).innerJoin(restaurantes, eq(restaurantes.id, membros.restauranteId))
     .where(and(eq(membros.usuarioId, sessao.usuarioId), eq(membros.papel, "admin"), eq(restaurantes.slug, restauranteSlug)));
