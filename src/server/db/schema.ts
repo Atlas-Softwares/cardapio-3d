@@ -1,7 +1,8 @@
 import "server-only";
 import { sql } from "drizzle-orm";
-import { boolean, check, doublePrecision, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, doublePrecision, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import type { TemaRestaurante } from "../../features/cardapio/models/restaurante";
+import { TIPOS_EVENTO } from "../../features/estatisticas/models/evento";
 import type { DimensoesFisicas, OrigemModelo, ValidacaoEscala } from "../../shared/types/modelo-3d";
 
 /** Estados de conferência compatíveis com o cardápio. */
@@ -120,4 +121,25 @@ export const modelos3d = pgTable("modelos_3d", {
   foreignKey({ columns: [t.restauranteId, t.produtoId], foreignColumns: [produtos.restauranteId, produtos.id] }).onDelete("cascade"),
   check("modelos_3d_ar_utilizavel", sql`not ${t.arHabilitado} or ${t.validacaoEscala} <> 'reprovada'`),
   check("modelos_3d_validacao_fisica_auditada", sql`${t.validacaoEscala} <> 'validada-aparelho' or (${t.validadoAparelhoPor} is not null and ${t.validadoAparelhoEm} is not null)`),
+]);
+
+/** Contadores anônimos do produto permitidos no banco. */
+export const tipoEventoEstatistica = pgEnum("tipo_evento_estatistica", TIPOS_EVENTO);
+
+/** Uma linha por restaurante, dia, produto e tipo, sem identificador de visitante. */
+export const estatisticasDiarias = pgTable("estatisticas_diarias", {
+  /** Restaurante proprietário do produto. */
+  restauranteId: uuid("restaurante_id").notNull(),
+  /** Produto ao qual o contador pertence. */
+  produtoId: uuid("produto_id").notNull(),
+  /** Dia do calendário em UTC. */
+  dia: date().notNull(),
+  /** Ação registrada pela página pública. */
+  tipo: tipoEventoEstatistica().notNull(),
+  /** Total acumulado nesse dia. */
+  total: integer().notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.restauranteId, t.dia, t.produtoId, t.tipo] }),
+  foreignKey({ columns: [t.restauranteId, t.produtoId], foreignColumns: [produtos.restauranteId, produtos.id] }).onDelete("cascade"),
+  check("estatisticas_diarias_total_positivo", sql`${t.total} > 0`),
 ]);

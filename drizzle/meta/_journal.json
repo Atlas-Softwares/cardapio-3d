@@ -36,6 +36,13 @@
       "when": 1796496709119,
       "tag": "0004_validade_senha_temporaria",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796502182838,
+      "tag": "0005_estatisticas_diarias",
+      "breakpoints": true
     }
   ]
 }
