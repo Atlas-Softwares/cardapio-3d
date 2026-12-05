@@ -9,10 +9,18 @@ type TemaRestauranteProps = {
   children: ReactNode;
 };
 
-/** Contêiner que sobrescreve as cores padrão de globals.css pelas do restaurante. */
+/**
+ * Contêiner que sobrescreve as cores padrão de globals.css pelas do restaurante.
+ * Também define --altura-cabecalho (72 px): o cabeçalho fixo usa essa altura e a
+ * navegação de categorias gruda logo abaixo dele.
+ */
 export function TemaRestaurante({ estilo, children }: TemaRestauranteProps) {
   return (
-    <div data-testid="tema-restaurante" style={estilo} className="min-h-dvh bg-marca-fundo text-marca-texto">
+    <div
+      data-testid="tema-restaurante"
+      style={estilo}
+      className="min-h-dvh bg-marca-fundo text-marca-texto [--altura-cabecalho:4.5rem]"
+    >
       {children}
     </div>
   );

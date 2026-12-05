@@ -1,7 +1,7 @@
 // Dados prontos para a página do cardápio: seções por categoria com os cards.
 import { ancoraDaCategoria, ordenarCategorias, type Categoria } from "../models/categoria";
 import { formatarPreco } from "../models/preco";
-import { temArDisponivel, type FotoProduto, type Produto } from "../models/produto";
+import { temArDisponivel, temModeloUtilizavel, type FotoProduto, type Produto } from "../models/produto";
 
 /** Card de um produto na lista. */
 export type CardProdutoViewModel = {
@@ -17,6 +17,8 @@ export type CardProdutoViewModel = {
   href: string;
   /** Mostra o selo "Ver em 3D" (modelo utilizável com AR habilitado). */
   ver3d: boolean;
+  /** Tem modelo 3D utilizável na página (usado pelo filtro "Com visualização 3D"). */
+  tem3d: boolean;
 };
 
 /** Seção do cardápio (uma categoria). */
@@ -40,6 +42,7 @@ export function montarCardProduto(restauranteSlug: string, produto: Produto): Ca
     foto: produto.foto,
     href: `/${restauranteSlug}/${produto.slug}`,
     ver3d: temArDisponivel(produto),
+    tem3d: temModeloUtilizavel(produto),
   };
 }
 
@@ -63,4 +66,45 @@ export function montarCardapio(
         .map((p) => montarCardProduto(restauranteSlug, p)),
     }))
     .filter((secao) => secao.produtos.length > 0);
+}
+
+/** Critérios de filtro escolhidos pelo cliente na página do cardápio. */
+export type FiltroCardapio = {
+  /** Texto digitado na busca (compara só com o nome do produto). */
+  busca: string;
+  /** Mostra só produtos com visualização 3D. */
+  so3d: boolean;
+};
+
+/** Padroniza um texto para a busca: sem acentos, minúsculo e sem espaços nas pontas. */
+export function normalizarBusca(texto: string): string {
+  // NFD separa a letra do acento; a faixa U+0300–U+036F remove os acentos soltos.
+  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
+/**
+ * Aplica a busca por nome e o filtro de 3D às seções, no próprio navegador (sem rede).
+ * A busca ignora acentos e maiúsculas. Seções que ficam sem produtos somem,
+ * e com elas a âncora na navegação.
+ * DECISÃO: o filtro "Com visualização 3D" usa o modelo utilizável (3D na página),
+ * mesmo que o AR esteja desligado; o selo do card continua exigindo AR.
+ */
+export function filtrarCardapio(
+  secoes: readonly SecaoCardapioViewModel[],
+  filtro: FiltroCardapio,
+): SecaoCardapioViewModel[] {
+  const termo = normalizarBusca(filtro.busca);
+  return secoes
+    .map((secao) => ({
+      ...secao,
+      produtos: secao.produtos.filter(
+        (p) => (!filtro.so3d || p.tem3d) && (termo === "" || normalizarBusca(p.nome).includes(termo)),
+      ),
+    }))
+    .filter((secao) => secao.produtos.length > 0);
+}
+
+/** Conta os produtos de todas as seções. */
+export function contarProdutos(secoes: readonly SecaoCardapioViewModel[]): number {
+  return secoes.reduce((total, secao) => total + secao.produtos.length, 0);
 }

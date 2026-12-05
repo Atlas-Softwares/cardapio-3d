@@ -5,7 +5,7 @@ import type { Produto } from "../models/produto";
 import type { Restaurante } from "../models/restaurante";
 import { CATEGORIAS_DEMO, PRODUTOS_DEMO, RESTAURANTES_DEMO } from "../services/dados-demo";
 import { estiloDoTema, montarCabecalho } from "./cabecalho-view-model";
-import { montarCardapio } from "./cardapio-view-model";
+import { contarProdutos, filtrarCardapio, montarCardapio, normalizarBusca } from "./cardapio-view-model";
 import { montarListaRestaurantes } from "./lista-restaurantes-view-model";
 import { montarDetalheProduto } from "./produto-view-model";
 
@@ -119,7 +119,38 @@ describe("montarDetalheProduto", () => {
 describe("montarListaRestaurantes", () => {
   it("gera link e estilo de tema para cada restaurante", () => {
     const lista = montarListaRestaurantes(RESTAURANTES_DEMO);
-    expect(lista.map((r) => r.href)).toEqual(["/demo", "/bistro-aurora"]);
+    expect(lista.map((r) => r.href)).toEqual(["/demo", "/bistro-aurora", "/cantina-da-praca"]);
     expect(lista[1].estilo).toMatchObject({ "--marca-primaria": "#7c2d12" });
+  });
+});
+
+describe("filtrarCardapio", () => {
+  const secoes = montarCardapio("cantina-da-praca", CATEGORIAS_DEMO, PRODUTOS_DEMO);
+
+  it("normaliza a busca sem acentos e sem maiúsculas", () => {
+    expect(normalizarBusca("  ÁGUA Mineral ")).toBe("agua mineral");
+  });
+
+  it("sem busca nem filtro devolve tudo", () => {
+    expect(filtrarCardapio(secoes, { busca: "", so3d: false })).toEqual(secoes);
+    expect(contarProdutos(secoes)).toBe(6);
+  });
+
+  it("busca pelo nome ignorando acentos e remove seções vazias", () => {
+    const resultado = filtrarCardapio(secoes, { busca: "agua", so3d: false });
+    expect(resultado.map((s) => s.slug)).toEqual(["bebidas"]);
+    expect(resultado[0].produtos.map((p) => p.nome)).toEqual(["Água mineral"]);
+    expect(filtrarCardapio(secoes, { busca: "NHOQUE", so3d: false })[0].produtos[0].nome).toBe("Nhoque ao sugo");
+  });
+
+  it("filtro 3D deixa só produtos com modelo utilizável", () => {
+    const resultado = filtrarCardapio(secoes, { busca: "", so3d: true });
+    expect(resultado.flatMap((s) => s.produtos.map((p) => p.id))).toEqual(["cantina-prato-referencia"]);
+    expect(resultado[0].produtos[0].tem3d).toBe(true);
+  });
+
+  it("combina busca e filtro; sem resultado devolve lista vazia", () => {
+    expect(filtrarCardapio(secoes, { busca: "lasanha", so3d: true })).toEqual([]);
+    expect(filtrarCardapio(secoes, { busca: "xyz", so3d: false })).toEqual([]);
   });
 });

@@ -17,14 +17,20 @@ export function QrAvaliacao({ avaliacao }: QrAvaliacaoProps) {
       href={avaliacao.url}
       target="_blank"
       rel="noopener noreferrer"
-      className="flex w-20 shrink-0 flex-col items-center gap-1 rounded-lg bg-white p-1.5 text-center text-black shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      className="flex shrink-0 items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
     >
-      {/* O SVG vem da biblioteca qrcode a partir de um link já validado: só contém
-          retângulos e caminhos, sem scripts. Fica oculto para leitores de tela. */}
-      <span aria-hidden="true" className="block size-16 [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: avaliacao.qrSvg }} />
-      <span className="text-[10px] font-semibold leading-tight">
+      {/* Texto em duas linhas ao lado do QR, para caber no cabeçalho compacto (72 px). */}
+      <span className="w-16 text-right text-[11px] font-semibold leading-tight">
         Avalie-nos no Google<span className="sr-only"> (abre em nova aba)</span>
       </span>
+      {/* O SVG vem da biblioteca qrcode a partir de um link já validado: só contém
+          retângulos e caminhos, sem scripts. Fica oculto para leitores de tela.
+          Fundo branco fixo para a câmera conseguir ler em qualquer tema. */}
+      <span
+        aria-hidden="true"
+        className="block size-14 rounded-md bg-white p-1 shadow-sm [&>svg]:size-full"
+        dangerouslySetInnerHTML={{ __html: avaliacao.qrSvg }}
+      />
     </a>
   );
 }

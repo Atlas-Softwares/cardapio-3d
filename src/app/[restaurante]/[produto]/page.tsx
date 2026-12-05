@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { listarProdutos, obterProduto, obterRestaurante } from "@/features/cardapio/services/cardapio-service";
+import { metadadosProduto } from "@/features/cardapio/view-models/metadados-view-model";
 import { montarDetalheProduto } from "@/features/cardapio/view-models/produto-view-model";
 import { ProdutoView } from "@/features/cardapio/views/produto-view";
 
@@ -24,14 +25,14 @@ export async function generateStaticParams({ params }: { params: { restaurante: 
   return (await listarProdutos(params.restaurante)).map((p) => ({ produto: p.slug }));
 }
 
-/** Título da aba com o nome do produto e do restaurante. */
+/** Título, descrição e prévia de compartilhamento do produto. */
 export async function generateMetadata({ params }: { params: ParamsProduto }): Promise<Metadata> {
   const { restaurante: restauranteSlug, produto: produtoSlug } = await params;
   const [restaurante, produto] = await Promise.all([
     obterRestaurante(restauranteSlug),
     obterProduto(restauranteSlug, produtoSlug),
   ]);
-  return restaurante && produto ? { title: `${produto.nome} — ${restaurante.nome}` } : {};
+  return restaurante && produto ? metadadosProduto(restaurante, produto) : {};
 }
 
 /** Detalhe do produto; restaurante ou produto inexistente (ou de outro restaurante) → 404. */

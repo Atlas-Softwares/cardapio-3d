@@ -6,6 +6,9 @@ import ProdutoPage, {
   generateStaticParams as paramsProduto,
 } from "./[produto]/page";
 import RestauranteLayout, { generateMetadata as metadataRestaurante, generateStaticParams } from "./layout";
+import CarregandoProduto from "./[produto]/loading";
+import CarregandoCardapio from "./loading";
+import ProdutoNaoEncontrado from "./not-found";
 import CardapioPage from "./page";
 
 // notFound() do Next interrompe a renderização lançando um erro; aqui o mock
@@ -14,6 +17,8 @@ vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
+  // Usado pela tela de produto não encontrado para voltar ao cardápio.
+  useParams: () => ({ restaurante: "demo" }),
 }));
 
 /** Params no formato do Next 16 (Promise). */
@@ -22,8 +27,12 @@ function params<T>(valor: T): Promise<T> {
 }
 
 describe("layout /[restaurante]", () => {
-  it("pré-gera os dois restaurantes de demonstração", async () => {
-    expect(await generateStaticParams()).toEqual([{ restaurante: "demo" }, { restaurante: "bistro-aurora" }]);
+  it("pré-gera os três restaurantes de demonstração", async () => {
+    expect(await generateStaticParams()).toEqual([
+      { restaurante: "demo" },
+      { restaurante: "bistro-aurora" },
+      { restaurante: "cantina-da-praca" },
+    ]);
   });
 
   it("aplica o tema e mostra o QR de avaliação clicável", async () => {
@@ -51,8 +60,10 @@ describe("layout /[restaurante]", () => {
   });
 
   it("título com o nome do restaurante", async () => {
-    expect(await metadataRestaurante({ params: params({ restaurante: "demo" }) })).toEqual({
+    expect(await metadataRestaurante({ params: params({ restaurante: "demo" }) })).toMatchObject({
       title: "Cardápio — Restaurante Demonstração",
+      description: "Cardápio de demonstração com pratos em 3D e realidade aumentada.",
+      openGraph: { siteName: "Restaurante Demonstração", locale: "pt_BR" },
     });
     expect(await metadataRestaurante({ params: params({ restaurante: "nao-existe" }) })).toEqual({});
   });
@@ -105,9 +116,60 @@ describe("página /[restaurante]/[produto]", () => {
   });
 
   it("título com produto e restaurante", async () => {
-    expect(await metadataProduto({ params: params({ restaurante: "demo", produto: "pao-de-queijo" }) })).toEqual({
+    expect(await metadataProduto({ params: params({ restaurante: "demo", produto: "pao-de-queijo" }) })).toMatchObject({
       title: "Pão de queijo (porção) — Restaurante Demonstração",
+      description: "Porção com 6 unidades. Produto sem modelo 3D: aparece só com foto.",
     });
     expect(await metadataProduto({ params: params({ restaurante: "demo", produto: "pudim" }) })).toEqual({});
+  });
+});
+
+describe("loading e not-found de /[restaurante]", () => {
+  it("loading do cardápio e do produto mostram esqueletos", () => {
+    const { unmount } = render(<CarregandoCardapio />);
+    expect(screen.getByRole("status")).toHaveTextContent("Carregando o cardápio…");
+    unmount();
+    render(<CarregandoProduto />);
+    expect(screen.getByRole("status")).toHaveTextContent("Carregando o produto…");
+  });
+
+  it("produto não encontrado oferece a volta ao cardápio do restaurante", () => {
+    render(<ProdutoNaoEncontrado />);
+    expect(screen.getByRole("heading", { name: "Produto não encontrado" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Voltar ao cardápio" })).toHaveAttribute("href", "/demo");
+  });
+});
+
+describe("QR de avaliação em todas as telas do restaurante (ESCOPO item 7)", () => {
+  /** Confere que o QR clicável está no cabeçalho fixo. */
+  function conferirQr() {
+    const cabecalho = screen.getByTestId("cabecalho-restaurante");
+    expect(cabecalho.className).toMatch(/\bsticky\b/);
+    expect(cabecalho.className).toMatch(/\btop-0\b/);
+    const qr = within(cabecalho).getByRole("link", { name: /Avalie-nos no Google/ });
+    expect(qr).toHaveAttribute("href", "https://g.page/r/EXEMPLO-CANTINA-DA-PRACA/review");
+    expect(qr).toHaveAttribute("target", "_blank");
+    expect(qr.querySelector("svg")).toBeInTheDocument();
+  }
+
+  it("aparece no cardápio", async () => {
+    const pagina = await CardapioPage({ params: params({ restaurante: "cantina-da-praca" }) });
+    render(await RestauranteLayout({ params: params({ restaurante: "cantina-da-praca" }), children: pagina }));
+    expect(screen.getByRole("navigation", { name: "Categorias" })).toBeInTheDocument();
+    conferirQr();
+  });
+
+  it("aparece na página do produto com modelo 3D (de onde se abre o AR)", async () => {
+    const pagina = await ProdutoPage({
+      params: params({ restaurante: "cantina-da-praca", produto: "prato-referencia-28cm" }),
+    });
+    render(await RestauranteLayout({ params: params({ restaurante: "cantina-da-praca" }), children: pagina }));
+    expect(document.querySelector('[data-slot="visualizador-3d"]')).toBeInTheDocument();
+    conferirQr();
+  });
+
+  it("aparece na página de produto não encontrado", async () => {
+    render(await RestauranteLayout({ params: params({ restaurante: "cantina-da-praca" }), children: <ProdutoNaoEncontrado /> }));
+    conferirQr();
   });
 });

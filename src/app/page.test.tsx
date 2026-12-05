@@ -17,5 +17,6 @@ describe("HomePage", () => {
     expect(aurora).toHaveAttribute("href", "/bistro-aurora");
     // Cada card usa as cores do próprio restaurante.
     expect(aurora.style.getPropertyValue("--marca-primaria")).toBe("#7c2d12");
+    expect(screen.getByRole("link", { name: /Cantina da Praça/ })).toHaveAttribute("href", "/cantina-da-praca");
   });
 });

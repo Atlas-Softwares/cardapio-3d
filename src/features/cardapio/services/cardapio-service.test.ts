@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { validarLinkAvaliacao } from "../models/avaliacao";
 import { temArDisponivel } from "../models/produto";
+import { slugReservado } from "../models/restaurante";
 import {
   listarCategorias,
   listarProdutos,
@@ -17,11 +18,36 @@ import {
 const PASTA_PUBLIC = join(process.cwd(), "public");
 
 describe("cardapio-service", () => {
-  it("tem dois restaurantes de demonstração com slugs únicos e temas diferentes", async () => {
+  it("tem três restaurantes de demonstração com slugs únicos, não reservados, e temas diferentes", async () => {
     const restaurantes = await listarRestaurantes();
-    expect(restaurantes).toHaveLength(2);
-    expect(new Set(restaurantes.map((r) => r.slug)).size).toBe(2);
-    expect(restaurantes[0].tema).not.toEqual(restaurantes[1].tema);
+    expect(restaurantes.map((r) => r.slug)).toEqual(["demo", "bistro-aurora", "cantina-da-praca"]);
+    expect(restaurantes.some((r) => slugReservado(r.slug))).toBe(false);
+    expect(new Set(restaurantes.map((r) => JSON.stringify(r.tema))).size).toBe(3);
+  });
+
+  it("slug reservado nunca vira restaurante", async () => {
+    expect(await obterRestaurante("painel")).toBeNull();
+    expect(await obterRestaurante("prova-ar")).toBeNull();
+  });
+
+  it("a cantina tem o próprio arquivo do prato de teste, idêntico ao conferido na demo", async () => {
+    const prato = await obterProduto("cantina-da-praca", "prato-referencia-28cm");
+    expect(prato?.modelo?.glbUrl).toBe("/modelos/cantina-da-praca/prato-teste-28cm.glb");
+    const copia = readFileSync(join(PASTA_PUBLIC, "modelos/cantina-da-praca/prato-teste-28cm.glb"));
+    const original = readFileSync(join(PASTA_PUBLIC, "modelos/demo/prato-teste-28cm.glb"));
+    expect(copia.equals(original)).toBe(true);
+
+    const produtos = await listarProdutos("cantina-da-praca");
+    expect(produtos.length).toBeGreaterThanOrEqual(6);
+    expect(produtos.filter((p) => p.modelo)).toHaveLength(1);
+  });
+
+  it("todo modelo aponta para um GLB que existe em public/", async () => {
+    for (const restaurante of await listarRestaurantes()) {
+      for (const produto of await listarProdutos(restaurante.slug)) {
+        if (produto.modelo) expect(existsSync(join(PASTA_PUBLIC, produto.modelo.glbUrl)), produto.modelo.glbUrl).toBe(true);
+      }
+    }
   });
 
   it("busca restaurante pelo slug", async () => {
@@ -111,8 +137,9 @@ describe("cardapio-service", () => {
   });
 
   it("links de avaliação cadastrados passam na validação; o segundo restaurante não tem link", async () => {
-    const [demo, aurora] = await listarRestaurantes();
+    const [demo, aurora, cantina] = await listarRestaurantes();
     expect(validarLinkAvaliacao(demo.avaliacaoGoogleUrl)).not.toBeNull();
+    expect(validarLinkAvaliacao(cantina.avaliacaoGoogleUrl)).not.toBeNull();
     expect(aurora.avaliacaoGoogleUrl).toBeUndefined();
   });
 });
