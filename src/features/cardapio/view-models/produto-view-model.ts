@@ -1,0 +1,87 @@
+// Dados prontos para a página de detalhe do produto.
+import type { Modelo3D } from "@/shared/types/modelo-3d";
+
+import { ancoraDaCategoria } from "../models/categoria";
+import { formatarPreco } from "../models/preco";
+import {
+  formatarCm,
+  formatarMedidas,
+  TEXTO_VALIDACAO_ESCALA,
+  temArDisponivel,
+  temModeloUtilizavel,
+  type FotoProduto,
+  type Produto,
+} from "../models/produto";
+
+/** Uma linha da lista de medidas (ex.: "Largura" / "28 cm"). */
+export type MedidaViewModel = {
+  /** Nome da medida. */
+  rotulo: string;
+  /** Valor formatado. */
+  valor: string;
+};
+
+/** Parte 3D da página; só existe quando o produto tem modelo utilizável. */
+export type ModeloProdutoViewModel = {
+  /** Modelo completo, para o componente Visualizador3D. */
+  modelo: Modelo3D;
+  /** Resumo "L × P × A cm". */
+  resumoMedidas: string;
+  /** Medidas uma a uma. */
+  medidas: MedidaViewModel[];
+  /** Texto sobre a conferência de escala. */
+  situacaoEscala: string;
+  /** Se o botão de AR pode aparecer. */
+  arDisponivel: boolean;
+  /** true quando é um modelo demonstrativo (não é o prato real). */
+  demonstrativo: boolean;
+  /** Crédito e licença do arquivo, quando houver. */
+  credito: string | null;
+};
+
+/** O que a página do produto precisa mostrar. */
+export type DetalheProdutoViewModel = {
+  /** Nome do produto. */
+  nome: string;
+  /** Descrição. */
+  descricao: string;
+  /** Preço formatado em reais. */
+  preco: string;
+  /** Foto de capa. */
+  foto: FotoProduto;
+  /** Link de volta ao cardápio, já na categoria do produto. */
+  hrefVoltar: string;
+  /** Dados 3D; `null` quando o produto aparece só com foto. */
+  modelo: ModeloProdutoViewModel | null;
+};
+
+/** Monta a parte 3D a partir de um modelo utilizável. */
+function montarModelo(produto: Produto & { modelo: Modelo3D }): ModeloProdutoViewModel {
+  const { modelo } = produto;
+  const { larguraCm, profundidadeCm, alturaCm } = modelo.dimensoes;
+  return {
+    modelo,
+    resumoMedidas: formatarMedidas(modelo.dimensoes),
+    medidas: [
+      { rotulo: "Largura", valor: formatarCm(larguraCm) },
+      { rotulo: "Profundidade", valor: formatarCm(profundidadeCm) },
+      { rotulo: "Altura", valor: formatarCm(alturaCm) },
+    ],
+    situacaoEscala: TEXTO_VALIDACAO_ESCALA[modelo.validacaoEscala],
+    arDisponivel: temArDisponivel(produto),
+    demonstrativo: modelo.origem === "demonstrativo",
+    credito: modelo.credito ?? null,
+  };
+}
+
+/** Monta a página do produto. Modelo ausente ou não utilizável → só a foto. */
+export function montarDetalheProduto(restauranteSlug: string, produto: Produto): DetalheProdutoViewModel {
+  return {
+    nome: produto.nome,
+    descricao: produto.descricao,
+    preco: formatarPreco(produto.precoCentavos),
+    foto: produto.foto,
+    hrefVoltar: `/${restauranteSlug}#${ancoraDaCategoria(produto.categoriaSlug)}`,
+    modelo: temModeloUtilizavel(produto) ? montarModelo(produto) : null,
+  };
+}
