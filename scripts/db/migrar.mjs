@@ -1,3 +1,6 @@
+import { carregarAmbienteBanco } from "./servidor.mjs";
+
+carregarAmbienteBanco();
 const { obterBanco, fecharBanco } = await import("../../src/server/db/cliente.ts");
 
 try {

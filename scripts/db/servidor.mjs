@@ -1,4 +1,11 @@
-import { registerHooks } from "node:module";
+import { createRequire, registerHooks } from "node:module";
+
+/** Carrega os arquivos .env com a mesma precedência do aplicativo Next.js. */
+export function carregarAmbienteBanco() {
+  const exigirDoNext = createRequire(import.meta.resolve("next/package.json"));
+  const { loadEnvConfig } = exigirDoNext("@next/env");
+  loadEnvConfig(process.cwd(), process.env.NODE_ENV !== "production");
+}
 
 // A execução pelo Node já está no servidor, fora do compilador do Next.js.
 registerHooks({

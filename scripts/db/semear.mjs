@@ -2,6 +2,9 @@ import { fecharBanco, obterBanco } from "../../src/server/db/cliente.ts";
 import { usuarios } from "../../src/server/db/schema.ts";
 import { gerarHashSenha } from "../../src/server/auth/senha.ts";
 import { semearDemo } from "./semear-demo.ts";
+import { carregarAmbienteBanco } from "./servidor.mjs";
+
+carregarAmbienteBanco();
 
 // A senha fixa e os logins .test são exclusivos da semente local.
 if (process.env.NODE_ENV === "production" || process.env.DATABASE_URL) {
