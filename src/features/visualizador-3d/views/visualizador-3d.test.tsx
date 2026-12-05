@@ -74,6 +74,7 @@ describe("Visualizador3D", () => {
     expect(activateAR).not.toHaveBeenCalled();
 
     const folha = screen.getByRole("dialog", { name: "Ver o prato na sua mesa" }) as HTMLDialogElement;
+    expect(folha).toHaveClass("movimento-dialogo", "movimento-folha");
     expect(folha.open).toBe(true);
     expect(folha).toHaveFocus();
     expect(within(folha).getByText("1. Permita a câmera")).toBeInTheDocument();
