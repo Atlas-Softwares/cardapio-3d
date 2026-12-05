@@ -8,12 +8,14 @@ Registro separado por tipo de teste (exigência do `docs/ESCOPO.md`, item 9).
 | Data | Branch | O que cobre | Resultado |
 |---|---|---|---|
 | 04/12/2026 | teste/integracao | 92 testes Vitest: medição/calibração/validação de GLB, prato procedural, estados do visualizador (capa, progresso, erro, AR disponível/indisponível/falhou, fim da consulta), cardápio, rotas, isolamento entre restaurantes, QR de avaliação. `modelos:validar`: prato 28,00 × 28,00 × 2,50 cm e abacate 10,00 × 6,77 × 4,39 cm (tolerância 2%), base em Y = 0. tsc, lint e `next build`. | ✅ |
+| 05/12/2026 | teste/integracao | 172 testes Vitest: + painel (sessão, autorização por restaurante, store, telas), editor de modelo 3D (leitura e validação de GLB/USDZ, conferência de escala, AR bloqueado), cardápio completo (busca, filtro, cantina, slugs reservados). tsc, lint e `next build`. | ✅ |
 
 ## Testes no navegador (desktop/emulação)
 
 | Data | Navegador | O que foi conferido | Resultado |
 |---|---|---|---|
 | 04/12/2026 | HTTP (curl em `next start`) | Rotas 200 (`/`, `/demo`, produtos, `/bistro-aurora`, `/prova-ar`); 404 para restaurante inexistente e produto de outro restaurante; GLB como `model/gltf-binary`; Permissions-Policy libera câmera e WebXR; QR de avaliação no HTML. | ✅ |
+| 05/12/2026 | HTTP (curl em `next start`) | `/cantina-da-praca` e produto 200; GLB da cantina servido da pasta dela; `/painel` sem sessão e com cookie forjado → 307 para `/painel/entrar`. | ✅ |
 | — | Chrome/Safari desktop | Carregar o 3D, girar, progresso, tentar novamente. | ⏳ pendente |
 
 ## Testes físicos realizados
