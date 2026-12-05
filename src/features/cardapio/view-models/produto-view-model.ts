@@ -1,5 +1,6 @@
 // Dados prontos para a página de detalhe do produto.
 import type { Modelo3D } from "@/shared/types/modelo-3d";
+import type { ProdutoDoEvento } from "@/features/estatisticas/models/evento";
 
 import { formatarPreco } from "../models/preco";
 import {
@@ -40,6 +41,8 @@ export type ModeloProdutoViewModel = {
 
 /** O que a página do produto precisa mostrar. */
 export type DetalheProdutoViewModel = {
+  /** Identidade pública para os contadores da página. */
+  contextoEvento: ProdutoDoEvento;
   /** Nome do produto. */
   nome: string;
   /** Descrição. */
@@ -76,6 +79,7 @@ function montarModelo(produto: Produto & { modelo: Modelo3D }): ModeloProdutoVie
 /** Monta a página do produto. Modelo ausente ou não utilizável → só a foto. */
 export function montarDetalheProduto(restauranteSlug: string, produto: Produto): DetalheProdutoViewModel {
   return {
+    contextoEvento: { restaurante: restauranteSlug, produto: produto.slug },
     nome: produto.nome,
     descricao: produto.descricao,
     preco: formatarPreco(produto.precoCentavos),

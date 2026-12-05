@@ -6,6 +6,8 @@ import Image from "next/image";
 import { LinkVoltarCardapio as Link } from "../view-models/link-voltar-cardapio";
 
 import { Visualizador3D } from "@/features/visualizador-3d/views/visualizador-3d";
+import type { ProdutoDoEvento } from "@/features/estatisticas/models/evento";
+import { EventoDeVista } from "@/features/estatisticas/views/evento-de-vista";
 
 import type { FotoProduto } from "../models/produto";
 import type { DetalheProdutoViewModel, ModeloProdutoViewModel } from "../view-models/produto-view-model";
@@ -25,13 +27,15 @@ type SecaoModeloProps = {
   foto: FotoProduto;
   /** Dados do modelo utilizável. */
   modelo: ModeloProdutoViewModel;
+  /** Identidade pública do prato usada pelos controles 3D. */
+  contextoEvento: ProdutoDoEvento;
 };
 
 /** Legenda de quando a foto não é do prato servido. */
 const TEXTO_ILUSTRATIVA = "Imagem ilustrativa";
 
 /** Seção 3D: palco do visualizador, medidas reais e origem do modelo. */
-function SecaoModelo({ nome, foto, modelo }: SecaoModeloProps) {
+function SecaoModelo({ nome, foto, modelo, contextoEvento }: SecaoModeloProps) {
   return (
     <section aria-label="Prato em 3D" className="flex flex-col gap-5">
       {/* Visualizador 3D + AR (features/visualizador-3d): mostra a capa primeiro e só
@@ -46,6 +50,7 @@ function SecaoModelo({ nome, foto, modelo }: SecaoModeloProps) {
           capaPrioritaria
           legendaCapa={foto.ilustrativa ? TEXTO_ILUSTRATIVA : undefined}
           animarCapa
+          contextoEvento={contextoEvento}
         />
       </div>
 
@@ -79,6 +84,7 @@ function SecaoModelo({ nome, foto, modelo }: SecaoModeloProps) {
 export function ProdutoView({ produto }: ProdutoViewProps) {
   const conteudo = (
     <main className="mx-auto flex max-w-3xl flex-col gap-5 px-4 pt-4 pb-10">
+      <EventoDeVista contexto={produto.contextoEvento} />
       {/* Texto visível curto ("Cardápio", como no Figma); o nome acessível diz a ação e
           contém o texto visível (WCAG 2.5.3, quem usa comando de voz fala "Cardápio"). */}
       <Link
@@ -98,7 +104,7 @@ export function ProdutoView({ produto }: ProdutoViewProps) {
       </div>
 
       {produto.modelo ? (
-        <SecaoModelo nome={produto.nome} foto={produto.foto} modelo={produto.modelo} />
+        <SecaoModelo nome={produto.nome} foto={produto.foto} modelo={produto.modelo} contextoEvento={produto.contextoEvento} />
       ) : (
         <figure className="flex flex-col gap-2">
           <CapaEmTransicao>

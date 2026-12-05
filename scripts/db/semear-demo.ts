@@ -1,11 +1,12 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, notExists, sql } from "drizzle-orm";
 import { CATEGORIAS_DEMO, PRODUTOS_DEMO, RESTAURANTES_DEMO } from "../../src/features/cardapio/services/dados-demo";
+import { diaEmUtc, type TipoEvento } from "../../src/features/estatisticas/models/evento";
 import { gerarHashSenha } from "../../src/server/auth/senha";
 import { obterBanco } from "../../src/server/db/cliente";
-import { categorias, membros, modelos3d, produtos, restaurantes, usuarios } from "../../src/server/db/schema";
+import { categorias, estatisticasDiarias, membros, modelos3d, produtos, restaurantes, usuarios } from "../../src/server/db/schema";
 import { validarUploadGlb, validarUploadUsdz } from "../../src/server/modelos/validar-upload";
 
 /** Lê um modelo publicado na pasta estática do próprio restaurante. */
@@ -16,6 +17,29 @@ async function lerModeloDemo(url: string, slug: string, extensao: "glb" | "usdz"
     throw new Error(`Arquivo de demonstração fora da pasta de ${slug}: ${url}`);
   }
   return readFile(resolve("public", "." + url));
+}
+
+/** Acrescenta contadores fictícios aos pratos demo que ainda não têm estatísticas. */
+async function semearEstatisticasDemo() {
+  const banco = await obterBanco();
+  const pratos = await banco.select({
+    produtoId: produtos.id, restauranteId: produtos.restauranteId, slug: produtos.slug,
+  }).from(produtos).innerJoin(restaurantes, eq(restaurantes.id, produtos.restauranteId))
+    .where(and(eq(restaurantes.slug, "demo"), notExists(
+      banco.select({ existe: sql`1` }).from(estatisticasDiarias).where(
+        and(eq(estatisticasDiarias.restauranteId, produtos.restauranteId), eq(estatisticasDiarias.produtoId, produtos.id)),
+      ),
+    )));
+  const agora = new Date();
+  const registros = pratos.flatMap(({ produtoId, restauranteId, slug }) => {
+    const amostras: [TipoEvento, number][] = slug === "abacate-demonstrativo"
+      ? [["ver-produto", 45], ["abrir-3d", 18], ["abrir-ar", 7], ["ar-indisponivel", 3], ["ar-falhou", 1]]
+      : slug === "suco-de-laranja" ? [["ver-produto", 21]] : [];
+    return [1, 5, 12, 24].flatMap((diasAtras, indice) => amostras.map(([tipo, total]) => ({
+      produtoId, restauranteId, tipo, dia: diaEmUtc(agora, diasAtras), total: total + indice,
+    })));
+  });
+  if (registros.length) await banco.insert(estatisticasDiarias).values(registros).onConflictDoNothing();
 }
 
 /** Carrega os restaurantes de demonstração e um administrador exclusivo por restaurante. */
@@ -72,4 +96,5 @@ export async function semearDemo() {
       }
     });
   }
+  await semearEstatisticasDemo();
 }
