@@ -1,6 +1,7 @@
 // Dados prontos para a página de detalhe do produto.
 import type { Modelo3D } from "@/shared/types/modelo-3d";
 import type { ProdutoDoEvento } from "@/features/estatisticas/models/evento";
+import type { Alergeno, Dieta } from "../models/alimentacao";
 
 import { formatarPreco } from "../models/preco";
 import {
@@ -43,6 +44,10 @@ export type ModeloProdutoViewModel = {
 export type DetalheProdutoViewModel = {
   /** Identidade pública para os contadores da página. */
   contextoEvento: ProdutoDoEvento;
+  /** Dietas cadastradas pelo restaurante. */
+  dietas?: Dieta[];
+  /** Alergênicos cadastrados pelo restaurante. */
+  alergenos?: Alergeno[];
   /** Nome do produto. */
   nome: string;
   /** Descrição. */
@@ -84,6 +89,8 @@ export function montarDetalheProduto(restauranteSlug: string, produto: Produto):
     descricao: produto.descricao,
     preco: formatarPreco(produto.precoCentavos),
     foto: produto.foto,
+    dietas: produto.dietas,
+    alergenos: produto.alergenos,
     hrefVoltar: `/${restauranteSlug}#produto-${produto.slug}`,
     modelo: temModeloUtilizavel(produto) ? montarModelo(produto) : null,
   };

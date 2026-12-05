@@ -1,7 +1,7 @@
 // Página de detalhe do produto (docs/DESIGN.md, seção 6, telas 2 a 7): nome, preço e
 // descrição; com modelo 3D, o palco do visualizador no lugar da foto, as medidas reais
 // e a barra fixa "Ver na minha mesa"; sem modelo, só a foto (ESCOPO item 5).
-import { ArrowLeft, Ruler } from "lucide-react";
+import { ArrowLeft, Info, Ruler } from "lucide-react";
 import Image from "next/image";
 import { LinkVoltarCardapio as Link } from "../view-models/link-voltar-cardapio";
 
@@ -10,6 +10,7 @@ import type { ProdutoDoEvento } from "@/features/estatisticas/models/evento";
 import { EventoDeVista } from "@/features/estatisticas/views/evento-de-vista";
 
 import type { FotoProduto } from "../models/produto";
+import { ROTULO_ALERGENO, ROTULO_DIETA } from "../models/alimentacao";
 import type { DetalheProdutoViewModel, ModeloProdutoViewModel } from "../view-models/produto-view-model";
 import { CapaEmTransicao, TransicaoCardapio } from "./transicoes-cardapio";
 
@@ -128,6 +129,25 @@ export function ProdutoView({ produto }: ProdutoViewProps) {
           )}
         </figure>
       )}
+      <section aria-labelledby="dietas-e-alergenicos" className="grid gap-3 rounded-cartao border border-marca-borda bg-marca-superficie p-4">
+        <h2 id="dietas-e-alergenicos" className="text-lg leading-6 font-semibold">Dietas e alergênicos</h2>
+        <dl className="grid gap-2">
+          <div>
+            <dt className="font-semibold">Dietas</dt>
+            <dd className="text-marca-texto-suave">{produto.dietas?.length
+              ? produto.dietas.map((dieta) => ROTULO_DIETA[dieta]).join(", ") : "Não informadas"}</dd>
+          </div>
+          <div>
+            <dt className="font-semibold">Contém</dt>
+            <dd className="text-marca-texto-suave">{produto.alergenos?.length
+              ? produto.alergenos.map((alergeno) => ROTULO_ALERGENO[alergeno]).join(", ") : "Alergênicos não informados"}</dd>
+          </div>
+        </dl>
+        <p className="movimento-aparecer flex items-start gap-2 rounded-controle bg-status-info-fundo p-3 text-sm text-status-info-texto">
+          <Info aria-hidden="true" className="size-5 shrink-0 text-status-info-icone" />
+          Informação do restaurante. Em caso de alergia, confirme com a equipe.
+        </p>
+      </section>
     </main>
   );
   return <TransicaoCardapio>{conteudo}</TransicaoCardapio>;

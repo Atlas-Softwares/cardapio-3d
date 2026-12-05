@@ -1,6 +1,7 @@
 import "server-only";
 import { sql } from "drizzle-orm";
 import { boolean, check, date, doublePrecision, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { ALERGENOS, DIETAS } from "../../features/cardapio/models/alimentacao";
 import type { TemaRestaurante } from "../../features/cardapio/models/restaurante";
 import { TIPOS_EVENTO } from "../../features/estatisticas/models/evento";
 import type { DimensoesFisicas, OrigemModelo, ValidacaoEscala } from "../../shared/types/modelo-3d";
@@ -78,6 +79,12 @@ export const categorias = pgTable("categorias", {
   publicado: boolean().default(false).notNull(),
 }, (t) => [unique().on(t.restauranteId, t.slug), unique().on(t.restauranteId, t.id)]);
 
+/** Valores que o cadastro aceita para dietas. */
+export const dietaProduto = pgEnum("dieta_produto", DIETAS);
+
+/** Valores que o cadastro aceita para alergênicos. */
+export const alergenoProduto = pgEnum("alergeno_produto", ALERGENOS);
+
 /** Produtos com categoria do mesmo restaurante, preço em centavos e medidas físicas opcionais. */
 export const produtos = pgTable("produtos", {
   id: uuid().defaultRandom().primaryKey(),
@@ -86,6 +93,8 @@ export const produtos = pgTable("produtos", {
   slug: text().notNull(),
   nome: text().notNull(),
   descricao: text().notNull(),
+  dietas: dietaProduto().array().default(sql`'{}'`).notNull(),
+  alergenos: alergenoProduto().array().default(sql`'{}'`).notNull(),
   precoCentavos: integer("preco_centavos").notNull(),
   fotoUrl: text("foto_url").notNull(),
   fotoDescricao: text("foto_descricao").default("").notNull(),

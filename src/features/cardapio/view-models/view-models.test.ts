@@ -155,3 +155,25 @@ describe("filtrarCardapio", () => {
     expect(filtrarCardapio(secoes, { busca: "xyz", so3d: false })).toEqual([]);
   });
 });
+
+describe("dietas e alergênicos", () => {
+  const secoes = montarCardapio("demo", CATEGORIAS_DEMO, PRODUTOS_DEMO);
+  const ids = (filtro: Parameters<typeof filtrarCardapio>[1]) => filtrarCardapio(secoes, filtro).flatMap((s) => s.produtos.map((p) => p.id));
+
+  it("o card e o detalhe levam o que o restaurante declarou", () => {
+    const abacate = secoes.flatMap((s) => s.produtos).find((p) => p.id === "demo-abacate");
+    expect(abacate?.dietas).toEqual(["vegano", "vegetariano", "sem-gluten", "sem-lactose"]);
+    expect(montarDetalheProduto("demo", produtoDemo("pao-de-queijo"))).toMatchObject({ dietas: undefined, alergenos: ["leite", "ovo"] });
+  });
+
+  it("cada dieta escolhida precisa estar declarada no prato", () => {
+    expect(ids({ busca: "", so3d: false, dietas: ["vegano"] })).toEqual(["demo-abacate"]);
+    expect(ids({ busca: "", so3d: false, dietas: ["vegano", "sem-gluten"] })).toEqual(["demo-abacate"]);
+    expect(ids({ busca: "", so3d: false, dietas: [] })).toHaveLength(contarProdutos(secoes));
+  });
+
+  it("combina dieta com busca e com o filtro 3D", () => {
+    expect(ids({ busca: "abacate", so3d: true, dietas: ["sem-lactose"] })).toEqual(["demo-abacate"]);
+    expect(ids({ busca: "suco", so3d: false, dietas: ["vegano"] })).toEqual([]);
+  });
+});
