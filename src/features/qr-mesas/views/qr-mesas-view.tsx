@@ -27,9 +27,9 @@ const GRADE: Record<CopiasPorFolha, string> = {
 
 /** Tamanho do QR em cada opção, para caber na folha A4. */
 const TAMANHO_QR: Record<CopiasPorFolha, string> = {
-  1: "size-72 print:size-[11cm]",
-  2: "size-56 print:size-[7cm]",
-  4: "size-44 print:size-[5.5cm]",
+  1: "w-72 print:w-[11cm]",
+  2: "w-56 print:w-[7cm]",
+  4: "w-44 print:w-[5.5cm]",
 };
 
 /** Controles (escondidos na impressão) e as cópias do cartão de mesa. */
@@ -40,8 +40,8 @@ export function QrMesasView({ restauranteSlug, restauranteNome, url, qrSvg, copi
       <header className={`${css.cabecalho} print:hidden`}>
         <div className={`${css.largura} ${css.topo}`}>
           <div>
-            <p className="mb-1 text-sm font-semibold text-marca-texto-suave">QR do cardápio para as mesas</p>
-            <h1 className={css.titulo}>{restauranteNome}</h1>
+            <p className="mb-1 text-sm font-semibold text-marca-texto-suave">{restauranteNome}</p>
+            <h1 className={css.titulo}>QR do cardápio para as mesas</h1>
           </div>
           <Link href={`/painel?restaurante=${encodeURIComponent(restauranteSlug)}`} className={css.secundario}>
             Voltar ao painel
@@ -61,6 +61,9 @@ export function QrMesasView({ restauranteSlug, restauranteNome, url, qrSvg, copi
             ))}
           </nav>
           <BotaoImprimir />
+          <Link href={url} aria-label={`Ver cardápio público de ${restauranteNome}`} className={css.secundario}>
+            Ver cardápio público
+          </Link>
         </div>
 
         <ul className={`grid gap-6 print:gap-[1cm] ${GRADE[copias]}`} aria-label="Cartões para imprimir">
@@ -70,7 +73,7 @@ export function QrMesasView({ restauranteSlug, restauranteNome, url, qrSvg, copi
               <p className="text-2xl leading-tight font-bold wrap-anywhere">{restauranteNome}</p>
               {/* Fundo branco fixo para a câmera ler em qualquer impressão. */}
               <div role="img" aria-label={`QR Code do cardápio de ${restauranteNome}`}
-                className={`${TAMANHO_QR[copias]} [&>svg]:size-full`}
+                className={`${TAMANHO_QR[copias]} h-auto max-w-full aspect-square [&>svg]:size-full`}
                 dangerouslySetInnerHTML={{ __html: qrSvg }} />
               <p className="text-lg font-semibold">Aponte a câmera para ver o cardápio</p>
               <p className="text-sm wrap-anywhere">{url}</p>

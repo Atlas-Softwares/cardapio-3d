@@ -21,15 +21,16 @@ export default function ProvaArPage() {
     <main className="mx-auto max-w-5xl px-5 py-10">
       <h1 className="mb-6 text-3xl font-bold">Prova de realidade aumentada</h1>
       <div className="grid gap-5 md:grid-cols-2">
-        {modelosDemonstrativos.map(({ nome, modelo }) => {
+        {modelosDemonstrativos.map(({ nome, modelo }, indice) => {
+          const idTitulo = `modelo-demonstrativo-${indice}`;
           const { larguraCm, profundidadeCm, alturaCm } = modelo.dimensoes;
           const medidas = [larguraCm, profundidadeCm, alturaCm]
             .map((medida) => medida.toLocaleString("pt-BR"))
             .join(" × ");
 
           return (
-            <article key={modelo.glbUrl} className="space-y-2 rounded-xl border border-stone-200 bg-white p-4 text-stone-900">
-              <h2 className="text-xl font-semibold">{nome}</h2>
+            <article key={modelo.glbUrl} aria-labelledby={idTitulo} className="space-y-2 rounded-xl border border-stone-200 bg-white p-4 text-stone-900">
+              <h2 id={idTitulo} className="text-xl font-semibold">{nome}</h2>
               <p>{rotuloDoModelo(modelo.glbUrl)}</p>
               <p className="text-sm">{medidas} cm (largura × profundidade × altura)</p>
               {modelo.credito && <p className="text-sm">{modelo.credito}</p>}

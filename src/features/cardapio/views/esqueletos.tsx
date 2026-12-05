@@ -6,7 +6,7 @@
  * movimento (motion-safe), como pede docs/DESIGN.md (seção 8).
  */
 function Bloco({ className }: { /** Tamanho e forma do bloco (classes Tailwind). */ className: string }) {
-  return <div aria-hidden="true" className={`rounded-lg bg-marca-superficie-2 motion-safe:animate-pulse ${className}`} />;
+  return <div aria-hidden="true" className={`bg-marca-superficie-2 motion-safe:animate-pulse ${className}`} />;
 }
 
 /** Esqueleto da lista do cardápio: busca, chips e cards no tamanho do card real. */
@@ -22,7 +22,7 @@ export function EsqueletoCardapio() {
           <Bloco key={i} className="h-toque w-24 rounded-full" />
         ))}
       </div>
-      <Bloco className="h-6 w-32" />
+      <Bloco className="h-6 w-32 rounded-controle" />
       <div className="grid gap-4 sm:grid-cols-2">
         {[0, 1, 2, 3].map((i) => (
           <div
@@ -32,9 +32,9 @@ export function EsqueletoCardapio() {
           >
             <Bloco className="w-28 shrink-0 self-stretch rounded-none" />
             <div className="flex flex-1 flex-col justify-center gap-2 p-3">
-              <Bloco className="h-4 w-3/4" />
-              <Bloco className="h-3.5 w-1/2" />
-              <Bloco className="h-5 w-1/3" />
+              <Bloco className="h-4 w-3/4 rounded-controle" />
+              <Bloco className="h-3.5 w-1/2 rounded-controle" />
+              <Bloco className="h-5 w-1/3 rounded-controle" />
             </div>
           </div>
         ))}
@@ -43,18 +43,20 @@ export function EsqueletoCardapio() {
   );
 }
 
-/** Esqueleto da página do produto: voltar, foto, título, preço e texto. */
+/** Esqueleto da página do produto: voltar, título, preço, texto e foto. */
 export function EsqueletoProduto() {
   return (
     <main aria-busy="true" className="mx-auto flex max-w-3xl flex-col gap-5 px-4 pt-4 pb-10">
       <p className="sr-only" role="status">
         Carregando o produto…
       </p>
-      <Bloco className="h-11 w-48 rounded-full" />
-      <Bloco className="aspect-[4/3] w-full rounded-xl" />
-      <Bloco className="h-8 w-2/3" />
-      <Bloco className="h-6 w-24" />
-      <Bloco className="h-16 w-full" />
+      <Bloco className="h-toque w-28 rounded-full" />
+      <div className="flex flex-col gap-2">
+        <Bloco className="h-7.5 w-2/3 rounded-controle" />
+        <Bloco className="h-7 w-24 rounded-controle" />
+        <Bloco className="h-6 w-full rounded-controle" />
+      </div>
+      <Bloco className="aspect-[4/3] w-full rounded-cartao" />
     </main>
   );
 }

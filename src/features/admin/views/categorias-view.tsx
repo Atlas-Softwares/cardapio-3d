@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { ordenarCategorias } from "@/features/cardapio/models/categoria";
 import { useConfirmacao } from "../view-models/use-confirmacao";
 import { usePainel } from "../view-models/painel-store";
@@ -16,6 +16,9 @@ export function CategoriasView() {
   const [mensagem, setMensagem] = useState<{ texto: string; erro: boolean }>();
   const categorias = ordenarCategorias(dados.categorias);
   const { pedido, confirmar, responder } = useConfirmacao();
+  const campoNome = useRef<HTMLInputElement>(null);
+  const tituloLista = useRef<HTMLHeadingElement>(null);
+  const erroNome = mensagem?.erro && /^(Informe um nome válido|Já existe .* com esse nome)/.test(mensagem.texto);
 
   /** Aplica uma operação de categoria e devolve se foi concluída. */
   async function executar(edicao: EdicaoPainel, sucesso: string) {
@@ -35,14 +38,19 @@ export function CategoriasView() {
 
   return <div className={classesPainel.colunas}>
     <section className={classesPainel.secao} aria-labelledby="categorias-lista">
-      <h2 className={classesPainel.subtitulo} id="categorias-lista">Categorias</h2>
+      <h2 ref={tituloLista} tabIndex={-1} className={classesPainel.subtitulo} id="categorias-lista">Categorias</h2>
       {categorias.length === 0 ? <p>Adicione uma categoria para organizar os produtos.</p> :
         <ol className={classesPainel.lista}>{categorias.map((categoria, indice) =>
           <li className={classesPainel.linha} key={categoria.id}>
             <strong>{categoria.nome}</strong>
             <div className={classesPainel.acoes}>
               <button className={classesPainel.secundario} aria-label={`Editar ${categoria.nome}`}
-                onClick={() => { setNome(categoria.nome); setId(categoria.id); setMensagem(undefined); }}>Editar</button>
+                onClick={() => {
+                  setNome(categoria.nome);
+                  setId(categoria.id);
+                  setMensagem(undefined);
+                  campoNome.current?.focus();
+                }}>Editar</button>
               <button className={classesPainel.secundario} aria-label={`Subir ${categoria.nome}`} disabled={salvando || indice === 0}
                 onClick={() => executar({ tipo: "ordenar-categoria", id: categoria.id, sentido: -1 }, "Ordem atualizada.")}>Subir</button>
               <button className={classesPainel.secundario} aria-label={`Descer ${categoria.nome}`} disabled={salvando || indice === categorias.length - 1}
@@ -54,18 +62,23 @@ export function CategoriasView() {
                   confirmar: "Excluir categoria",
                 });
                 if (!confirmado) return;
-                if (await executar({ tipo: "excluir-categoria", id: categoria.id }, "Categoria excluída.") && id === categoria.id) {
-                  setId(undefined);
-                  setNome("");
+                if (await executar({ tipo: "excluir-categoria", id: categoria.id }, "Categoria excluída.")) {
+                  tituloLista.current?.focus();
+                  if (id === categoria.id) {
+                    setId(undefined);
+                    setNome("");
+                  }
                 }
               }}>Excluir</button>
             </div>
           </li>)}</ol>}
+      <DialogoConfirmacao pedido={pedido} responder={responder} />
     </section>
     <section className={classesPainel.secao} aria-labelledby="categoria-form">
       <h2 className={classesPainel.subtitulo} id="categoria-form">{id ? "Editar categoria" : "Nova categoria"}</h2>
       <form className={classesPainel.formulario} onSubmit={salvar}>
-        <label className={classesPainel.rotulo}>Nome da categoria<input className={classesPainel.campo} autoComplete="off" required maxLength={80} value={nome}
+        <label className={classesPainel.rotulo}>Nome da categoria<input ref={campoNome} className={classesPainel.campo} autoComplete="off" required maxLength={80} value={nome}
+          aria-invalid={erroNome || undefined} aria-describedby={erroNome ? "categoria-erro" : undefined}
           onChange={(evento) => setNome(evento.target.value)} /></label>
         <div className={classesPainel.acoes}>
           <button className={classesPainel.botao} disabled={salvando}>Salvar categoria</button>
@@ -73,11 +86,12 @@ export function CategoriasView() {
             setId(undefined);
             setNome("");
             setMensagem(undefined);
+            campoNome.current?.focus();
           }}>Cancelar</button>}
         </div>
-        {mensagem && <p className={mensagem.erro ? classesPainel.erro : classesPainel.mensagem} role={mensagem.erro ? "alert" : "status"}>{mensagem.texto}</p>}
+        <p id="categoria-erro" role="alert" className={mensagem?.erro ? classesPainel.erro : "sr-only"}>{mensagem?.erro ? mensagem.texto : ""}</p>
+        <p role="status" className={mensagem && !mensagem.erro ? classesPainel.mensagem : "sr-only"}>{!mensagem?.erro ? mensagem?.texto : ""}</p>
       </form>
     </section>
-    <DialogoConfirmacao pedido={pedido} responder={responder} />
   </div>;
 }

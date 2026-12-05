@@ -88,7 +88,13 @@ describe("telas do painel", () => {
     fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: "admin@demo.example" } });
     fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "incorreta" } });
     fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("E-mail ou senha inválidos.");
+    expect(await screen.findByText("E-mail ou senha inválidos.")).toHaveAttribute("role", "alert");
+    expect(screen.getByLabelText("E-mail")).toHaveAttribute("autocomplete", "username");
+    expect(screen.getByLabelText("Senha")).toHaveAttribute("autocomplete", "current-password");
+    for (const rotulo of ["E-mail", "Senha"]) {
+      expect(screen.getByLabelText(rotulo)).toBeInvalid();
+      expect(screen.getByLabelText(rotulo)).toHaveAccessibleDescription(/E-mail ou senha inválidos/);
+    }
     expect(screen.getByLabelText("E-mail")).toHaveValue("admin@demo.example");
     expect(screen.getByLabelText("Senha")).toHaveValue("");
     expect(localStorage.getItem("cardapio3d:painel:v1:demo")).toBeNull();
@@ -108,7 +114,8 @@ describe("telas do painel", () => {
     fireEvent.change(link, { target: { value: "http://g.page/r/exemplo/review" } });
     expect(screen.queryByRole("img", { name: "QR Code de avaliação" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Salvar aparência" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Informe um link HTTPS");
+    expect(await screen.findByText("Informe um link HTTPS de avaliação do Google.")).toHaveAttribute("role", "alert");
+    expect(link).toHaveAccessibleDescription(/Informe um link HTTPS de avaliação do Google/);
     fireEvent.change(link, { target: { value: "https://g.page/r/exemplo/review" } });
     expect(await screen.findByRole("img", { name: "QR Code de avaliação" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Salvar aparência" }));
@@ -145,6 +152,7 @@ describe("telas do painel", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Subir Doces" }));
     await waitFor(() => expect(screen.getAllByRole("listitem").at(-2)).toHaveTextContent("Doces"));
     fireEvent.click(screen.getByRole("button", { name: "Editar Doces" }));
+    expect(nome).toHaveFocus();
     fireEvent.change(nome, { target: { value: "Sobremesas" } });
     fireEvent.click(salvar);
     const excluir = await screen.findByRole("button", { name: "Excluir Sobremesas" });
@@ -156,8 +164,21 @@ describe("telas do painel", () => {
     expect(editarPainel).toHaveBeenCalledTimes(3);
     fireEvent.click(excluir);
     await responderConfirmacao(/Excluir categoria/);
-    expect(await screen.findByText("Categoria excluída.")).toBeInTheDocument();
+    expect(await screen.findByText("Categoria excluída.")).toHaveAttribute("role", "status");
+    expect(screen.getByRole("heading", { name: "Categorias", level: 2 })).toHaveFocus();
     expect(editarPainel).toHaveBeenLastCalledWith("demo", { tipo: "excluir-categoria", id: doces.id });
+  });
+
+  it("associa o erro de nome ao campo da categoria", async () => {
+    vi.mocked(editarPainel).mockResolvedValueOnce({ erro: "Já existe uma categoria com esse nome." });
+    render(<PainelView base={base} />);
+    fireEvent.click(screen.getByRole("button", { name: "Categorias" }));
+    const nome = screen.getByLabelText("Nome da categoria");
+    fireEvent.change(nome, { target: { value: "Pratos" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar categoria" }));
+    expect(await screen.findByText("Já existe uma categoria com esse nome.")).toHaveAttribute("role", "alert");
+    expect(nome).toBeInvalid();
+    expect(nome).toHaveAccessibleDescription("Já existe uma categoria com esse nome.");
   });
 
   it("envia a foto e o GLB e usa o status do modelo devolvido pelo servidor", async () => {
@@ -195,7 +216,8 @@ describe("telas do painel", () => {
     expect(screen.queryByRole("heading", { name: "Modelo 3D" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Anexar modelo" }));
     fireEvent.click(screen.getByRole("button", { name: "Salvar produto" }));
-    expect(await screen.findByText("Revise a escala")).toBeInTheDocument();
+    expect(await screen.findByText("Revise a escala")).toHaveClass("bg-status-atencao-fundo", "text-status-atencao-texto");
+    expect(screen.getByRole("heading", { name: "Produtos", level: 2 })).toHaveFocus();
     expect(screen.getByText("1 precisa de atenção")).toBeInTheDocument();
     expect(screen.getByText("Pratos · R$ 12,90")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Editar Salada" }));
@@ -209,6 +231,7 @@ describe("telas do painel", () => {
     expect(screen.getByRole("button", { name: "Modelo recebido" })).toHaveAttribute("data-modelo-url", "/arquivos/modelo.glb");
     expect(localStorage.getItem("cardapio3d:painel:v1:demo")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Voltar aos produtos" }));
+    expect(screen.getByRole("heading", { name: "Produtos", level: 2 })).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Excluir Salada" }));
     expect(await screen.findByRole("dialog", { name: "Excluir “Salada”?" })).toHaveAccessibleDescription(
       "Ele sai do cardápio na hora, junto com a foto e o modelo 3D. Não dá para desfazer.",
@@ -217,7 +240,8 @@ describe("telas do painel", () => {
     expect(editarPainel).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Excluir Salada" }));
     await responderConfirmacao(/Excluir prato/);
-    expect(await screen.findByText("Produto excluído.")).toBeInTheDocument();
+    expect(await screen.findByText("Produto excluído.")).toHaveAttribute("role", "status");
+    expect(screen.getByRole("heading", { name: "Produtos", level: 2 })).toHaveFocus();
   });
 
   it("salva um produto novo e reabre direto no teste do celular, com a versão do servidor", async () => {
@@ -260,6 +284,24 @@ describe("telas do painel", () => {
     expect(editarPainel).toHaveBeenLastCalledWith("demo", expect.objectContaining({
       id: "salada-id", modelo: expect.objectContaining({ presente: true, confirmarAparelho: true }),
     }));
+  });
+
+  it("retorna aos dados do produto e descreve o erro de categoria", async () => {
+    vi.mocked(editarPainel).mockResolvedValueOnce({ erro: "Selecione uma categoria do restaurante." });
+    render(<PainelView base={{ ...base, produtos: [{
+      id: "salada", slug: "salada", restauranteSlug: "demo", categoriaSlug: "pratos",
+      nome: "Salada", descricao: "Salada da casa", precoCentavos: 1290,
+      foto: { url: "/arquivos/foto.webp", descricao: "Salada", ilustrativa: false },
+      dimensoes: { larguraCm: 20, profundidadeCm: 18, alturaCm: 4.5 },
+    }] }} EditorModelo3D={EditorTeste} />);
+    fireEvent.click(screen.getByRole("button", { name: "Editar Salada" }));
+    fireEvent.click(screen.getByRole("button", { name: "Medidas do prato" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar produto" }));
+    expect(await screen.findByText("Selecione uma categoria do restaurante.")).toHaveAttribute("role", "alert");
+    expect(screen.getByRole("heading", { name: "Foto e dados", level: 3 })).toHaveFocus();
+    const categoria = screen.getByRole("combobox", { name: "Categoria" });
+    expect(categoria).toBeInvalid();
+    expect(categoria).toHaveAccessibleDescription("Selecione uma categoria do restaurante.");
   });
 
   it("leva da tabela de tamanho de volta às medidas com “Corrigir as medidas”", () => {
