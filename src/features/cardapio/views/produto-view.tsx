@@ -77,7 +77,13 @@ export function ProdutoView({ produto }: ProdutoViewProps) {
           alt={produto.foto.descricao}
           width={400}
           height={300}
+          // Foto principal (LCP): carrega já, com prioridade alta. Sem loading="eager"
+          // o next/image marca lazy e o navegador adia a imagem mais importante.
+          loading="eager"
           fetchPriority="high"
+          // Largura real exibida: tela inteira menos o padding (px-4), até max-w-3xl.
+          // Só faz diferença para fotos JPG/PNG/WebP otimizadas; SVG vai como está.
+          sizes="(min-width: 768px) 736px, calc(100vw - 2rem)"
           className="aspect-[4/3] w-full object-cover"
         />
         {produto.foto.ilustrativa && (

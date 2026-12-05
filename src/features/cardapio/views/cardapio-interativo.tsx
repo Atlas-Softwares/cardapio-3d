@@ -8,6 +8,12 @@ import type { SecaoCardapioViewModel } from "../view-models/cardapio-view-model"
 import { useFiltroCardapio } from "../view-models/use-filtro-cardapio";
 import { CardProduto } from "./card-produto";
 
+/**
+ * Quantos cards da primeira seção carregam a foto já (os que aparecem na
+ * primeira tela do celular); os demais usam lazy loading.
+ */
+const CARDS_PRIORITARIOS = 2;
+
 /** Props da lista interativa. */
 type CardapioInterativoProps = {
   /** Todas as seções do restaurante, na ordem do cardápio. */
@@ -85,7 +91,7 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
             </ul>
           </nav>
 
-          {secoes.map((secao) => (
+          {secoes.map((secao, indiceSecao) => (
             <section
               key={secao.slug}
               id={secao.ancora}
@@ -96,9 +102,12 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
                 {secao.nome}
               </h2>
               <ul className="grid gap-3 sm:grid-cols-2">
-                {secao.produtos.map((produto) => (
+                {secao.produtos.map((produto, indiceProduto) => (
                   <li key={produto.id}>
-                    <CardProduto produto={produto} />
+                    <CardProduto
+                      produto={produto}
+                      prioritario={indiceSecao === 0 && indiceProduto < CARDS_PRIORITARIOS}
+                    />
                   </li>
                 ))}
               </ul>

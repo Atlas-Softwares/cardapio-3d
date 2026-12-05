@@ -28,7 +28,8 @@ export function CabecalhoRestaurante({ cabecalho }: CabecalhoRestauranteProps) {
     >
       <div className="mx-auto flex h-full max-w-3xl items-center justify-between gap-3 px-4">
         <Link href={cabecalho.hrefCardapio} className="flex min-h-11 min-w-0 items-center gap-3 rounded-md">
-          <Image src={cabecalho.logo} alt="" width={40} height={40} className="size-10 shrink-0 rounded-md" />
+          {/* Logo sempre visível no cabeçalho fixo: carrega já, sem esperar o lazy. */}
+          <Image src={cabecalho.logo} alt="" width={40} height={40} loading="eager" className="size-10 shrink-0 rounded-md" />
           <span className="truncate text-lg font-semibold">{cabecalho.nome}</span>
         </Link>
         {cabecalho.avaliacao && <QrAvaliacao avaliacao={cabecalho.avaliacao} />}
