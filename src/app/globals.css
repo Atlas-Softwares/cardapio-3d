@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+/*
+  Tokens de cor white-label. Os valores abaixo são o tema neutro padrão;
+  cada restaurante sobrescreve as variables --marca-* no layout do cardápio
+  (ex.: style={{ "--marca-primaria": "#b23a1e" }}), sem mudar o código.
+*/
+:root {
+  --marca-primaria: #1f2937;
+  --marca-secundaria: #f59e0b;
+  --marca-fundo: #fafaf9;
+  --marca-texto: #1c1917;
+}
+
+@theme inline {
+  --color-marca-primaria: var(--marca-primaria);
+  --color-marca-secundaria: var(--marca-secundaria);
+  --color-marca-fundo: var(--marca-fundo);
+  --color-marca-texto: var(--marca-texto);
+  --font-sans: var(--font-inter);
+}
+
+body {
+  background: var(--marca-fundo);
+  color: var(--marca-texto);
+}
