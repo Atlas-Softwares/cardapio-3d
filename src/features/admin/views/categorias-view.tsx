@@ -2,11 +2,10 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { ordenarCategorias } from "@/features/cardapio/models/categoria";
-import { useConfirmacao } from "../view-models/use-confirmacao";
+import { DialogoConfirmacao, useConfirmacao } from "../view-models/use-confirmacao";
 import { usePainel } from "../view-models/painel-store";
 import type { EdicaoPainel } from "../models/painel";
 import { classesPainel } from "./classes-painel";
-import { DialogoConfirmacao } from "./dialogo-confirmacao";
 
 /** Edita, remove e reposiciona categorias na ordem em que aparecem. */
 export function CategoriasView() {
@@ -15,7 +14,7 @@ export function CategoriasView() {
   const [id, setId] = useState<string>();
   const [mensagem, setMensagem] = useState<{ texto: string; erro: boolean }>();
   const categorias = ordenarCategorias(dados.categorias);
-  const { pedido, confirmar, responder } = useConfirmacao();
+  const { pedido, solicitado, confirmar, responder } = useConfirmacao();
   const campoNome = useRef<HTMLInputElement>(null);
   const tituloLista = useRef<HTMLHeadingElement>(null);
   const erroNome = mensagem?.erro && /^(Informe um nome válido|Já existe .* com esse nome)/.test(mensagem.texto);
@@ -72,7 +71,7 @@ export function CategoriasView() {
               }}>Excluir</button>
             </div>
           </li>)}</ol>}
-      <DialogoConfirmacao pedido={pedido} responder={responder} />
+      {solicitado && <DialogoConfirmacao pedido={pedido} responder={responder} />}
     </section>
     <section className={classesPainel.secao} aria-labelledby="categoria-form">
       <h2 className={classesPainel.subtitulo} id="categoria-form">{id ? "Editar categoria" : "Nova categoria"}</h2>

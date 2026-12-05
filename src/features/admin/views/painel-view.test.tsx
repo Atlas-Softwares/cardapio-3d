@@ -51,6 +51,26 @@ async function responderConfirmacao(botao: "Cancelar" | RegExp) {
 }
 
 describe("telas do painel", () => {
+  it("mantém o cadastro ao trocar de seção e pede confirmação para descartá-lo", () => {
+    const confirmar = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    render(<PainelView base={base} EditorModelo3D={EditorTeste} />);
+    fireEvent.click(screen.getByRole("button", { name: "Novo produto" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Nome do produto" }), { target: { value: "Rascunho" } });
+    fireEvent.click(screen.getByRole("button", { name: "Categorias" }));
+    fireEvent.click(screen.getByRole("button", { name: "Produtos" }));
+    expect(screen.getByRole("textbox", { name: "Nome do produto" })).toHaveValue("Rascunho");
+    expect(confirmar).not.toHaveBeenCalled();
+    const antesDeSair = new Event("beforeunload", { cancelable: true });
+    expect(window.dispatchEvent(antesDeSair)).toBe(false);
+
+    const voltar = screen.getByRole("button", { name: "Voltar aos produtos" });
+    fireEvent.click(voltar);
+    expect(screen.getByRole("textbox", { name: "Nome do produto" })).toHaveValue("Rascunho");
+    fireEvent.click(voltar);
+    expect(screen.getByRole("button", { name: "Novo produto" })).toBeInTheDocument();
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
+  });
+
   it("renderiza classes de estilo no login e nos controles das três seções", () => {
     const login = render(<EntrarView />);
     for (const elemento of [
@@ -127,12 +147,18 @@ describe("telas do painel", () => {
     expect(screen.getByRole("link", { name: "QR das mesas" })).toHaveAttribute("href", "/painel/qr-mesas?restaurante=demo");
   });
 
-  it("usa o editor de modelo 3D real no formulário do produto quando nenhum é informado", () => {
-    const view = render(<PainelView base={base} />);
-    fireEvent.click(screen.getByRole("button", { name: "Produtos" }));
-    fireEvent.click(screen.getByRole("button", { name: "Novo produto" }));
+  it("carrega o editor 3D real apenas ao chegar à etapa de modelo", async () => {
+    const view = render(<PainelView base={{ ...base, produtos: [{
+      id: "salada", slug: "salada", restauranteSlug: "demo", categoriaSlug: "pratos",
+      nome: "Salada", descricao: "Salada da casa", precoCentavos: 1290,
+      foto: { url: "/arquivos/foto.webp", descricao: "Salada", ilustrativa: false },
+      dimensoes: { larguraCm: 20, profundidadeCm: 18, alturaCm: 4.5 },
+    }] }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Editar Salada" }));
     const slot = view.container.querySelector('[data-slot="editor-modelo-3d"]') as HTMLElement;
-    expect(within(slot).getByText("Selecionar arquivo GLB")).toBeInTheDocument();
+    expect(slot).toBeEmptyDOMElement();
+    fireEvent.click(screen.getByRole("button", { name: "Modelo 3D" }));
+    expect(await within(slot).findByText("Selecionar arquivo GLB")).toBeInTheDocument();
   });
 
   it("cria, reordena, edita e exclui uma categoria", async () => {

@@ -4,19 +4,23 @@
 // e do restaurante, as seções, os atalhos (cardápio público, QR das mesas) e "Sair";
 // à direita, a seção aberta. Tema data-marca="painel".
 import { Eye, LogOut, Palette, QrCode, Shapes, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState, type ComponentType } from "react";
-
-import { EditorModelo3D as EditorModelo3DPadrao } from "@/features/admin-modelo-3d/views/editor-modelo-3d";
-import { TesteNoCelular } from "@/features/admin-modelo-3d/views/teste-no-celular";
 
 import type { DadosPainel } from "../models/painel";
 import { sairDoPainel } from "../services/acoes-sessao";
 import { PainelProvider, usePainel } from "../view-models/painel-store";
+import { useRascunhoProduto } from "../view-models/use-rascunho-produto";
 import { CategoriasView } from "./categorias-view";
 import { classesPainel, temaPainel } from "./classes-painel";
 import { IdentidadeView } from "./identidade-view";
 import { ProdutosView, type PropsEditorModeloPainel, type PropsTesteModeloPainel } from "./produtos-view";
+
+/** Editor 3D carregado apenas quando o formulário chega à etapa correspondente. */
+const EditorModelo3DPadrao = dynamic(() => import("@/features/admin-modelo-3d/views/editor-modelo-3d").then((m) => m.EditorModelo3D));
+/** O teste no celular é solicitado apenas na última etapa. */
+const TesteNoCelular = dynamic(() => import("@/features/admin-modelo-3d/views/teste-no-celular").then((m) => m.TesteNoCelular));
 
 /** Seções do painel, na ordem do Figma, com o ícone de cada uma. */
 const secoes: { nome: Secao; Icone: LucideIcon }[] = [
@@ -60,6 +64,7 @@ export function PainelView({ base, restaurantes, EditorModelo3D = EditorModelo3D
  */
 function ConteudoPainel({ EditorModelo3D, TesteModelo3D, restaurantes }: Omit<PropsPainel, "base">) {
   const [secao, setSecao] = useState<Secao>("Produtos");
+  const rascunho = useRascunhoProduto();
   const { dados } = usePainel();
   const slug = encodeURIComponent(dados.restaurante.slug);
   return <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:grid-cols-[15.5rem_minmax(0,1fr)]">
@@ -69,7 +74,7 @@ function ConteudoPainel({ EditorModelo3D, TesteModelo3D, restaurantes }: Omit<Pr
           <p className="text-lg font-bold">Cardápio 3D</p>
           <h1 className="text-sm text-marca-texto-suave wrap-anywhere">{dados.restaurante.nome}</h1>
         </div>
-        <form action={sairDoPainel} className="lg:hidden">
+        <form action={sairDoPainel} onSubmit={rascunho.protegerSaida} className="lg:hidden">
           <button className={`${itemLateral} font-semibold text-marca-texto`}>
             <LogOut aria-hidden="true" className="size-5 text-marca-foco" />Sair
           </button>
@@ -78,6 +83,7 @@ function ConteudoPainel({ EditorModelo3D, TesteModelo3D, restaurantes }: Omit<Pr
       {restaurantes && restaurantes.length > 1 && <nav className="-mx-4 flex shrink-0 gap-1 overflow-x-auto px-4 py-1 [scrollbar-width:none] lg:mx-0 lg:grid lg:px-1" aria-label="Restaurantes administrados">
         {restaurantes.map(({ slug: outro, nome }) =>
           <Link key={outro} href={`/painel?restaurante=${encodeURIComponent(outro)}`} prefetch={false}
+            onNavigate={outro === dados.restaurante.slug ? undefined : rascunho.protegerSaida}
             className={`${itemLateral} text-sm aria-[current=page]:bg-marca-superficie-2 aria-[current=page]:text-marca-texto`}
             aria-current={outro === dados.restaurante.slug ? "page" : undefined}>{nome}</Link>)}
       </nav>}
@@ -89,11 +95,11 @@ function ConteudoPainel({ EditorModelo3D, TesteModelo3D, restaurantes }: Omit<Pr
         <Link href={`/${slug}`} target="_blank" prefetch={false} className={itemLateral}>
           <Eye aria-hidden="true" className="size-5" />Ver cardápio público<span className="sr-only"> (abre em nova aba)</span>
         </Link>
-        <Link href={`/painel/qr-mesas?restaurante=${slug}`} prefetch={false} className={itemLateral}>
+        <Link href={`/painel/qr-mesas?restaurante=${slug}`} prefetch={false} onNavigate={rascunho.protegerSaida} className={itemLateral}>
           <QrCode aria-hidden="true" className="size-5" />QR das mesas
         </Link>
       </nav>
-      <form action={sairDoPainel} className="mt-auto hidden lg:block">
+      <form action={sairDoPainel} onSubmit={rascunho.protegerSaida} className="mt-auto hidden lg:block">
         <button className={`${itemLateral} font-semibold text-marca-texto`}>
           <LogOut aria-hidden="true" className="size-5 text-marca-foco" />Sair
         </button>
@@ -103,7 +109,9 @@ function ConteudoPainel({ EditorModelo3D, TesteModelo3D, restaurantes }: Omit<Pr
       <div className="mx-auto max-w-5xl">
         {secao === "Aparência do cardápio" && <IdentidadeView />}
         {secao === "Categorias" && <CategoriasView />}
-        {secao === "Produtos" && <ProdutosView EditorModelo3D={EditorModelo3D} TesteModelo3D={TesteModelo3D} />}
+        <div hidden={secao !== "Produtos"}>
+          <ProdutosView EditorModelo3D={EditorModelo3D} TesteModelo3D={TesteModelo3D} rascunho={rascunho} />
+        </div>
       </div>
     </div>
   </div>;

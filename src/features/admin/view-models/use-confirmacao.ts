@@ -3,6 +3,11 @@
 // Confirmação antes de excluir (docs/DESIGN.md, seção 7, item 4; auditoria A2):
 // troca o window.confirm por um diálogo com o texto do Figma e "Cancelar" com o foco inicial.
 import { useRef, useState } from "react";
+import dynamic from "next/dynamic";
+
+/** O diálogo entra no bundle do painel quando a primeira confirmação é pedida. */
+export const DialogoConfirmacao = dynamic(() =>
+  import("../views/dialogo-confirmacao").then((modulo) => modulo.DialogoConfirmacao), { ssr: false });
 
 /** O que o diálogo mostra. */
 export type PedidoConfirmacao = {
@@ -20,11 +25,13 @@ export type PedidoConfirmacao = {
  */
 export function useConfirmacao() {
   const [pedido, setPedido] = useState<PedidoConfirmacao | null>(null);
+  const [solicitado, setSolicitado] = useState(false);
   const resolver = useRef<((resposta: boolean) => void) | null>(null);
 
   /** Abre o diálogo com o pedido e espera a resposta. */
   function confirmar(novo: PedidoConfirmacao): Promise<boolean> {
     resolver.current?.(false);
+    setSolicitado(true);
     setPedido(novo);
     return new Promise((resolve) => {
       resolver.current = resolve;
@@ -38,5 +45,5 @@ export function useConfirmacao() {
     setPedido(null);
   }
 
-  return { pedido, confirmar, responder };
+  return { pedido, solicitado, confirmar, responder };
 }
