@@ -60,7 +60,7 @@ describe("desempenho — imagens", () => {
     const fotos = screen.getAllByRole("listitem").flatMap((item) => within(item).queryAllByRole("img"));
     expect(fotos).toHaveLength(6);
     expect(fotos.map((foto) => foto.getAttribute("loading"))).toEqual(["eager", "lazy", "lazy", "lazy", "lazy", "lazy"]);
-    for (const foto of fotos) expect(foto).toHaveAttribute("sizes", "(min-width: 640px) 160px, 128px");
+    for (const foto of fotos) expect(foto).toHaveAttribute("sizes", "112px");
   });
 
   it("logo do cabeçalho fixo carrega já", () => {

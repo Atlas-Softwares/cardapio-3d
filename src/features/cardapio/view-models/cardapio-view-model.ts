@@ -1,7 +1,7 @@
 // Dados prontos para a página do cardápio: seções por categoria com os cards.
 import { ancoraDaCategoria, ordenarCategorias, type Categoria } from "../models/categoria";
 import { formatarPreco } from "../models/preco";
-import { temArDisponivel, temModeloUtilizavel, type FotoProduto, type Produto } from "../models/produto";
+import { temModeloUtilizavel, type FotoProduto, type Produto } from "../models/produto";
 
 /** Card de um produto na lista. */
 export type CardProdutoViewModel = {
@@ -9,15 +9,21 @@ export type CardProdutoViewModel = {
   id: string;
   /** Nome do produto. */
   nome: string;
+  /** Descrição curta (o card mostra 1 linha; vazia quando o produto não tem). */
+  descricao: string;
   /** Preço já formatado em reais. */
   preco: string;
   /** Foto de capa. */
   foto: FotoProduto;
   /** Link para a página do produto. */
   href: string;
-  /** Mostra o selo "Ver em 3D" (modelo utilizável com AR habilitado). */
-  ver3d: boolean;
-  /** Tem modelo 3D utilizável na página (usado pelo filtro "Com visualização 3D"). */
+  /**
+   * Tem modelo 3D utilizável na página: mostra o selo "Disponível em 3D" e entra
+   * no filtro "Em 3D".
+   * DECISÃO (docs/DESIGN.md, Fase 2): o selo segue o modelo utilizável, como o
+   * filtro e a descrição do componente no Figma. Antes exigia o AR ligado; um prato
+   * com 3D e AR desligado gira na página, então também está "disponível em 3D".
+   */
   tem3d: boolean;
 };
 
@@ -38,10 +44,10 @@ export function montarCardProduto(restauranteSlug: string, produto: Produto): Ca
   return {
     id: produto.id,
     nome: produto.nome,
+    descricao: produto.descricao.trim(),
     preco: formatarPreco(produto.precoCentavos),
     foto: produto.foto,
     href: `/${restauranteSlug}/${produto.slug}`,
-    ver3d: temArDisponivel(produto),
     tem3d: temModeloUtilizavel(produto),
   };
 }
@@ -86,8 +92,8 @@ export function normalizarBusca(texto: string): string {
  * Aplica a busca por nome e o filtro de 3D às seções, no próprio navegador (sem rede).
  * A busca ignora acentos e maiúsculas. Seções que ficam sem produtos somem,
  * e com elas a âncora na navegação.
- * DECISÃO: o filtro "Com visualização 3D" usa o modelo utilizável (3D na página),
- * mesmo que o AR esteja desligado; o selo do card continua exigindo AR.
+ * DECISÃO: o filtro "Em 3D" usa o modelo utilizável (3D na página), mesmo que o
+ * AR esteja desligado; o selo do card segue a mesma regra.
  */
 export function filtrarCardapio(
   secoes: readonly SecaoCardapioViewModel[],

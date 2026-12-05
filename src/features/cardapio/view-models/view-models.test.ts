@@ -55,17 +55,18 @@ describe("montarCabecalho", () => {
 });
 
 describe("montarCardapio", () => {
-  it("agrupa a demo por categoria, na ordem, com selo 3D só onde há AR", () => {
+  it("agrupa a demo por categoria, na ordem, com selo 3D onde há modelo utilizável", () => {
     const secoes = montarCardapio("demo", CATEGORIAS_DEMO, PRODUTOS_DEMO);
     expect(secoes.map((s) => s.slug)).toEqual(["teste-de-escala", "entradas", "bebidas"]);
     expect(secoes[0].ancora).toBe("categoria-teste-de-escala");
 
     const entradas = secoes[1].produtos;
-    expect(entradas.map((p) => [p.nome, p.ver3d])).toEqual([
+    expect(entradas.map((p) => [p.nome, p.tem3d])).toEqual([
       ["Abacate (modelo demonstrativo)", true],
       ["Pão de queijo (porção)", false],
     ]);
     expect(entradas[0].href).toBe("/demo/abacate-demonstrativo");
+    expect(entradas[0].descricao).not.toBe("");
     expect(normalizar(entradas[0].preco)).toBe("R$ 12,90");
   });
 

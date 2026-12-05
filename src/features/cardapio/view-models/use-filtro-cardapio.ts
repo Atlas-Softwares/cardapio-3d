@@ -11,7 +11,7 @@ export type FiltroCardapioState = {
   busca: string;
   /** Atualiza o texto da busca. */
   setBusca: (valor: string) => void;
-  /** Filtro "Com visualização 3D" ligado. */
+  /** Filtro "Em 3D" ligado. */
   so3d: boolean;
   /** Liga/desliga o filtro de 3D. */
   alternarSo3d: () => void;
