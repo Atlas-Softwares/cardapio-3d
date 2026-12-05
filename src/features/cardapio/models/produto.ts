@@ -1,5 +1,6 @@
 // Produto do cardápio, com foto e, opcionalmente, modelo 3D para AR.
 import type { DimensoesFisicas, Modelo3D, ValidacaoEscala } from "@/shared/types/modelo-3d";
+import type { Alergeno, Dieta } from "./alimentacao";
 
 /** Foto de capa do produto. */
 export type FotoProduto = {
@@ -13,6 +14,10 @@ export type FotoProduto = {
 
 /** Produto de um restaurante. */
 export type Produto = {
+  /** Dietas declaradas pelo restaurante. Ausente em cadastros antigos. */
+  dietas?: Dieta[];
+  /** Alergênicos declarados pelo restaurante. Ausência indica falta de informação. */
+  alergenos?: Alergeno[];
   /** Identificador único. */
   id: string;
   /** Restaurante dono do produto (isolamento entre restaurantes). */

@@ -67,6 +67,7 @@ export async function editarPainel(slug: string, pedido: EdicaoPainel<ArquivoPai
           fotoUrl: anterior?.fotoUrl ?? "", fotoDescricao: edicao.foto ? nome : anterior?.fotoDescricao,
           fotoIlustrativa: edicao.foto ? false : anterior?.fotoIlustrativa,
           dimensoes: produto.dimensoes, publicado: anterior?.publicado ?? true,
+          dietas: produto.dietas, alergenos: produto.alergenos,
         }, { foto: edicao.foto, modelo: edicao.modelo }, edicao.id);
         break;
       }

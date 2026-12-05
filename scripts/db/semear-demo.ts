@@ -93,6 +93,7 @@ export async function semearDemo({ administradores = true, estatisticas = true }
           fotoDescricao: item.foto.descricao, fotoIlustrativa: item.foto.ilustrativa, publicado: true,
           larguraCm: modelo?.dimensoes.larguraCm, alturaCm: modelo?.dimensoes.alturaCm,
           profundidadeCm: modelo?.dimensoes.profundidadeCm,
+          dietas: item.dietas, alergenos: item.alergenos,
         }).returning();
         if (!modelo) continue;
         const glb = await lerModeloDemo(modelo.glbUrl, demo.slug, "glb");

@@ -21,6 +21,7 @@ export async function obterDadosPainel(restauranteSlug: string): Promise<DadosPa
         id: produto.id, slug: produto.slug, restauranteSlug, nome: produto.nome, descricao: produto.descricao,
         categoriaSlug: categorias.find(({ id }) => id === produto.categoriaId)?.slug ?? "",
         precoCentavos: produto.precoCentavos, dimensoes,
+        dietas: produto.dietas, alergenos: produto.alergenos,
         foto: { url: produto.fotoUrl, descricao: produto.fotoDescricao, ilustrativa: produto.fotoIlustrativa },
         modelo: modelo && dimensoes ? {
           dimensoes, glbUrl: urlModelo(modelo.glbChave, restauranteSlug, "glb"),
