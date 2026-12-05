@@ -2,9 +2,11 @@
 
 import { useState, type FormEvent } from "react";
 import { ordenarCategorias } from "@/features/cardapio/models/categoria";
+import { useConfirmacao } from "../view-models/use-confirmacao";
 import { usePainel } from "../view-models/painel-store";
 import type { EdicaoPainel } from "../models/painel";
 import { classesPainel } from "./classes-painel";
+import { DialogoConfirmacao } from "./dialogo-confirmacao";
 
 /** Edita, remove e reposiciona categorias na ordem em que aparecem. */
 export function CategoriasView() {
@@ -13,6 +15,7 @@ export function CategoriasView() {
   const [id, setId] = useState<string>();
   const [mensagem, setMensagem] = useState<{ texto: string; erro: boolean }>();
   const categorias = ordenarCategorias(dados.categorias);
+  const { pedido, confirmar, responder } = useConfirmacao();
 
   /** Aplica uma operação de categoria e devolve se foi concluída. */
   async function executar(edicao: EdicaoPainel, sucesso: string) {
@@ -45,7 +48,12 @@ export function CategoriasView() {
               <button className={classesPainel.secundario} aria-label={`Descer ${categoria.nome}`} disabled={salvando || indice === categorias.length - 1}
                 onClick={() => executar({ tipo: "ordenar-categoria", id: categoria.id, sentido: 1 }, "Ordem atualizada.")}>Descer</button>
               <button className={classesPainel.excluir} aria-label={`Excluir ${categoria.nome}`} disabled={salvando} onClick={async () => {
-                if (!window.confirm(`Excluir a categoria “${categoria.nome}”?`)) return;
+                const confirmado = await confirmar({
+                  titulo: `Excluir a categoria “${categoria.nome}”?`,
+                  texto: "Ela sai do cardápio na hora. Não dá para desfazer.",
+                  confirmar: "Excluir categoria",
+                });
+                if (!confirmado) return;
                 if (await executar({ tipo: "excluir-categoria", id: categoria.id }, "Categoria excluída.") && id === categoria.id) {
                   setId(undefined);
                   setNome("");
@@ -70,5 +78,6 @@ export function CategoriasView() {
         {mensagem && <p className={mensagem.erro ? classesPainel.erro : classesPainel.mensagem} role={mensagem.erro ? "alert" : "status"}>{mensagem.texto}</p>}
       </form>
     </section>
+    <DialogoConfirmacao pedido={pedido} responder={responder} />
   </div>;
 }

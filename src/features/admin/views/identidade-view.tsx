@@ -56,7 +56,7 @@ export function IdentidadeView() {
 
   return <div className={classesPainel.colunas}>
     <section className={classesPainel.secao} aria-labelledby="identidade-titulo">
-      <h2 className={classesPainel.subtitulo} id="identidade-titulo">Identidade</h2>
+      <h2 className={classesPainel.subtitulo} id="identidade-titulo">Aparência do cardápio</h2>
       <form className={classesPainel.formulario} onSubmit={salvar}>
         <label className={classesPainel.rotulo}>Nome do restaurante
           <input className={classesPainel.campo} required maxLength={100} value={rascunho.nome}
@@ -72,7 +72,7 @@ export function IdentidadeView() {
           }} />
         </label>
         <fieldset>
-          <legend>Cores do tema</legend>
+          <legend className="mb-1 text-sm font-medium">Cores do tema</legend>
           <div className="mt-1 grid grid-cols-2 gap-3 min-[38rem]:grid-cols-4">{(Object.keys(cores) as (keyof TemaRestaurante)[]).map((cor) =>
             <label className={classesPainel.rotulo} key={cor}>{cores[cor]}<input className={`${classesPainel.campo} cursor-pointer p-1!`} type="color" value={normalizarCor(rascunho.tema[cor], TEMA_PADRAO[cor])}
               onChange={(evento) => setRascunho({ ...rascunho, tema: { ...rascunho.tema, [cor]: evento.target.value } })} /></label>
@@ -86,15 +86,15 @@ export function IdentidadeView() {
         <p id="link-google-ajuda" className={linkDigitado && !link ? classesPainel.erro : classesPainel.mensagem}>
           {linkDigitado && !link ? "Use um endereço HTTPS do Google." : "O link é opcional."}
         </p>
-        <button className={classesPainel.botao} disabled={salvando}>Salvar identidade</button>
+        <button className={classesPainel.botao} disabled={salvando}>Salvar aparência</button>
         {resultado && (resultado.erro
           ? <p role="alert" className={classesPainel.erro}>{resultado.erro}</p>
-          : <p role="status">Identidade salva.</p>)}
+          : <p role="status" className={classesPainel.mensagem}>Aparência salva.</p>)}
       </form>
     </section>
     <section className={classesPainel.secao} aria-labelledby="previa-titulo">
       <h2 className={classesPainel.subtitulo} id="previa-titulo">Prévia do cardápio</h2>
-      <div className="overflow-hidden rounded-md border border-marca-texto/20 bg-marca-fundo text-marca-texto" style={variaveisDoTema(rascunho.tema) as CSSProperties}>
+      <div className="overflow-hidden rounded-controle border border-marca-borda bg-marca-fundo text-marca-texto" style={variaveisDoTema(rascunho.tema) as CSSProperties}>
         <div className="flex items-center gap-3 p-4 wrap-anywhere bg-marca-primaria text-(--marca-sobre-primaria)">
           {rascunho.logo && <Image className={classesPainel.miniatura} unoptimized src={rascunho.logo} alt="Logo na prévia" width={46} height={46} />}
           <b>{rascunho.nome || "Nome do restaurante"}</b>
