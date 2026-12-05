@@ -108,6 +108,14 @@ Severidade: 🔴 alta · 🟠 média · 🟡 baixa.
   - Calcular preço e disponibilidade no servidor.
   - Não colocar dados pessoais no cardápio público (LGPD).
 
+## 10. 🟠 Limite de login por IP sem o cabeçalho do proxy
+
+- **Achado (teste no navegador 2, 05/12):** sem `LOGIN_IP_HEADER`, todo login cai no contador do IP `desconhecido` (30 tentativas a cada 15 min). Em produção, 30 senhas erradas de qualquer pessoa travam o login de **todos** os restaurantes.
+- **Como testar:** `next start` sem `LOGIN_IP_HEADER`; errar a senha 30 vezes em contas diferentes; a 31ª tentativa, mesmo com a senha certa de outro restaurante, é recusada.
+- **Back-end deve:**
+  - Exigir `LOGIN_IP_HEADER` em produção (ex.: `x-forwarded-for` na Vercel, `cf-connecting-ip` no Cloudflare) e falhar o boot ou registrar alerta se faltar.
+  - Sem IP confiável, não aplicar o limite global de IP (manter só o limite por e-mail).
+
 ## Itens do front (para a onda de segurança)
 
 - [x] **CSP + HSTS** (`fix/csp` f86a71a): sem origens externas; falta conferir com AR no aparelho.
