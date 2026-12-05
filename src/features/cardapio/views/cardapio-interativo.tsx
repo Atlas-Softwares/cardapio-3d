@@ -4,7 +4,7 @@
 // categorias) presa no topo, as seções com os cards e o estado vazio da busca.
 // Tudo no navegador, sem rede. Figma: telas "1 · Cardápio" e "8 · Busca sem resultado".
 import { Search, X } from "lucide-react";
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 import type { SecaoCardapioViewModel } from "../view-models/cardapio-view-model";
 import { useCategoriaAtiva } from "../view-models/use-categoria-ativa";
@@ -23,7 +23,7 @@ const CARDS_PRIORITARIOS = 2;
  * ativo (filtro ligado ou categoria visível): cor do texto com letra na cor do fundo.
  */
 const CLASSE_CHIP =
-  "flex h-toque shrink-0 cursor-pointer items-center rounded-full border border-marca-borda bg-marca-superficie px-4 text-sm leading-5 font-medium whitespace-nowrap " +
+  "movimento-pressionar flex h-toque shrink-0 cursor-pointer items-center rounded-full border border-marca-borda bg-marca-superficie px-4 text-sm leading-5 font-medium whitespace-nowrap " +
   "aria-pressed:border-marca-texto aria-pressed:bg-marca-texto aria-pressed:text-marca-fundo " +
   "aria-[current=true]:border-marca-texto aria-[current=true]:bg-marca-texto aria-[current=true]:text-marca-fundo " +
   "focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-marca-foco";
@@ -40,6 +40,35 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
   const ativa = useCategoriaAtiva(secoes.map((secao) => secao.ancora));
   // Volta o foco ao campo depois de limpar, para o cliente continuar digitando.
   const campoRef = useRef<HTMLInputElement>(null);
+  const categoriasRef = useRef<HTMLUListElement>(null);
+  const indicadorRef = useRef<HTMLLIElement>(null);
+
+  // A faixa desliza no mesmo trilho dos chips, sem alterar a âncora, a cor ou o foco.
+  useLayoutEffect(() => {
+    const lista = categoriasRef.current;
+    const indicador = indicadorRef.current;
+    if (!lista || !indicador) return;
+    const chip = lista.querySelector<HTMLAnchorElement>('[aria-current="true"]');
+    if (!chip) {
+      indicador.hidden = true;
+      return;
+    }
+
+    /** Posiciona a faixa sob a categoria atual quando o texto ou o trilho muda de tamanho. */
+    function posicionar() {
+      if (!chip || !indicador) return;
+      indicador.style.translate = `${chip.offsetLeft}px`;
+      indicador.style.width = `${chip.offsetWidth}px`;
+      indicador.hidden = false;
+    }
+
+    posicionar();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(posicionar);
+    observer.observe(lista);
+    for (const item of lista.querySelectorAll("a")) observer.observe(item);
+    return () => observer.disconnect();
+  }, [ativa, secoes]);
 
   /** Apaga o texto da busca e devolve o foco ao campo. */
   function limparBusca() {
@@ -101,7 +130,7 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
                 Em 3D
               </button>
               <nav aria-label="Categorias" className="shrink-0">
-                <ul className="flex gap-2">
+                <ul ref={categoriasRef} className="relative flex gap-2">
                   {secoes.map((secao) => (
                     <li key={secao.slug}>
                       <a
@@ -113,6 +142,8 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
                       </a>
                     </li>
                   ))}
+                  <li ref={indicadorRef} hidden aria-hidden="true"
+                    className="indicador-categoria pointer-events-none absolute -bottom-1 left-0 h-0.5 rounded-full bg-marca-foco" />
                 </ul>
               </nav>
             </div>

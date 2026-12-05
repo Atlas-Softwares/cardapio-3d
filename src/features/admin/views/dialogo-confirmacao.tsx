@@ -3,7 +3,7 @@
 // Diálogo de confirmação de exclusão (Figma 11:437): título, consequência, "Cancelar"
 // (foco inicial, a escolha segura) e o botão vermelho de excluir.
 import { Trash2 } from "lucide-react";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import type { PedidoConfirmacao } from "../view-models/use-confirmacao";
 import { classesPainel } from "./classes-painel";
@@ -26,6 +26,9 @@ export function DialogoConfirmacao({ pedido, responder }: DialogoConfirmacaoProp
   const origem = useRef<Element | null>(null);
   const titulo = useId();
   const texto = useId();
+  // O conteúdo acompanha o fade de saída, dentro do diálogo já fechado e inerte.
+  const [ultimoPedido, guardarPedido] = useState(pedido);
+  if (pedido && pedido !== ultimoPedido) guardarPedido(pedido);
 
   // Abre e fecha o <dialog> conforme o pedido; o foco vai para "Cancelar" e volta depois.
   useEffect(() => {
@@ -63,15 +66,15 @@ export function DialogoConfirmacao({ pedido, responder }: DialogoConfirmacaoProp
       onClick={(evento) => {
         if (evento.target === evento.currentTarget) responder(false);
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-folha bg-marca-superficie p-0 text-marca-texto shadow-flutuante backdrop:bg-black/50"
+      className="movimento-dialogo m-auto w-[calc(100%-2rem)] max-w-md rounded-folha bg-marca-superficie p-0 text-marca-texto shadow-flutuante backdrop:bg-black/50"
     >
-      {pedido && (
+      {ultimoPedido && (
         <div className="flex flex-col gap-4 p-6 sm:p-8">
           <h2 id={titulo} className="text-lg leading-6 font-semibold wrap-anywhere">
-            {pedido.titulo}
+            {ultimoPedido.titulo}
           </h2>
           <p id={texto} className="text-marca-texto-suave">
-            {pedido.texto}
+            {ultimoPedido.texto}
           </p>
           <div className="flex flex-wrap justify-end gap-2">
             <button ref={cancelar} type="button" className={classesPainel.secundario} onClick={() => responder(false)}>
@@ -79,7 +82,7 @@ export function DialogoConfirmacao({ pedido, responder }: DialogoConfirmacaoProp
             </button>
             <button type="button" className={classesPainel.perigo} onClick={() => responder(true)}>
               <Trash2 aria-hidden="true" className="size-5" />
-              {pedido.confirmar}
+              {ultimoPedido.confirmar}
             </button>
           </div>
         </div>

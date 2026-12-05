@@ -34,7 +34,7 @@ export function SeloSituacao({ situacao }: SeloSituacaoProps) {
   const { texto, tom } = SITUACOES[situacao];
   const Icone = ICONES[situacao];
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${CORES[tom]}`}>
+    <span className={`movimento-aparecer inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${CORES[tom]}`}>
       <Icone aria-hidden="true" className="size-4" />
       {texto}
     </span>
