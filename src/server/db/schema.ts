@@ -1,0 +1,123 @@
+import "server-only";
+import { sql } from "drizzle-orm";
+import { boolean, check, doublePrecision, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import type { TemaRestaurante } from "../../features/cardapio/models/restaurante";
+import type { DimensoesFisicas, OrigemModelo, ValidacaoEscala } from "../../shared/types/modelo-3d";
+
+/** Estados de conferência compatíveis com o cardápio. */
+export const validacaoEscala = pgEnum("validacao_escala", ["pendente", "validada-arquivo", "validada-aparelho", "reprovada"] as const satisfies readonly ValidacaoEscala[]);
+
+/** Origens aceitas no cadastro de modelos. */
+export const origemModelo = pgEnum("origem_modelo", ["fotogrametria", "modelagem", "restaurante", "demonstrativo"] as const satisfies readonly OrigemModelo[]);
+
+/** Papel de acesso administrativo. */
+export const papelMembro = pgEnum("papel_membro", ["admin"]);
+
+/** Papéis globais, separados dos vínculos de administração por restaurante. */
+export const papelUsuario = pgEnum("papel_usuario", ["restaurante", "plataforma"]);
+
+/** Identidade white-label e publicação do cardápio. */
+export const restaurantes = pgTable("restaurantes", {
+  id: uuid().defaultRandom().primaryKey(),
+  slug: text().notNull().unique(),
+  nome: text().notNull(),
+  /** Texto da apresentação e dos metadados do restaurante. */
+  descricao: text(),
+  logoUrl: text("logo_url").notNull(),
+  tema: jsonb().$type<TemaRestaurante>().notNull(),
+  avaliacaoGoogleUrl: text("avaliacao_google_url"),
+  publicado: boolean().default(false).notNull(),
+});
+
+/** Credenciais e identificação dos administradores. */
+export const usuarios = pgTable("usuarios", {
+  id: uuid().defaultRandom().primaryKey(),
+  email: text().notNull().unique(),
+  nome: text().notNull(),
+  senhaHash: text("senha_hash").notNull(),
+  /** Define a área inicial e as permissões globais do usuário. */
+  papel: papelUsuario().default("restaurante").notNull(),
+  /** Exige a substituição de uma senha entregue pela plataforma. */
+  trocaObrigatoria: boolean("troca_obrigatoria").default(false).notNull(),
+  /** Prazo para autenticar e concluir a troca da senha provisória. */
+  senhaTemporariaExpiraEm: timestamp("senha_temporaria_expira_em", { withTimezone: true }),
+});
+
+/** Vínculos administrativos, com acesso a vários restaurantes por usuário. */
+export const membros = pgTable("membros", {
+  usuarioId: uuid("usuario_id").notNull().references(() => usuarios.id, { onDelete: "cascade" }),
+  restauranteId: uuid("restaurante_id").notNull().references(() => restaurantes.id, { onDelete: "cascade" }),
+  papel: papelMembro().default("admin").notNull(),
+}, (t) => [primaryKey({ columns: [t.usuarioId, t.restauranteId] }), index().on(t.restauranteId)]);
+
+/** Sessões revogáveis; armazena somente o hash do token. */
+export const sessoes = pgTable("sessoes", {
+  tokenHash: text("token_hash").primaryKey(),
+  usuarioId: uuid("usuario_id").notNull().references(() => usuarios.id, { onDelete: "cascade" }),
+  expiraEm: timestamp("expira_em", { withTimezone: true }).notNull(),
+});
+
+/** Contadores compartilhados de tentativas de login e de convite. */
+export const tentativasLogin = pgTable("tentativas_login", {
+  /** Tipo do contador seguido do hash ou do identificador interno do operador. */
+  chave: text().primaryKey(),
+  /** Número de tentativas na janela corrente. */
+  total: integer().notNull(),
+  /** Fim da janela ou do bloqueio quando o contador alcança o limite. */
+  expiraEm: timestamp("expira_em", { withTimezone: true }).notNull(),
+}, (t) => [index().on(t.expiraEm)]);
+
+/** Categorias publicáveis identificadas por slug dentro do restaurante. */
+export const categorias = pgTable("categorias", {
+  id: uuid().defaultRandom().primaryKey(),
+  restauranteId: uuid("restaurante_id").notNull().references(() => restaurantes.id, { onDelete: "cascade" }),
+  slug: text().notNull(),
+  nome: text().notNull(),
+  ordem: integer().default(0).notNull(),
+  publicado: boolean().default(false).notNull(),
+}, (t) => [unique().on(t.restauranteId, t.slug), unique().on(t.restauranteId, t.id)]);
+
+/** Produtos com categoria do mesmo restaurante, preço em centavos e medidas físicas opcionais. */
+export const produtos = pgTable("produtos", {
+  id: uuid().defaultRandom().primaryKey(),
+  restauranteId: uuid("restaurante_id").notNull().references(() => restaurantes.id, { onDelete: "cascade" }),
+  categoriaId: uuid("categoria_id").notNull(),
+  slug: text().notNull(),
+  nome: text().notNull(),
+  descricao: text().notNull(),
+  precoCentavos: integer("preco_centavos").notNull(),
+  fotoUrl: text("foto_url").notNull(),
+  fotoDescricao: text("foto_descricao").default("").notNull(),
+  fotoIlustrativa: boolean("foto_ilustrativa").default(false).notNull(),
+  publicado: boolean().default(false).notNull(),
+  larguraCm: doublePrecision("largura_cm"),
+  profundidadeCm: doublePrecision("profundidade_cm"),
+  alturaCm: doublePrecision("altura_cm"),
+}, (t) => [
+  unique().on(t.restauranteId, t.slug),
+  unique().on(t.restauranteId, t.id),
+  foreignKey({ columns: [t.restauranteId, t.categoriaId], foreignColumns: [categorias.restauranteId, categorias.id] }),
+  check("produtos_preco_valido", sql`${t.precoCentavos} >= 0`),
+]);
+
+/** Modelo e auditoria de escala, vinculados a um único produto do restaurante. */
+export const modelos3d = pgTable("modelos_3d", {
+  produtoId: uuid("produto_id").primaryKey(),
+  restauranteId: uuid("restaurante_id").notNull().references(() => restaurantes.id, { onDelete: "cascade" }),
+  glbChave: text("glb_chave").notNull(),
+  usdzChave: text("usdz_chave"),
+  posterUrl: text("poster_url").notNull(),
+  validacaoEscala: validacaoEscala("validacao_escala").default("pendente").notNull(),
+  medidasArquivo: jsonb("medidas_arquivo").$type<DimensoesFisicas>().notNull(),
+  validadoAparelhoPor: uuid("validado_aparelho_por").references(() => usuarios.id),
+  validadoAparelhoEm: timestamp("validado_aparelho_em", { withTimezone: true }),
+  arHabilitado: boolean("ar_habilitado").default(false).notNull(),
+  origem: origemModelo().notNull(),
+  credito: text(),
+  atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  index().on(t.restauranteId),
+  foreignKey({ columns: [t.restauranteId, t.produtoId], foreignColumns: [produtos.restauranteId, produtos.id] }).onDelete("cascade"),
+  check("modelos_3d_ar_utilizavel", sql`not ${t.arHabilitado} or ${t.validacaoEscala} <> 'reprovada'`),
+  check("modelos_3d_validacao_fisica_auditada", sql`${t.validacaoEscala} <> 'validada-aparelho' or (${t.validadoAparelhoPor} is not null and ${t.validadoAparelhoEm} is not null)`),
+]);
