@@ -33,7 +33,7 @@ describe("variaveisDoTema", () => {
   it("gera as variáveis --marca-* com as cores de contraste", () => {
     expect(
       variaveisDoTema({ primaria: "#14532D", secundaria: "#f59e0b", fundo: "#ffffff", texto: "#111111" }),
-    ).toEqual({
+    ).toMatchObject({
       "--marca-primaria": "#14532d",
       "--marca-secundaria": "#f59e0b",
       "--marca-fundo": "#ffffff",
@@ -41,6 +41,13 @@ describe("variaveisDoTema", () => {
       "--marca-sobre-primaria": "#ffffff",
       "--marca-sobre-secundaria": "#000000",
     });
+  });
+
+  it("inclui as variáveis derivadas (superfície, texto suave, bordas e foco)", () => {
+    const variaveis = variaveisDoTema({ primaria: "#14532D", secundaria: "#f59e0b", fundo: "#ffffff", texto: "#111111" });
+    expect(Object.keys(variaveis)).toHaveLength(12);
+    expect(variaveis["--marca-superficie"]).toBe("#ffffff");
+    expect(variaveis["--marca-foco"]).toBe("#14532d");
   });
 
   it("cai no tema padrão quando as cores faltam ou são inválidas", () => {

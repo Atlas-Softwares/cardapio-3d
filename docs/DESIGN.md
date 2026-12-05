@@ -55,17 +55,18 @@ O restaurante escolhe só **4 cores** no painel (primária, secundária, fundo e
 
 | Token | Regra |
 |---|---|
-| `sobre-primaria` | o que der mais contraste com a primária entre `--branco` e `--tinta`. Se nenhum chegar a 4,5:1, o painel escurece ou clareia a primária em passos de 5% de luminosidade até passar e mostra "Ajustamos o tom para o texto do botão ficar legível". |
+| `sobre-primaria` | preto ou branco, o que der mais contraste com a primária. Um dos dois sempre chega a pelo menos 4,58:1, então a primária nunca precisa ser ajustada. |
 | `sobre-secundaria` | a mesma regra, aplicada à secundária. |
 | `texto` × `fundo` | precisa de ≥ 4,5:1. Se não chegar, o painel bloqueia o salvamento com a mensagem já existente de contraste. |
-| `superficie` | fundo claro: `#fff`; fundo escuro: fundo + 6% de texto (`color-mix`). |
-| `superficie-2` | `color-mix(in oklab, texto 6%, fundo)`. |
+| `superficie` | fundo claro: `#fff`; fundo escuro: fundo com 6% de texto. |
+| `superficie-2` | fundo com 6% de texto (fundo escuro: 11%, um degrau acima da superfície). |
 | `texto-suave` | a mistura de texto com fundo com a maior proporção de fundo que ainda dá ≥ 4,5:1 sobre `fundo` e `superficie-2`. |
-| `borda` | `color-mix(in oklab, texto 12%, fundo)`: é decorativa e não precisa de 3:1. |
+| `borda` | fundo com 12% de texto: é decorativa e não precisa de 3:1. |
 | `borda-campo` | uma mistura com ≥ 3:1 sobre `superficie`: é o limite visível de campos e botões secundários (WCAG 1.4.11). |
 | `foco` | a primária, se tiver ≥ 3:1 contra o fundo; senão, o texto. |
 
-A derivação é uma função pura em `features/cardapio` (ou `shared`, com o maestro), com testes Vitest que conferem a razão de contraste.
+**Implementado** em `src/features/cardapio/models/tema-contraste.ts` (`derivarTema`), usado por `variaveisDoTema`. As misturas são em sRGB. Quando o texto escolhido tem pouco contraste, o texto suave e as bordas partem de preto ou branco. Os testes Vitest conferem as garantias nas 3 marcas e numa grade de 216 cores × 4 fundos. O `:root` de `globals.css` é o tema padrão já derivado, e um teste confere que bate com o código.
+Os valores à mão de `docs/design/tokens.css` e do Figma são a referência visual; em produção valem os derivados, que diferem por poucos tons (ex.: texto suave da Brasa `#6c6864` em vez de `#6e6357`).
 Valores conferidos nas 4 marcas do Figma, onde todo par de texto fica ≥ 4,5:1:
 
 | Marca | primária/sobre | texto/fundo | suave/fundo |

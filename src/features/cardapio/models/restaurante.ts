@@ -1,6 +1,11 @@
 // Restaurante e tema white-label. Cada restaurante traz a própria identidade
 // (cores, logo, nome); o código é o mesmo para todos.
 
+import { derivarTema, normalizarCor } from "./tema-contraste";
+
+// As funções de cor moram em tema-contraste.ts; reexportadas aqui para quem já as importava.
+export { corDeContraste, luminancia, normalizarCor } from "./tema-contraste";
+
 /** Cores da marca, em hexadecimal `#rrggbb`. Viram as variáveis CSS `--marca-*` de globals.css. */
 export type TemaRestaurante = {
   /** Cor principal (cabeçalho, destaques). */
@@ -42,50 +47,18 @@ export function slugReservado(slug: string): boolean {
   return (SLUGS_RESERVADOS as readonly string[]).includes(slug.toLowerCase());
 }
 
-/** Tema neutro, igual aos valores padrão de globals.css. Usado quando uma cor é inválida. */
+/**
+ * Tema padrão "Brasa" (docs/DESIGN.md, seção 3), igual aos valores de :root em globals.css.
+ * Usado quando uma cor é inválida e nas páginas fora de um restaurante.
+ */
 export const TEMA_PADRAO: TemaRestaurante = {
-  primaria: "#1f2937",
-  secundaria: "#f59e0b",
-  fundo: "#fafaf9",
-  texto: "#1c1917",
+  primaria: "#b83a0a",
+  secundaria: "#f2b705",
+  fundo: "#fbf8f3",
+  texto: "#221e1a",
 };
 
-/** Formato aceito para as cores do tema: `#rrggbb`. */
-const COR_HEX = /^#[0-9a-f]{6}$/i;
-
-/**
- * Devolve a cor se ela estiver no formato `#rrggbb`; senão, a cor padrão.
- * Evita que um valor estranho (vindo do painel, no futuro) quebre o CSS da página.
- */
-export function normalizarCor(cor: string | undefined, padrao: string): string {
-  return cor && COR_HEX.test(cor) ? cor.toLowerCase() : padrao;
-}
-
-/** Converte um canal sRGB (0–255) para luminância linear (fórmula da WCAG). */
-function canalLinear(canal: number): number {
-  const c = canal / 255;
-  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-}
-
-/** Luminância relativa de uma cor `#rrggbb` (0 = preto, 1 = branco). */
-export function luminancia(cor: string): number {
-  const valor = normalizarCor(cor, "#000000").slice(1);
-  const [r, g, b] = [0, 2, 4].map((i) => canalLinear(parseInt(valor.slice(i, i + 2), 16)));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-/**
- * Escolhe preto ou branco para o texto sobre uma cor de fundo, o que tiver mais contraste.
- * O tema não traz "cor do texto sobre a primária"; assim qualquer marca fica legível.
- */
-export function corDeContraste(fundo: string): "#000000" | "#ffffff" {
-  const l = luminancia(fundo);
-  const contrasteBranco = 1.05 / (l + 0.05);
-  const contrastePreto = (l + 0.05) / 0.05;
-  return contrastePreto >= contrasteBranco ? "#000000" : "#ffffff";
-}
-
-/** Variáveis CSS aplicadas no layout do restaurante. */
+/** Variáveis CSS aplicadas no layout do restaurante (as mesmas de docs/design/tokens.css). */
 export type VariaveisTema = {
   /** Cor principal. */
   "--marca-primaria": string;
@@ -99,18 +72,40 @@ export type VariaveisTema = {
   "--marca-sobre-primaria": string;
   /** Texto sobre a cor de apoio (preto ou branco, calculado). */
   "--marca-sobre-secundaria": string;
+  /** Fundo de cartões e barras. */
+  "--marca-superficie": string;
+  /** Fundo sutil de blocos. */
+  "--marca-superficie-2": string;
+  /** Texto secundário (≥ 4,5:1). */
+  "--marca-texto-suave": string;
+  /** Borda decorativa. */
+  "--marca-borda": string;
+  /** Borda de campos e botões secundários (≥ 3:1). */
+  "--marca-borda-campo": string;
+  /** Contorno de foco do teclado (≥ 3:1). */
+  "--marca-foco": string;
 };
 
-/** Converte o tema do restaurante nas variáveis `--marca-*`, com cores validadas. */
+/** Converte o tema do restaurante nas variáveis `--marca-*`, com cores validadas e derivadas. */
 export function variaveisDoTema(tema: Partial<TemaRestaurante>): VariaveisTema {
-  const primaria = normalizarCor(tema.primaria, TEMA_PADRAO.primaria);
-  const secundaria = normalizarCor(tema.secundaria, TEMA_PADRAO.secundaria);
+  const d = derivarTema({
+    primaria: normalizarCor(tema.primaria, TEMA_PADRAO.primaria),
+    secundaria: normalizarCor(tema.secundaria, TEMA_PADRAO.secundaria),
+    fundo: normalizarCor(tema.fundo, TEMA_PADRAO.fundo),
+    texto: normalizarCor(tema.texto, TEMA_PADRAO.texto),
+  });
   return {
-    "--marca-primaria": primaria,
-    "--marca-secundaria": secundaria,
-    "--marca-fundo": normalizarCor(tema.fundo, TEMA_PADRAO.fundo),
-    "--marca-texto": normalizarCor(tema.texto, TEMA_PADRAO.texto),
-    "--marca-sobre-primaria": corDeContraste(primaria),
-    "--marca-sobre-secundaria": corDeContraste(secundaria),
+    "--marca-primaria": d.primaria,
+    "--marca-secundaria": d.secundaria,
+    "--marca-fundo": d.fundo,
+    "--marca-texto": d.texto,
+    "--marca-sobre-primaria": d.sobrePrimaria,
+    "--marca-sobre-secundaria": d.sobreSecundaria,
+    "--marca-superficie": d.superficie,
+    "--marca-superficie-2": d.superficie2,
+    "--marca-texto-suave": d.textoSuave,
+    "--marca-borda": d.borda,
+    "--marca-borda-campo": d.bordaCampo,
+    "--marca-foco": d.foco,
   };
 }
