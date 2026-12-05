@@ -13,6 +13,8 @@
     "posterUrl": "/modelos/demo/abacate-capa.svg",
     "dimensoes": { "larguraCm": 10, "profundidadeCm": 6.8, "alturaCm": 4.4 },
     "medidasArquivo": { "larguraCm": 10, "profundidadeCm": 6.767037182870646, "alturaCm": 4.391072419840702 },
+    "tamanhoAntesOtimizacaoBytes": 8110488,
+    "tamanhoArquivoBytes": 1216244,
     "validacaoEscala": "validada-arquivo",
     "origem": "demonstrativo",
     "credito": "Avocado, Microsoft (2017), Khronos glTF Sample Assets — CC0-1.0.",

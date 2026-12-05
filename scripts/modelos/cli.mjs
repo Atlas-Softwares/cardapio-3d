@@ -2,11 +2,10 @@ import { readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
-import { compressTexture } from "@gltf-transform/functions";
 import {
   apoiarNaMesa, calcularEscalaUniforme, conferirDimensoes, escalarModelo, limitesModelo, medirModelo, orientarModelo,
 } from "../../src/features/modelos-3d/models/escala.ts";
-import { lerModelo, LIMITE_TEXTURA_PX, validarArquivo } from "../../src/features/modelos-3d/models/arquivo.ts";
+import { lerModelo, LIMITE_TEXTURA_PX, otimizarTexturas, validarArquivo } from "../../src/features/modelos-3d/models/arquivo.ts";
 
 /** Confere a escala e a posição da base no GLB serializado. */
 async function conferirPublicacao(bytes, cadastro) {
@@ -26,6 +25,8 @@ async function executar() {
   if (comando === "calibrar") {
     options.saida = { type: "string" };
     options.rotacao = { type: "string" };
+    options["textura-max"] = { type: "string" };
+    options.jpeg = { type: "boolean", default: false };
   }
   const { positionals, values } = parseArgs({ args, options, allowPositionals: true });
   const [entrada] = positionals;
@@ -54,12 +55,7 @@ async function executar() {
     }
     const fator = calcularEscalaUniforme(medirModelo(doc), cadastro);
     doc = apoiarNaMesa(escalarModelo(doc, fator));
-    for (const textura of doc.getRoot().listTextures()) {
-      if (textura.getSize()?.some((eixo) => eixo > LIMITE_TEXTURA_PX)) {
-        const { default: encoder } = await import("sharp");
-        await compressTexture(textura, { encoder, resize: [LIMITE_TEXTURA_PX, LIMITE_TEXTURA_PX] });
-      }
-    }
+    await otimizarTexturas(doc, Number(values["textura-max"] ?? LIMITE_TEXTURA_PX), values.jpeg);
     publicacao = await new NodeIO().registerExtensions(ALL_EXTENSIONS).writeBinary(doc);
   }
   const resultado = await conferirPublicacao(publicacao, cadastro);

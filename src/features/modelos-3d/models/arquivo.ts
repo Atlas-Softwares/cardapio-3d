@@ -1,9 +1,11 @@
-import { NodeIO } from "@gltf-transform/core";
+import { NodeIO, TextureChannel, type Document } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
+import { compressTexture, getTextureChannelMask, listTextureSlots } from "@gltf-transform/functions";
 
 // DECISÃO: limites de publicação, em bytes decimais e pixels.
 export const LIMITE_GLB_BYTES = 15_000_000;
 export const LIMITE_TEXTURA_PX = 2048;
+const slotsJpeg = ["baseColorTexture", "occlusionTexture", "metallicRoughnessTexture"];
 const extensoesBloqueadas = ["KHR_draco_mesh_compression", "EXT_meshopt_compression", "KHR_texture_basisu"];
 
 /** Lê um GLB v2 autocontido sem resolver arquivos externos. */
@@ -36,4 +38,27 @@ export async function validarArquivo(bytes: Uint8Array) {
     }
   }
   return doc;
+}
+
+/** Redimensiona as texturas do documento e, se solicitado, converte mapas compatíveis para JPEG. */
+export async function otimizarTexturas(doc: Document, maximo: number, jpeg: boolean) {
+  if (!Number.isInteger(maximo) || maximo < 1 || maximo > LIMITE_TEXTURA_PX) {
+    throw new Error(`Informe --textura-max como inteiro entre 1 e ${LIMITE_TEXTURA_PX}.`);
+  }
+
+  const { default: sharp } = await import("sharp");
+  for (const textura of doc.getRoot().listTextures()) {
+    const resize = textura.getSize()?.some((eixo) => eixo > maximo) ? [maximo, maximo] as const : undefined;
+    const slots = listTextureSlots(textura);
+    const converter = jpeg && textura.getMimeType() !== "image/jpeg" && slots.length > 0 &&
+      slots.every((slot) => slotsJpeg.includes(slot)) && !(getTextureChannelMask(textura) & TextureChannel.A);
+    if (resize || converter) {
+      await compressTexture(textura, {
+        encoder: sharp,
+        resize: resize && [...resize],
+        // DECISÃO: preserva os canais de cor e ORM com JPEG em alta qualidade e sem subamostragem.
+        ...(converter && { targetFormat: "jpeg", quality: 90, chromaSubsampling: "4:4:4" }),
+      });
+    }
+  }
 }
