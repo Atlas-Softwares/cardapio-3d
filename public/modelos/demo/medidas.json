@@ -1,0 +1,21 @@
+{
+  "prato-teste-28cm": {
+    "glbUrl": "/modelos/demo/prato-teste-28cm.glb",
+    "posterUrl": "/modelos/demo/prato-teste-28cm-capa.svg",
+    "dimensoes": { "larguraCm": 28, "profundidadeCm": 28, "alturaCm": 2.5 },
+    "medidasArquivo": { "larguraCm": 28.00000011920929, "profundidadeCm": 28.00000011920929, "alturaCm": 2.500000037252903 },
+    "validacaoEscala": "validada-arquivo",
+    "origem": "demonstrativo",
+    "credito": "Cardápio 3D — prato procedural de referência para teste de escala."
+  },
+  "abacate": {
+    "glbUrl": "/modelos/demo/abacate.glb",
+    "posterUrl": "/modelos/demo/abacate-capa.svg",
+    "dimensoes": { "larguraCm": 10, "profundidadeCm": 6.8, "alturaCm": 4.4 },
+    "medidasArquivo": { "larguraCm": 10, "profundidadeCm": 6.767037182870646, "alturaCm": 4.391072419840702 },
+    "validacaoEscala": "validada-arquivo",
+    "origem": "demonstrativo",
+    "credito": "Avocado, Microsoft (2017), Khronos glTF Sample Assets — CC0-1.0.",
+    "fonte": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Avocado"
+  }
+}
