@@ -9,6 +9,7 @@ import { contrasteDoTema } from "../view-models/apresentacao";
 import { usePainel } from "../view-models/painel-store";
 import { classesPainel } from "./classes-painel";
 
+/** Rótulos das cores editáveis da marca. */
 const cores: Record<keyof TemaRestaurante, string> = {
   primaria: "Primária", secundaria: "Secundária", fundo: "Fundo", texto: "Texto",
 };
@@ -26,8 +27,8 @@ function MatrizQr({ link }: { /** Link HTTPS do Google. */ link: string }) {
     }
   }, [link]);
   if (!qr) return <p role="alert">Link longo demais para gerar o QR Code.</p>;
-  return <a href={link} aria-label="Abrir link de avaliação no Google" target="_blank" rel="noreferrer"
-    className="mt-3 inline-flex min-h-11 min-w-11 rounded-sm">
+  return <a href={link} aria-label="Abrir link de avaliação no Google (abre em nova aba)" target="_blank" rel="noreferrer"
+    className="mt-3 inline-flex min-h-toque min-w-11 rounded-sm">
     <svg className="block w-full max-w-36" role="img" aria-label="QR Code de avaliação" shapeRendering="crispEdges"
       viewBox={`-4 -4 ${qr.size + 8} ${qr.size + 8}`}>
       <rect x="-4" y="-4" width={qr.size + 8} height={qr.size + 8} fill="white" />
@@ -46,6 +47,8 @@ export function IdentidadeView() {
   const link = validarLinkAvaliacao(linkDigitado);
   const linkQr = useDeferredValue(link);
   const contraste = contrasteDoTema(rascunho.tema);
+  const erroNome = resultado?.erro?.startsWith("Informe um nome");
+  const erroLink = resultado?.erro?.startsWith("Informe um link HTTPS");
 
   /** Confere e salva a identidade no store local. */
   async function salvar(evento: FormEvent<HTMLFormElement>) {
@@ -60,6 +63,7 @@ export function IdentidadeView() {
       <form className={classesPainel.formulario} onSubmit={salvar}>
         <label className={classesPainel.rotulo}>Nome do restaurante
           <input className={classesPainel.campo} required maxLength={100} value={rascunho.nome}
+            aria-invalid={erroNome || undefined} aria-describedby={erroNome ? "identidade-erro" : undefined}
             onChange={(evento) => setRascunho({ ...rascunho, nome: evento.target.value })} />
         </label>
         <label className={classesPainel.rotulo}>Logo
@@ -80,16 +84,21 @@ export function IdentidadeView() {
         </fieldset>
         <label className={classesPainel.rotulo}>Link de avaliação do Google
           <input className={classesPainel.campo} type="url" maxLength={1000} value={linkDigitado}
-            aria-invalid={Boolean(linkDigitado && !link)} aria-describedby="link-google-ajuda"
-            onChange={(evento) => setRascunho({ ...rascunho, avaliacaoGoogleUrl: evento.target.value })} />
+            aria-invalid={Boolean((linkDigitado && !link) || erroLink)}
+            aria-describedby={erroLink ? "link-google-ajuda identidade-erro" : "link-google-ajuda"}
+            onChange={(evento) => {
+              if (erroLink) setResultado(undefined);
+              setRascunho({ ...rascunho, avaliacaoGoogleUrl: evento.target.value });
+            }} />
         </label>
         <p id="link-google-ajuda" className={linkDigitado && !link ? classesPainel.erro : classesPainel.mensagem}>
           {linkDigitado && !link ? "Use um endereço HTTPS do Google." : "O link é opcional."}
         </p>
         <button className={classesPainel.botao} disabled={salvando}>Salvar aparência</button>
-        {resultado && (resultado.erro
-          ? <p role="alert" className={classesPainel.erro}>{resultado.erro}</p>
-          : <p role="status" className={classesPainel.mensagem}>Aparência salva.</p>)}
+        <p id="identidade-erro" role="alert" className={resultado?.erro ? classesPainel.erro : "sr-only"}>{resultado?.erro}</p>
+        <p role="status" className={resultado && !resultado.erro ? classesPainel.mensagem : "sr-only"}>
+          {resultado && !resultado.erro ? "Aparência salva." : ""}
+        </p>
       </form>
     </section>
     <section className={classesPainel.secao} aria-labelledby="previa-titulo">

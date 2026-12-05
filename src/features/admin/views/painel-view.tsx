@@ -63,7 +63,7 @@ function ConteudoPainel({ EditorModelo3D, TesteModelo3D, restaurantes }: Omit<Pr
   const { dados } = usePainel();
   const slug = encodeURIComponent(dados.restaurante.slug);
   return <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:grid-cols-[15.5rem_minmax(0,1fr)]">
-    <aside className="flex flex-col gap-3 border-b border-marca-borda bg-marca-superficie p-4 lg:sticky lg:top-0 lg:h-dvh lg:gap-6 lg:border-r lg:border-b-0 lg:py-6">
+    <aside className="flex flex-col gap-3 border-b border-marca-borda bg-marca-superficie p-4 lg:sticky lg:top-0 lg:h-dvh lg:gap-6 lg:overflow-y-auto lg:border-r lg:border-b-0 lg:py-6">
       <div className="flex items-start justify-between gap-3 lg:px-3">
         <div>
           <p className="text-lg font-bold">Cardápio 3D</p>
@@ -75,13 +75,13 @@ function ConteudoPainel({ EditorModelo3D, TesteModelo3D, restaurantes }: Omit<Pr
           </button>
         </form>
       </div>
-      {restaurantes && restaurantes.length > 1 && <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:grid lg:px-0" aria-label="Restaurantes administrados">
+      {restaurantes && restaurantes.length > 1 && <nav className="-mx-4 flex shrink-0 gap-1 overflow-x-auto px-4 py-1 [scrollbar-width:none] lg:mx-0 lg:grid lg:px-1" aria-label="Restaurantes administrados">
         {restaurantes.map(({ slug: outro, nome }) =>
           <Link key={outro} href={`/painel?restaurante=${encodeURIComponent(outro)}`} prefetch={false}
             className={`${itemLateral} text-sm aria-[current=page]:bg-marca-superficie-2 aria-[current=page]:text-marca-texto`}
             aria-current={outro === dados.restaurante.slug ? "page" : undefined}>{nome}</Link>)}
       </nav>}
-      <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:grid lg:px-0" aria-label="Seções do painel">
+      <nav className="-mx-4 flex shrink-0 gap-1 overflow-x-auto px-4 py-1 [scrollbar-width:none] lg:mx-0 lg:grid lg:px-1" aria-label="Seções do painel">
         {secoes.map(({ nome, Icone }) => <button type="button" key={nome} aria-pressed={nome === secao}
           className={itemLateral} onClick={() => setSecao(nome)}>
           <Icone aria-hidden="true" className="size-5" />{nome}

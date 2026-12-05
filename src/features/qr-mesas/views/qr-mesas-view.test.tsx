@@ -17,6 +17,9 @@ describe("QrMesasView", () => {
     expect(within(cartoes[0]).getByRole("img", { name: "QR Code do cardápio de Bistrô Aurora" }).innerHTML).toContain("data-teste");
     expect(within(cartoes[0]).getByText("Aponte a câmera para ver o cardápio")).toBeInTheDocument();
     expect(within(cartoes[0]).getByText(props.url)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "QR do cardápio para as mesas" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver cardápio público de Bistrô Aurora" })).toHaveAttribute("href", props.url);
+    expect(within(cartoes[0]).getByRole("img")).toHaveClass("max-w-full", "aspect-square");
   });
 
   it("repete o cartão conforme as cópias por folha e marca a opção atual", () => {
