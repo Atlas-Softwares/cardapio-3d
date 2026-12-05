@@ -4,28 +4,31 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { TEMA_PADRAO } from "@/features/cardapio/models/restaurante";
 import { sairDoPainel } from "@/features/admin/services/acoes-sessao";
-import { classesPainel as css } from "@/features/admin/views/classes-painel";
+import { classesPainel as css, temaPainel } from "@/features/admin/views/classes-painel";
 import { CAMPOS_TEMA, type EstadoFormulario, type RestaurantePlataforma } from "../models/plataforma";
 import { alterarPublicacao, criarRestaurante } from "../services/acoes-plataforma";
 import { useConvite } from "../view-models/use-convite";
 
 /** Tela de operação da plataforma com cadastro e gestão das marcas do cardápio. */
 export function PlataformaView({ restaurantes }: { /** Linhas autorizadas da plataforma. */ restaurantes: RestaurantePlataforma[] }) {
-  return <main className={css.pagina}>
+  return <main {...temaPainel} className={css.pagina}>
     <header className={css.cabecalho}>
       <div className={`${css.largura} ${css.topo}`}>
-        <h1 className={css.titulo}>Plataforma</h1>
+        <div>
+          <p className="text-sm font-semibold text-marca-texto-suave">Cardápio 3D</p>
+          <h1 className={css.titulo}>Plataforma</h1>
+        </div>
         <form action={sairDoPainel}><button className={css.secundario}>Sair</button></form>
       </div>
     </header>
     <div className={`${css.largura} grid items-start gap-6 py-6 lg:grid-cols-[minmax(18rem,1fr)_minmax(0,2fr)] lg:py-10`}>
       <CadastroRestaurante />
       <section aria-labelledby="restaurantes-titulo" className={css.secao}>
-        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-marca-texto/20 pb-3">
-          <h2 id="restaurantes-titulo" className="font-serif text-2xl">Restaurantes</h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-marca-borda pb-3">
+          <h2 id="restaurantes-titulo" className={`${css.subtitulo} mb-0`}>Restaurantes</h2>
           <p className={css.mensagem}>{restaurantes.length} {restaurantes.length === 1 ? "cadastro" : "cadastros"}</p>
         </div>
-        {restaurantes.length ? <ul className="divide-y divide-marca-texto/20">
+        {restaurantes.length ? <ul className="divide-y divide-marca-borda">
           {restaurantes.map((restaurante) => <RestauranteItem key={restaurante.id} restaurante={restaurante} />)}
         </ul> : <p className="py-4">Crie um restaurante para começar.</p>}
       </section>
@@ -56,7 +59,7 @@ function CadastroRestaurante() {
           placeholder="exemplo-da-casa" value={slug} onChange={({ target }) => setSlug(target.value)} />
       </label>
       <fieldset>
-        <legend className="mb-2 font-medium">Cores iniciais</legend>
+        <legend className="mb-2 text-sm font-medium">Cores iniciais</legend>
         <div className="grid grid-cols-2 gap-3">
           {CAMPOS_TEMA.map(([campo, rotulo]) => <label className={css.rotulo} key={campo}>{rotulo}
             <input className={`${css.campo} h-11 cursor-pointer p-1!`} type="color" name={campo} defaultValue={TEMA_PADRAO[campo]} />
@@ -76,13 +79,13 @@ function RestauranteItem({ restaurante }: { /** Marca exibida na linha. */ resta
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <h3 className="font-semibold wrap-anywhere">{restaurante.nome}</h3>
-        {restaurante.publicado ? <Link className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+        {restaurante.publicado ? <Link className="inline-flex min-h-toque items-center text-sm underline underline-offset-4"
           href={`/${restaurante.slug}`}>/{restaurante.slug}</Link> :
           <p className={css.mensagem}>/{restaurante.slug}</p>}
       </div>
       <p className={restaurante.publicado
-        ? "rounded-full bg-emerald-50 px-3 py-1 text-sm text-emerald-900"
-        : "rounded-full bg-marca-fundo px-3 py-1 text-sm text-marca-texto"}>{restaurante.publicado ? "Publicado" : "Em preparação"}</p>
+        ? "rounded-full bg-status-sucesso-fundo px-3 py-1 text-xs font-semibold text-status-sucesso-texto"
+        : "rounded-full bg-marca-superficie-2 px-3 py-1 text-xs font-semibold text-marca-texto-suave"}>{restaurante.publicado ? "Publicado" : "Em preparação"}</p>
     </div>
     <form action={acao}>
       <button className={css.secundario} disabled={pendente}>
@@ -99,7 +102,7 @@ function ConviteAdmin({ restauranteId }: { /** Identificador do restaurante alvo
   const { resultado, convidar, dispensar, pendente } = useConvite(restauranteId);
   const convite = resultado?.convite;
   return <details onToggle={(evento) => { if (!evento.currentTarget.open) dispensar(); }}>
-    <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-marca-primaria underline underline-offset-4">
+    <summary className="flex min-h-toque cursor-pointer items-center font-semibold text-marca-texto underline decoration-marca-foco underline-offset-4">
       Convidar administrador
     </summary>
     <form action={convidar} className={css.formulario}>
@@ -109,7 +112,7 @@ function ConviteAdmin({ restauranteId }: { /** Identificador do restaurante alvo
       <button className={css.botao} disabled={pendente}>{pendente ? "Convidando…" : "Liberar acesso"}</button>
     </form>
     {resultado?.erro && <p className={`mt-2 ${css.erro}`} role="alert">{resultado.erro}</p>}
-    {convite && <div className="mt-3 grid gap-2 rounded-md border border-marca-texto/20 bg-marca-fundo p-3">
+    {convite && <div className="mt-3 grid gap-2 rounded-controle bg-status-info-fundo p-4 text-status-info-texto">
       <p role="status">Acesso liberado para {convite.email}.</p>
       {convite.senhaTemporaria && <>
         <p>Compartilhe a senha por um canal seguro. Ela será substituída no primeiro acesso a <code>/painel/entrar</code>.</p>

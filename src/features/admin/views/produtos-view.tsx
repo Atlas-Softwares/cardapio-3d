@@ -1,15 +1,24 @@
 "use client";
 
+// Produtos do painel (Figma 10:28 e 10:193; docs/DESIGN.md, seção 7): lista com a
+// situação de cada prato e o cadastro em etapas (Foto e dados → Medidas do prato →
+// Modelo 3D → Testar no celular), com confirmação antes de excluir.
+import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState, type ComponentType, type FormEvent } from "react";
+
+import { consultarArquivo } from "@/features/admin-modelo-3d/services/arquivos-sessao";
 import type { Categoria } from "@/features/cardapio/models/categoria";
 import { formatarPreco } from "@/features/cardapio/models/preco";
-import { TEXTO_VALIDACAO_ESCALA } from "@/features/cardapio/models/produto";
-import { consultarArquivo } from "@/features/admin-modelo-3d/services/arquivos-sessao";
 import type { DimensoesFisicas, Modelo3D } from "@/shared/types/modelo-3d";
+
 import { slugDoNome, type ProdutoPainel } from "../models/painel";
+import { resumoDasSituacoes, situacaoDoProduto } from "../models/situacao-produto";
+import { useConfirmacao } from "../view-models/use-confirmacao";
 import { usePainel } from "../view-models/painel-store";
 import { classesPainel } from "./classes-painel";
+import { DialogoConfirmacao } from "./dialogo-confirmacao";
+import { SeloSituacao } from "./selo-situacao";
 
 /** Contrato do editor encaixado na seção de modelo 3D. */
 export type PropsEditorModeloPainel = {
@@ -46,11 +55,91 @@ type PropsFormulario = PropsProdutos & {
 };
 
 const camposMedida = [
-  ["larguraCm", "Largura (cm)"], ["profundidadeCm", "Profundidade (cm)"], ["alturaCm", "Altura (cm)"],
+  ["larguraCm", "Largura do prato (cm)"],
+  ["profundidadeCm", "Profundidade (cm)"],
+  ["alturaCm", "Altura (cm)"],
 ] as const;
 const medidasVazias: DimensoesFisicas = { larguraCm: 0, profundidadeCm: 0, alturaCm: 0 };
 
-/** Exibe e edita um produto, mantendo o rascunho do modelo 3D junto ao formulário. */
+/** As etapas do cadastro; as 3 primeiras são painéis do formulário. */
+const ETAPAS = ["Foto e dados", "Medidas do prato", "Modelo 3D", "Testar no celular"] as const;
+
+/** Mensagem dos campos de medida vazios ou com zero (DESIGN.md, seção 7). */
+const ERRO_MEDIDA = "Digite um número maior que zero.";
+
+/** Campo de formulário que pode ser validado. */
+type Campo = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
+/** Primeiro campo inválido dentro de um painel, ou null. */
+function primeiroInvalido(painel: HTMLElement | null): Campo | null {
+  if (!painel) return null;
+  const campos = painel.querySelectorAll<Campo>("input, select, textarea");
+  return Array.from(campos).find((campo) => !campo.checkValidity()) ?? null;
+}
+
+/** Props do indicador de etapas. */
+type PropsIndicadorEtapas = {
+  /** Etapa aberta (0 a 2). */
+  atual: number;
+  /** Se o produto já foi testado no celular (etapa 4 feita). */
+  testado: boolean;
+  /** Vai para uma das 3 primeiras etapas. */
+  irPara: (etapa: number) => void;
+};
+
+/**
+ * Indicador "1 Foto e dados · 2 Medidas do prato · 3 Modelo 3D · 4 Testar no celular".
+ * As feitas ganham ✓ preenchido; a atual, aro na cor do painel.
+ * DECISÃO: o teste no celular ainda mora dentro do editor 3D (etapa 3); aqui a etapa 4
+ * só mostra se o teste foi feito, até a branch feat/design-editor-3d separar a tela.
+ */
+function IndicadorEtapas({ atual, testado, irPara }: PropsIndicadorEtapas) {
+  return (
+    <ol aria-label="Etapas do produto" className="flex flex-wrap gap-x-5 gap-y-2">
+      {ETAPAS.map((rotulo, indice) => {
+        const feita = indice < atual || (indice === 3 && testado);
+        const marca = (
+          <span
+            aria-hidden="true"
+            className={`grid size-8 shrink-0 place-items-center rounded-full border-2 text-sm font-semibold ${
+              feita
+                ? "border-marca-primaria bg-marca-primaria text-marca-sobre-primaria"
+                : indice === atual
+                  ? "border-marca-primaria text-marca-primaria"
+                  : "border-marca-borda-campo text-marca-texto-suave"
+            }`}
+          >
+            {feita ? <Check className="size-4" /> : indice + 1}
+          </span>
+        );
+        const texto = `${rotulo}${feita ? " (feita)" : ""}`;
+        return (
+          <li key={rotulo}>
+            {indice < 3 ? (
+              <button
+                type="button"
+                onClick={() => irPara(indice)}
+                aria-current={indice === atual ? "step" : undefined}
+                aria-label={texto}
+                className="inline-flex min-h-toque cursor-pointer items-center gap-2 rounded-full pr-2 aria-[current=step]:font-semibold"
+              >
+                {marca}
+                {rotulo}
+              </button>
+            ) : (
+              <span aria-label={texto} className="inline-flex min-h-toque items-center gap-2 pr-2 text-marca-texto-suave">
+                {marca}
+                {rotulo}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** Exibe e edita um produto em etapas, mantendo o rascunho do modelo 3D junto ao formulário. */
 function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3D }: PropsFormulario) {
   const { dados, editar, carregarImagem, salvando } = usePainel();
   const [nome, setNome] = useState(produto?.nome ?? "");
@@ -59,17 +148,69 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
   const [arquivoFoto, setArquivoFoto] = useState<File>();
   const [modelo, setModelo] = useState(produto?.modelo);
   const [erro, setErro] = useState<string>();
+  const [etapa, setEtapa] = useState(0);
   const titulo = useRef<HTMLHeadingElement>(null);
+  const tituloEtapa = useRef<HTMLHeadingElement>(null);
+  const paineis = useRef<(HTMLFieldSetElement | null)[]>([]);
+  const invalido = useRef<Campo | null>(null);
+  const primeiraRenderizacao = useRef(true);
   const categoriaInicial = produto?.categoriaSlug ?? "";
   const restauranteSlug = dados.restaurante.slug;
   const produtoSlug = produto?.slug ?? (slugDoNome(nome) || undefined);
 
-  useEffect(() => { titulo.current?.focus(); }, []);
+  useEffect(() => {
+    titulo.current?.focus();
+  }, []);
+
+  // Ao trocar de etapa: mostra o erro do campo que barrou o avanço ou leva o foco ao título da etapa.
+  useEffect(() => {
+    if (primeiraRenderizacao.current) {
+      primeiraRenderizacao.current = false;
+      return;
+    }
+    if (invalido.current) {
+      invalido.current.reportValidity();
+      invalido.current = null;
+    } else tituloEtapa.current?.focus();
+  }, [etapa]);
+
+  /**
+   * Vai para outra etapa. Para frente, confere os campos das etapas do caminho e
+   * para na primeira com problema, mostrando a mensagem do campo.
+   */
+  function irPara(destino: number) {
+    for (let indice = etapa; indice < destino; indice += 1) {
+      const campo = primeiroInvalido(paineis.current[indice]);
+      if (campo) {
+        if (indice === etapa) campo.reportValidity();
+        else {
+          invalido.current = campo;
+          setEtapa(indice);
+        }
+        return;
+      }
+    }
+    setEtapa(destino);
+  }
 
   /** Valida e grava os campos do produto e o estado retornado pelo editor 3D. */
   async function salvar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     if (salvando) return;
+    // Enter na primeira etapa avança, como "Continuar".
+    if (etapa === 0) return irPara(1);
+    // Validação manual (noValidate): campos de etapas escondidas não recebem foco.
+    for (let indice = 0; indice < 3; indice += 1) {
+      const campo = primeiroInvalido(paineis.current[indice]);
+      if (campo) {
+        if (indice === etapa) campo.reportValidity();
+        else {
+          invalido.current = campo;
+          setEtapa(indice);
+        }
+        return;
+      }
+    }
     const campos = new FormData(evento.currentTarget);
     const precoCentavos = Math.round(Number(campos.get("preco")) * 100);
     const glb = consultarArquivo(restauranteSlug, modelo?.glbUrl)?.arquivo;
@@ -78,14 +219,30 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
       setErro("Selecione novamente os arquivos do modelo 3D antes de salvar.");
       return;
     }
-    const falha = await editar({ tipo: "produto", id: produto?.id, foto: arquivoFoto,
-      modelo: modelo ? {
-        presente: true, glb, usdz, manterUsdz: Boolean(modelo.usdzUrl && !usdz),
-        arHabilitado: modelo.arHabilitado, confirmarAparelho: modelo.validacaoEscala === "validada-aparelho",
-      } : produto?.modelo ? { presente: false } : undefined,
+    const falha = await editar({
+      tipo: "produto",
+      id: produto?.id,
+      foto: arquivoFoto,
+      modelo: modelo
+        ? {
+            presente: true,
+            glb,
+            usdz,
+            manterUsdz: Boolean(modelo.usdzUrl && !usdz),
+            arHabilitado: modelo.arHabilitado,
+            confirmarAparelho: modelo.validacaoEscala === "validada-aparelho",
+          }
+        : produto?.modelo
+          ? { presente: false }
+          : undefined,
       valor: {
-        restauranteSlug, slug: produtoSlug ?? "", nome, descricao: String(campos.get("descricao")), precoCentavos,
-        categoriaSlug: String(campos.get("categoria")), dimensoes,
+        restauranteSlug,
+        slug: produtoSlug ?? "",
+        nome,
+        descricao: String(campos.get("descricao")),
+        precoCentavos,
+        categoriaSlug: String(campos.get("categoria")),
+        dimensoes,
         foto: produto?.foto ?? { url: "", descricao: "", ilustrativa: false },
       },
     });
@@ -93,65 +250,115 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
     else salvo();
   }
 
-  return <section className={classesPainel.secao} aria-labelledby="produto-form">
-    <h2 className={classesPainel.subtitulo} ref={titulo} tabIndex={-1} id="produto-form">{produto ? "Editar produto" : "Novo produto"}</h2>
-    <form className={classesPainel.formulario} onSubmit={salvar}>
-      <label className={classesPainel.rotulo}>Nome do produto
-        <input className={classesPainel.campo} required value={nome} maxLength={100} onChange={(evento) => setNome(evento.target.value)} />
-      </label>
-      <label className={classesPainel.rotulo}>Descrição
-        <textarea className={classesPainel.campo} required name="descricao" rows={3} maxLength={1000} defaultValue={produto?.descricao} />
-      </label>
-      <label className={classesPainel.rotulo}>Preço (R$)
-        <input className={classesPainel.campo} required name="preco" type="number" min="0" step="0.01"
-          defaultValue={produto && (produto.precoCentavos / 100).toFixed(2)} />
-      </label>
-      <label className={classesPainel.rotulo}>Categoria
-        <select className={classesPainel.campo} name="categoria" required defaultValue={categoriaInicial}>
-          <option value="" disabled>Selecione uma categoria</option>
-          {categorias.map((categoria) => <option key={categoria.id} value={categoria.slug}>{categoria.nome}</option>)}
-        </select>
-      </label>
-      <label className={classesPainel.rotulo}>Foto de capa
-        <input className={classesPainel.arquivo} type="file" accept="image/png,image/jpeg,image/webp" required={!foto?.url} onChange={(evento) => {
-          const arquivo = evento.target.files?.[0];
-          if (arquivo) {
-            setArquivoFoto(arquivo);
-            setFoto({ url: carregarImagem(arquivo), descricao: nome || "Foto de capa", ilustrativa: false });
-          }
-        }} />
-      </label>
-      {foto?.url && <Image className={classesPainel.miniatura} unoptimized src={foto.url} alt={foto.descricao || "Foto de capa"}
-        width={112} height={84} />}
-      <fieldset>
-        <legend>Medidas físicas</legend>
-        <div className="mt-1 grid grid-cols-1 gap-3 min-[38rem]:grid-cols-3">{camposMedida.map(([eixo, rotulo]) =>
-          <label className={classesPainel.rotulo} key={eixo}>{rotulo}<input className={classesPainel.campo} type="number" required min="0.01" step="any" value={dimensoes[eixo] || ""}
-            onChange={(evento) => setDimensoes({ ...dimensoes, [eixo]: Number(evento.target.value) })} /></label>)}</div>
-      </fieldset>
-      <section aria-labelledby="produto-modelo">
-        <h3 id="produto-modelo">Modelo 3D</h3>
-        <div data-slot="editor-modelo-3d">{EditorModelo3D &&
-          <EditorModelo3D restauranteSlug={restauranteSlug} produtoSlug={produtoSlug} posterUrl={foto?.url}
-            dimensoes={dimensoes} valor={modelo} onChange={setModelo} />}
+  return (
+    <section className="grid gap-6" aria-labelledby="produto-form">
+      <button type="button" onClick={concluir} aria-label="Voltar aos produtos"
+        className="-ml-2 inline-flex min-h-toque w-fit cursor-pointer items-center gap-2 rounded-full px-2 font-semibold">
+        <ArrowLeft aria-hidden="true" className="size-5 text-marca-foco" />
+        Produtos
+      </button>
+      <h2 className={`${classesPainel.titulo} outline-none`} ref={titulo} tabIndex={-1} id="produto-form">
+        {produto ? produto.nome : "Novo produto"}
+      </h2>
+      <IndicadorEtapas atual={etapa} testado={modelo?.validacaoEscala === "validada-aparelho"} irPara={irPara} />
+
+      <form className="grid gap-5" onSubmit={salvar} noValidate>
+        <fieldset ref={(elemento) => { paineis.current[0] = elemento; }} hidden={etapa !== 0} className={`${classesPainel.secao} ${classesPainel.formulario}`}>
+          <legend className="sr-only">Foto e dados</legend>
+          {etapa === 0 && <h3 ref={tituloEtapa} tabIndex={-1} className={`${classesPainel.subtitulo} mb-0 outline-none`}>Foto e dados</h3>}
+          <label className={classesPainel.rotulo}>Nome do produto
+            <input className={classesPainel.campo} required value={nome} maxLength={100} onChange={(evento) => setNome(evento.target.value)} />
+          </label>
+          <label className={classesPainel.rotulo}>Descrição
+            <textarea className={classesPainel.campo} required name="descricao" rows={3} maxLength={1000} defaultValue={produto?.descricao} />
+          </label>
+          <div className="grid gap-4 min-[38rem]:grid-cols-2">
+            <label className={classesPainel.rotulo}>Preço (R$)
+              <input className={classesPainel.campo} required name="preco" type="number" min="0" step="0.01"
+                defaultValue={produto && (produto.precoCentavos / 100).toFixed(2)} />
+            </label>
+            <label className={classesPainel.rotulo}>Categoria
+              <select className={classesPainel.campo} name="categoria" required defaultValue={categoriaInicial}>
+                <option value="" disabled>Selecione uma categoria</option>
+                {categorias.map((categoria) => <option key={categoria.id} value={categoria.slug}>{categoria.nome}</option>)}
+              </select>
+            </label>
+          </div>
+          <label className={classesPainel.rotulo}>Foto de capa
+            <input className={classesPainel.arquivo} type="file" accept="image/png,image/jpeg,image/webp" required={!foto?.url} onChange={(evento) => {
+              const arquivo = evento.target.files?.[0];
+              if (arquivo) {
+                setArquivoFoto(arquivo);
+                setFoto({ url: carregarImagem(arquivo), descricao: nome || "Foto de capa", ilustrativa: false });
+              }
+            }} />
+          </label>
+          {foto?.url && <Image className={classesPainel.miniatura} unoptimized src={foto.url} alt={foto.descricao || "Foto de capa"}
+            width={112} height={84} />}
+        </fieldset>
+
+        <fieldset ref={(elemento) => { paineis.current[1] = elemento; }} hidden={etapa !== 1} className={`${classesPainel.secao} ${classesPainel.formulario}`}>
+          <legend className="sr-only">Medidas do prato</legend>
+          {etapa === 1 && <h3 ref={tituloEtapa} tabIndex={-1} className={`${classesPainel.subtitulo} mb-0 outline-none`}>Medidas do prato</h3>}
+          <p id="ajuda-medidas" className={classesPainel.mensagem}>
+            Meça de uma borda à outra do prato. Sem modelo 3D, o prato fica no cardápio só com a foto.
+          </p>
+          <div className="grid grid-cols-1 gap-3 min-[38rem]:grid-cols-3">{camposMedida.map(([eixo, rotulo]) =>
+            <label className={classesPainel.rotulo} key={eixo}>{rotulo}
+              <input className={classesPainel.campo} type="number" required min="0.01" step="any" aria-describedby="ajuda-medidas"
+                value={dimensoes[eixo] || ""}
+                onInvalid={(evento) => evento.currentTarget.setCustomValidity(ERRO_MEDIDA)}
+                onChange={(evento) => {
+                  evento.currentTarget.setCustomValidity("");
+                  setDimensoes({ ...dimensoes, [eixo]: Number(evento.target.value) });
+                }} />
+            </label>)}
+          </div>
+        </fieldset>
+
+        {/* O editor 3D traz o próprio título "Modelo 3D": aqui não há outro (achado do teste 2). */}
+        <fieldset ref={(elemento) => { paineis.current[2] = elemento; }} hidden={etapa !== 2} className={classesPainel.secao}>
+          <legend className="sr-only">Modelo 3D</legend>
+          {etapa === 2 && <h3 ref={tituloEtapa} tabIndex={-1} className="sr-only">Etapa 3 de 4</h3>}
+          <div data-slot="editor-modelo-3d">{EditorModelo3D &&
+            <EditorModelo3D restauranteSlug={restauranteSlug} produtoSlug={produtoSlug} posterUrl={foto?.url}
+              dimensoes={dimensoes} valor={modelo} onChange={setModelo} />}
+          </div>
+        </fieldset>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {etapa > 0
+            ? <button type="button" className={classesPainel.secundario} onClick={() => irPara(etapa - 1)}>
+                <ArrowLeft aria-hidden="true" className="size-5" />
+                {etapa === 1 ? "Voltar aos dados" : "Voltar às medidas"}
+              </button>
+            : <button type="button" className={classesPainel.secundario} disabled={salvando} onClick={concluir}>Fechar formulário</button>}
+          <div className={classesPainel.acoes}>
+            {etapa > 0 && <button className={etapa === 1 ? classesPainel.secundario : classesPainel.botao} disabled={salvando}>
+              {salvando ? "Salvando…" : "Salvar produto"}
+            </button>}
+            {etapa < 2 && <button type="button" className={classesPainel.botao} onClick={() => irPara(etapa + 1)}>
+              {etapa === 0 ? "Continuar: medidas" : "Continuar: modelo 3D"}
+              <ArrowRight aria-hidden="true" className="size-5" />
+            </button>}
+          </div>
         </div>
-      </section>
-      <div className={classesPainel.acoes}>
-        <button className={classesPainel.botao} disabled={salvando}>{salvando ? "Salvando…" : "Salvar produto"}</button>
-        <button type="button" className={classesPainel.secundario} disabled={salvando} onClick={concluir}>Fechar formulário</button>
-      </div>
-      {erro && <p role="alert" className={classesPainel.erro}>{erro}</p>}
-    </form>
-  </section>;
+        {erro && <p role="alert" className={classesPainel.erro}>{erro}</p>}
+      </form>
+    </section>
+  );
 }
 
-/** Lista os produtos e abre o cadastro para inclusão ou edição. */
+/** Lista os produtos com a situação e abre o cadastro para inclusão ou edição. */
 export function ProdutosView({ EditorModelo3D }: PropsProdutos) {
   const { dados, editar, salvando } = usePainel();
   const [selecionado, setSelecionado] = useState<string>();
   const [adicionando, setAdicionando] = useState(false);
   const [mensagem, setMensagem] = useState<{ texto: string; erro?: boolean }>();
+  const { pedido, confirmar, responder } = useConfirmacao();
   const produto = dados.produtos.find(({ id }) => id === selecionado);
+  const resumo = resumoDasSituacoes(dados.produtos);
+  const nomeCategoria = new Map(dados.categorias.map(({ slug, nome }) => [slug, nome]));
 
   /** Fecha o formulário ativo. */
   function fechar() {
@@ -159,36 +366,66 @@ export function ProdutosView({ EditorModelo3D }: PropsProdutos) {
     setAdicionando(false);
   }
 
-  return <div className={classesPainel.colunas}>
-    <section className={classesPainel.secao} aria-labelledby="produtos-lista">
-      <h2 className={classesPainel.subtitulo} id="produtos-lista">Produtos</h2>
-      <button className={classesPainel.botao} disabled={dados.categorias.length === 0}
-        onClick={() => { setSelecionado(undefined); setAdicionando(true); setMensagem(undefined); }}>Novo produto</button>
-      {dados.categorias.length === 0 && <p>Crie uma categoria antes de cadastrar produtos.</p>}
-      {dados.produtos.length === 0 && <p>Nenhum produto cadastrado.</p>}
-      <ul className={classesPainel.lista}>{dados.produtos.map((item) =>
-        <li key={item.id} className={classesPainel.linha}>
-          <div><strong>{item.nome}</strong><p>{formatarPreco(item.precoCentavos)}</p>
-            {item.modelo && <p className={classesPainel.mensagem}>{TEXTO_VALIDACAO_ESCALA[item.modelo.validacaoEscala]}</p>}
-          </div>
-          <div className={classesPainel.acoes}>
-            <button className={classesPainel.secundario} aria-label={`Editar ${item.nome}`} onClick={() => {
-              setAdicionando(false);
-              setSelecionado(item.id);
-              setMensagem(undefined);
-            }}>Editar</button>
-            <button className={classesPainel.excluir} aria-label={`Excluir ${item.nome}`} disabled={salvando} onClick={async () => {
-              if (!window.confirm(`Excluir o produto “${item.nome}”?`)) return;
-              const erro = await editar({ tipo: "excluir-produto", id: item.id });
-              setMensagem({ texto: erro ?? "Produto excluído.", erro: Boolean(erro) });
-              if (!erro && selecionado === item.id) fechar();
-            }}>Excluir</button>
-          </div>
-        </li>)}</ul>
-      {mensagem && <p role={mensagem.erro ? "alert" : "status"}>{mensagem.texto}</p>}
-    </section>
-    {(produto || adicionando) && <FormularioProduto key={produto?.id ?? "novo"} produto={produto}
+  /** Pede confirmação e exclui o produto. */
+  async function excluir(item: ProdutoPainel) {
+    const confirmado = await confirmar({
+      titulo: `Excluir “${item.nome}”?`,
+      texto: "Ele sai do cardápio na hora, junto com a foto e o modelo 3D. Não dá para desfazer.",
+      confirmar: "Excluir prato",
+    });
+    if (!confirmado) return;
+    const erro = await editar({ tipo: "excluir-produto", id: item.id });
+    setMensagem({ texto: erro ?? "Produto excluído.", erro: Boolean(erro) });
+    if (!erro && selecionado === item.id) fechar();
+  }
+
+  if (produto || adicionando) {
+    return <FormularioProduto key={produto?.id ?? "novo"} produto={produto}
       categorias={dados.categorias} EditorModelo3D={EditorModelo3D} concluir={fechar}
-      salvo={() => { fechar(); setMensagem({ texto: "Produto salvo." }); }} />}
-  </div>;
+      salvo={() => { fechar(); setMensagem({ texto: "Produto salvo." }); }} />;
+  }
+
+  return <section className="grid gap-6" aria-labelledby="produtos-lista">
+    <div className="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <h2 className={classesPainel.titulo} id="produtos-lista">Produtos</h2>
+        {resumo && <p className="mt-1 text-marca-texto-suave">{resumo}</p>}
+      </div>
+      <button className={classesPainel.botao} disabled={dados.categorias.length === 0}
+        onClick={() => { setSelecionado(undefined); setAdicionando(true); setMensagem(undefined); }}>
+        <Plus aria-hidden="true" className="size-5" />
+        Novo produto
+      </button>
+    </div>
+    {dados.categorias.length === 0 && <p className={classesPainel.mensagem}>Crie uma categoria antes de cadastrar produtos.</p>}
+    {mensagem && <p role={mensagem.erro ? "alert" : "status"} className={mensagem.erro ? classesPainel.erro : classesPainel.mensagem}>{mensagem.texto}</p>}
+    <div className={`${classesPainel.secao} py-2 sm:py-2`}>
+      {dados.produtos.length === 0 ? <p className="py-4">Nenhum produto cadastrado.</p> :
+        <ul className={classesPainel.lista}>{dados.produtos.map((item) =>
+          <li key={item.id} className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 border-b border-marca-borda py-4 last:border-b-0 md:grid-cols-[3.5rem_minmax(0,1fr)_auto_auto]">
+            {item.foto.url
+              ? <Image className={`${classesPainel.miniatura} size-14 object-cover`} unoptimized src={item.foto.url} alt="" width={56} height={56} />
+              : <span aria-hidden="true" className="size-14 rounded-controle bg-marca-superficie-2" />}
+            <div className="min-w-0 wrap-anywhere">
+              <p className="font-semibold">{item.nome}</p>
+              <p className="text-sm text-marca-texto-suave">
+                {[nomeCategoria.get(item.categoriaSlug), formatarPreco(item.precoCentavos)].filter(Boolean).join(" · ")}
+              </p>
+            </div>
+            <div className="col-start-2 md:col-start-auto"><SeloSituacao situacao={situacaoDoProduto(item)} /></div>
+            <div className={`${classesPainel.acoes} col-start-2 md:col-start-auto`}>
+              <button className={classesPainel.secundario} aria-label={`Editar ${item.nome}`} onClick={() => {
+                setAdicionando(false);
+                setSelecionado(item.id);
+                setMensagem(undefined);
+              }}>Editar</button>
+              <button className={`${classesPainel.excluir} px-3`} aria-label={`Excluir ${item.nome}`} disabled={salvando}
+                onClick={() => void excluir(item)}>
+                <Trash2 aria-hidden="true" className="size-5" />
+              </button>
+            </div>
+          </li>)}</ul>}
+    </div>
+    <DialogoConfirmacao pedido={pedido} responder={responder} />
+  </section>;
 }
