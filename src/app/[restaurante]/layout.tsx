@@ -8,6 +8,7 @@ import { listarRestaurantes, obterRestaurante } from "@/features/cardapio/servic
 import { gerarQrAvaliacaoSvg } from "@/features/cardapio/services/qr-avaliacao";
 import { estiloDoTema, montarCabecalho } from "@/features/cardapio/view-models/cabecalho-view-model";
 import { metadadosNaoEncontrado, metadadosRestaurante } from "@/features/cardapio/view-models/metadados-view-model";
+import { comCompartilhamento } from "@/features/compartilhar/view-models/metadados-compartilhamento";
 import { CabecalhoRestaurante } from "@/features/cardapio/views/cabecalho-restaurante";
 import { TemaRestaurante } from "@/features/cardapio/views/tema-restaurante";
 
@@ -37,7 +38,9 @@ export async function generateStaticParams() {
 /** Título, descrição e prévia de compartilhamento do restaurante. */
 export async function generateMetadata({ params }: { params: ParamsRestaurante }): Promise<Metadata> {
   const restaurante = await obterRestaurante((await params).restaurante);
-  return restaurante ? metadadosRestaurante(restaurante) : metadadosNaoEncontrado();
+  return restaurante
+    ? comCompartilhamento(metadadosRestaurante(restaurante), `/${encodeURIComponent(restaurante.slug)}`)
+    : metadadosNaoEncontrado();
 }
 
 /** Layout com tema, cabeçalho (logo, nome) e QR de avaliação; slug inexistente → 404. */
