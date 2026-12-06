@@ -1,10 +1,11 @@
-// Cabeçalho do cardápio: logo e nome do restaurante à esquerda, QR de avaliação à direita.
+// Cabeçalho do cardápio: logo e nome do restaurante à esquerda; seletor de idioma e QR de avaliação à direita.
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { MesaNoCardapio } from "@/features/mesa-garcom/views/mesa-no-cardapio";
 
 import type { CabecalhoViewModel } from "../view-models/cabecalho-view-model";
+import { SeletorIdioma } from "@/features/idiomas/views/seletor-idioma";
 import { QrAvaliacao } from "./qr-avaliacao";
 
 /** Props do cabeçalho. */
@@ -40,6 +41,7 @@ export function CabecalhoRestaurante({ cabecalho }: CabecalhoRestauranteProps) {
           <span className="line-clamp-2 text-base leading-[22px] font-semibold break-words">{cabecalho.nome}</span>
         </Link>
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <SeletorIdioma />
           <Suspense fallback={null}><MesaNoCardapio slug={cabecalho.hrefCardapio.slice(1)} /></Suspense>
           {cabecalho.avaliacao && <QrAvaliacao avaliacao={cabecalho.avaliacao} />}
         </div>

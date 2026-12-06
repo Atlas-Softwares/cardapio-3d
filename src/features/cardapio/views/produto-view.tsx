@@ -1,6 +1,9 @@
+"use client";
+
 // Página de detalhe do produto (docs/DESIGN.md, seção 6, telas 2 a 7): nome, preço e
 // descrição; com modelo 3D, o palco do visualizador no lugar da foto, as medidas reais
 // e a barra fixa "Ver na minha mesa"; sem modelo, só a foto (ESCOPO item 5).
+// Componente de cliente para nome, descrição e textos fixos seguirem o idioma escolhido.
 import { ArrowLeft, Info, Ruler } from "lucide-react";
 import Image from "next/image";
 import { LinkVoltarCardapio as Link } from "../view-models/link-voltar-cardapio";
@@ -10,9 +13,10 @@ import type { ProdutoDoEvento } from "@/features/estatisticas/models/evento";
 import { EventoDeVista } from "@/features/estatisticas/views/evento-de-vista";
 import type { DadosCompartilhamento } from "@/features/compartilhar/models/compartilhamento";
 import { BotaoCompartilhar } from "@/features/compartilhar/views/botao-compartilhar";
+import { traduzirCampo } from "@/features/idiomas/models/idiomas";
+import { useIdioma } from "@/features/idiomas/view-models/contexto-idioma";
 
 import type { FotoProduto } from "../models/produto";
-import { ROTULO_ALERGENO, ROTULO_DIETA } from "../models/alimentacao";
 import type { DetalheProdutoViewModel, ModeloProdutoViewModel } from "../view-models/produto-view-model";
 import { AvisoEsgotado } from "./aviso-esgotado";
 import { TituloProduto } from "./titulo-produto";
@@ -28,7 +32,7 @@ type ProdutoViewProps = {
 
 /** Props da seção 3D. */
 type SecaoModeloProps = {
-  /** Nome do produto (descrição acessível do modelo). */
+  /** Nome do produto no idioma atual (descrição acessível do modelo). */
   nome: string;
   /** Foto do produto: vira a capa do palco quando o modelo não tem uma própria. */
   foto: FotoProduto;
@@ -38,13 +42,11 @@ type SecaoModeloProps = {
   contextoEvento: ProdutoDoEvento;
 };
 
-/** Legenda de quando a foto não é do prato servido. */
-const TEXTO_ILUSTRATIVA = "Imagem ilustrativa";
-
 /** Seção 3D: palco do visualizador, medidas reais e origem do modelo. */
 function SecaoModelo({ nome, foto, modelo, contextoEvento }: SecaoModeloProps) {
+  const { t } = useIdioma();
   return (
-    <section aria-label="Prato em 3D" className="flex flex-col gap-5">
+    <section aria-label={t.produto.pratoEm3d} className="flex flex-col gap-5">
       {/* Visualizador 3D + AR (features/visualizador-3d): mostra a capa primeiro e só
           baixa o GLB quando o cliente toca em "Girar em 3D" ou "Ver na minha mesa"
           (docs/ESCOPO.md, item 6). */}
@@ -55,7 +57,7 @@ function SecaoModelo({ nome, foto, modelo, contextoEvento }: SecaoModeloProps) {
           descricaoCapa={foto.descricao}
           barraFixa
           capaPrioritaria
-          legendaCapa={foto.ilustrativa ? TEXTO_ILUSTRATIVA : undefined}
+          legendaCapa={foto.ilustrativa ? t.produto.imagemIlustrativa : undefined}
           animarCapa
           contextoEvento={contextoEvento}
         />
@@ -64,31 +66,34 @@ function SecaoModelo({ nome, foto, modelo, contextoEvento }: SecaoModeloProps) {
       <div className="flex flex-col gap-2">
         <h2 className="flex items-center gap-2 font-semibold">
           <Ruler aria-hidden="true" className="size-5" />
-          Tamanho real do prato
+          {t.produto.tamanhoReal}
         </h2>
         <dl className="grid grid-cols-3 gap-2 text-center">
           {modelo.medidas.map((medida) => (
-            <div key={medida.rotulo} className="flex flex-col gap-1 rounded-controle bg-marca-superficie-2 px-2 py-3">
-              <dt className="text-sm text-marca-texto-suave">{medida.rotulo}</dt>
+            <div key={medida.chave} className="flex flex-col gap-1 rounded-controle bg-marca-superficie-2 px-2 py-3">
+              <dt className="text-sm text-marca-texto-suave">{t.produto.medidas[medida.chave]}</dt>
               <dd className="text-xl leading-6 font-bold">{medida.valor}</dd>
             </div>
           ))}
         </dl>
-        <p className="text-sm text-marca-texto-suave">{modelo.situacaoEscala}.</p>
+        <p className="text-sm text-marca-texto-suave">{t.produto.escala[modelo.modelo.validacaoEscala]}.</p>
       </div>
 
       {modelo.demonstrativo && (
         <p className="rounded-controle border border-marca-borda p-3 text-sm">
-          Modelo demonstrativo: mostra como um alimento aparece na mesa, mas não reproduz o prato servido.
+          {t.produto.demonstrativo}
         </p>
       )}
-      {modelo.credito && <p className="text-xs text-marca-texto-suave">Crédito: {modelo.credito}</p>}
+      {modelo.credito && <p className="text-xs text-marca-texto-suave">{t.produto.credito} {modelo.credito}</p>}
     </section>
   );
 }
 
 /** Página do produto; sem modelo utilizável, mostra só a foto. */
 export function ProdutoView({ produto, compartilhamento }: ProdutoViewProps) {
+  const { idioma, t } = useIdioma();
+  const nome = traduzirCampo(produto.nome, produto.traducoes, idioma, "nome");
+  const descricao = traduzirCampo(produto.descricao, produto.traducoes, idioma, "descricao");
   const conteudo = (
     <main className="mx-auto flex max-w-3xl flex-col gap-5 px-4 pt-4 pb-10">
       <EventoDeVista contexto={produto.contextoEvento} />
@@ -97,24 +102,24 @@ export function ProdutoView({ produto, compartilhamento }: ProdutoViewProps) {
       <Link
         href={produto.hrefVoltar}
         transitionTypes={["voltar-cardapio"]}
-        aria-label="Voltar ao cardápio"
+        aria-label={t.produto.voltarAoCardapio}
         className="-ml-2 inline-flex min-h-toque w-fit items-center gap-2 rounded-full px-2 font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"
       >
         <ArrowLeft aria-hidden="true" className="size-5 text-marca-foco" />
-        Cardápio
+        {t.produto.cardapio}
       </Link>
 
       <div className="flex flex-col gap-2">
-        <TituloProduto>{produto.nome}</TituloProduto>
+        <TituloProduto>{nome}</TituloProduto>
         <p className="text-lg font-bold">{produto.preco}</p>
         <AvisoEsgotado esgotadoEm={produto.esgotadoEm} />
-        <p className="leading-relaxed text-marca-texto-suave">{produto.descricao}</p>
+        <p className="leading-relaxed text-marca-texto-suave">{descricao}</p>
         {/* Logo abaixo do texto: quem quer mandar o prato a alguém decide depois de ler. */}
         {compartilhamento && <div className="pt-1"><BotaoCompartilhar dados={compartilhamento} /></div>}
       </div>
 
       {produto.modelo ? (
-        <SecaoModelo nome={produto.nome} foto={produto.foto} modelo={produto.modelo} contextoEvento={produto.contextoEvento} />
+        <SecaoModelo nome={nome} foto={produto.foto} modelo={produto.modelo} contextoEvento={produto.contextoEvento} />
       ) : (
         <figure className="flex flex-col gap-2">
           <CapaEmTransicao>
@@ -134,27 +139,27 @@ export function ProdutoView({ produto, compartilhamento }: ProdutoViewProps) {
             />
           </CapaEmTransicao>
           {produto.foto.ilustrativa && (
-            <figcaption className="text-xs text-marca-texto-suave">{TEXTO_ILUSTRATIVA}</figcaption>
+            <figcaption className="text-xs text-marca-texto-suave">{t.produto.imagemIlustrativa}</figcaption>
           )}
         </figure>
       )}
       <section aria-labelledby="dietas-e-alergenicos" className="grid gap-3 rounded-cartao border border-marca-borda bg-marca-superficie p-4">
-        <h2 id="dietas-e-alergenicos" className="text-lg leading-6 font-semibold">Dietas e alergênicos</h2>
+        <h2 id="dietas-e-alergenicos" className="text-lg leading-6 font-semibold">{t.produto.dietasEAlergenicos}</h2>
         <dl className="grid gap-2">
           <div>
-            <dt className="font-semibold">Dietas</dt>
+            <dt className="font-semibold">{t.produto.dietas}</dt>
             <dd className="text-marca-texto-suave">{produto.dietas?.length
-              ? produto.dietas.map((dieta) => ROTULO_DIETA[dieta]).join(", ") : "Não informadas"}</dd>
+              ? produto.dietas.map((dieta) => t.dieta[dieta]).join(", ") : t.produto.dietasNaoInformadas}</dd>
           </div>
           <div>
-            <dt className="font-semibold">Contém</dt>
+            <dt className="font-semibold">{t.produto.contem}</dt>
             <dd className="text-marca-texto-suave">{produto.alergenos?.length
-              ? produto.alergenos.map((alergeno) => ROTULO_ALERGENO[alergeno]).join(", ") : "Alergênicos não informados"}</dd>
+              ? produto.alergenos.map((alergeno) => t.alergeno[alergeno]).join(", ") : t.produto.alergenicosNaoInformados}</dd>
           </div>
         </dl>
         <p className="movimento-aparecer flex items-start gap-2 rounded-controle bg-status-info-fundo p-3 text-sm text-status-info-texto">
           <Info aria-hidden="true" className="size-5 shrink-0 text-status-info-icone" />
-          Informação do restaurante. Em caso de alergia, confirme com a equipe.
+          {t.produto.avisoAlergia}
         </p>
       </section>
     </main>

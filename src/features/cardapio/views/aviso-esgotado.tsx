@@ -3,7 +3,8 @@
 // Aviso "Esgotado hoje" na página do prato. Confere o dia no navegador: a marcação de ontem
 // some sozinha mesmo que a página tenha vindo de um cache antigo.
 import { Ban } from "lucide-react";
-import { estaEsgotado, TEXTO_ESGOTADO } from "../models/disponibilidade";
+import { useIdioma } from "@/features/idiomas/view-models/contexto-idioma";
+import { estaEsgotado } from "../models/disponibilidade";
 import { useHojeNoBrasil } from "../view-models/use-hoje-no-brasil";
 
 /** Props do aviso. */
@@ -19,11 +20,12 @@ type AvisoEsgotadoProps = {
  */
 export function AvisoEsgotado({ esgotadoEm }: AvisoEsgotadoProps) {
   const hoje = useHojeNoBrasil();
+  const { t } = useIdioma();
   if (!estaEsgotado(esgotadoEm, hoje)) return null;
   return (
     <p className="flex items-start gap-2 rounded-controle border border-marca-borda bg-marca-superficie-2 p-3 text-sm text-marca-texto">
       <Ban aria-hidden="true" className="size-5 shrink-0" />
-      <span><strong className="font-semibold">{TEXTO_ESGOTADO}.</strong> Este prato acabou por hoje. Confira com a equipe outras opções.</span>
+      <span><strong className="font-semibold">{t.cardapio.esgotado}.</strong> {t.produto.esgotadoTexto}</span>
     </p>
   );
 }

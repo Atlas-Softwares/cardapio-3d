@@ -4,6 +4,7 @@
 // cabeçalho abre um diálogo com o QR grande, um texto curto e o link direto.
 import { ExternalLink, Star } from "lucide-react";
 import { useId } from "react";
+import { useIdioma } from "@/features/idiomas/view-models/contexto-idioma";
 
 import type { AvaliacaoCabecalho } from "../view-models/cabecalho-view-model";
 import { useDialogoAvaliacao } from "../view-models/use-dialogo-avaliacao";
@@ -25,6 +26,7 @@ export function QrAvaliacao({ avaliacao }: QrAvaliacaoProps) {
   // Ids únicos para ligar título e descrição ao diálogo (aria-labelledby/describedby).
   const titulo = useId();
   const descricao = useId();
+  const { t } = useIdioma();
 
   return (
     <>
@@ -34,7 +36,7 @@ export function QrAvaliacao({ avaliacao }: QrAvaliacaoProps) {
         onClick={abrir}
         // Nome igual ao texto visível; as duas linhas em coluna não ganham espaço entre si
         // no cálculo do nome acessível ("Avalieno Google").
-        aria-label="Avalie no Google"
+        aria-label={`${t.avaliacao.linha1} ${t.avaliacao.linha2}`}
         aria-haspopup="dialog"
         aria-expanded={aberto}
         className="movimento-pressionar flex min-h-toque shrink-0 cursor-pointer items-center gap-2 rounded-controle p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
@@ -44,9 +46,9 @@ export function QrAvaliacao({ avaliacao }: QrAvaliacaoProps) {
         <span className="flex flex-col items-end text-xs leading-4 font-semibold tracking-[0.2px] whitespace-nowrap">
           <span className="flex items-center gap-0.5">
             <Star aria-hidden="true" className="size-3 fill-avaliacao-estrela text-avaliacao-estrela" />
-            Avalie
+            {t.avaliacao.linha1}
           </span>
-          <span>no Google</span>
+          <span>{t.avaliacao.linha2}</span>
         </span>
         {/* O SVG vem da biblioteca qrcode a partir de um link já validado: só contém
             retângulos e caminhos, sem scripts. Oculto para leitores de tela (o texto
@@ -73,17 +75,17 @@ export function QrAvaliacao({ avaliacao }: QrAvaliacaoProps) {
       >
         {conteudoSolicitado && <div className="flex flex-col items-center gap-4 p-6 text-center">
           <h2 id={titulo} className="text-lg leading-6 font-semibold">
-            Avalie a gente no Google
+            {t.avaliacao.titulo}
           </h2>
           {/* QR grande (240 px) com margem de silêncio branca, para escanear de outro celular. */}
           <div
             role="img"
-            aria-label="QR Code da página de avaliação no Google"
+            aria-label={t.avaliacao.qr}
             className="size-68 rounded-cartao bg-white p-4 [&>svg]:size-full"
             dangerouslySetInnerHTML={{ __html: avaliacao.qrSvg }}
           />
           <p id={descricao} className="text-base leading-6 text-marca-texto-suave">
-            Aponte a câmera de outro celular para o código, ou toque no botão para abrir a página de avaliação.
+            {t.avaliacao.instrucao}
           </p>
           <div className="flex w-full flex-col gap-2">
             <a
@@ -92,16 +94,16 @@ export function QrAvaliacao({ avaliacao }: QrAvaliacaoProps) {
               rel="noopener noreferrer"
               className="movimento-pressionar inline-flex min-h-toque-principal w-full items-center justify-center gap-2 rounded-full bg-marca-primaria px-5 font-semibold text-marca-sobre-primaria focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"
             >
-              Abrir avaliação no Google
+              {t.avaliacao.abrir}
               <ExternalLink aria-hidden="true" className="size-5" />
-              <span className="sr-only"> (abre em nova aba)</span>
+              <span className="sr-only">{t.avaliacao.novaAba}</span>
             </a>
             <button
               type="button"
               onClick={fechar}
               className="movimento-pressionar inline-flex min-h-toque w-full cursor-pointer items-center justify-center rounded-full border border-marca-borda-campo px-5 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"
             >
-              Fechar
+              {t.avaliacao.fechar}
             </button>
           </div>
         </div>}

@@ -88,9 +88,9 @@ describe("montarDetalheProduto", () => {
     expect(detalhe.hrefVoltar).toBe("/demo#produto-prato-referencia-28cm");
     expect(detalhe.modelo?.resumoMedidas).toBe("28 × 28 × 2,5 cm");
     expect(detalhe.modelo?.medidas).toEqual([
-      { rotulo: "Largura", valor: "28 cm" },
-      { rotulo: "Profundidade", valor: "28 cm" },
-      { rotulo: "Altura", valor: "2,5 cm" },
+      { chave: "largura", rotulo: "Largura", valor: "28 cm" },
+      { chave: "profundidade", rotulo: "Profundidade", valor: "28 cm" },
+      { chave: "altura", rotulo: "Altura", valor: "2,5 cm" },
     ]);
     expect(detalhe.modelo?.situacaoEscala).toBe("Escala conferida no arquivo 3D");
     expect(detalhe.modelo?.arDisponivel).toBe(true);
