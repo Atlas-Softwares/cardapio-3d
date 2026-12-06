@@ -157,21 +157,52 @@ Implantado em `feat/producao` (`08a7d8a`) e mudado para **store privado** em `fi
 
 ## 13. 🟡 Estatísticas com contagem inflada
 
-Implantado em `feat/estatisticas` (`develop`). Arquivos: `src/app/api/eventos/route.ts` e `src/server/repositorios/estatisticas.ts`.
+Implantado em `feat/estatisticas` (`develop`). Arquivos: `src/app/api/eventos/route.ts`, `src/server/repositorios/estatisticas.ts` e `src/server/auth/limite-eventos.ts`.
 
 - **Como está:**
   - `POST /api/eventos` é anônimo. Aceita corpo de até 256 bytes, com tipos fixos e só para prato publicado, e responde sempre 204.
   - Cada evento soma 1 num contador por restaurante, prato, dia e tipo, com **teto diário de 2.000** por prato e tipo (DECISÃO).
-- **Risco:**
-  - Qualquer pessoa pode inflar os números com um script.
-  - A conferência de origem usa `Sec-Fetch-Site`, que só o navegador envia: um `curl` sem esse cabeçalho passa.
-  - Não há limite por IP nem por visitante. Com o teto, o estrago fica em até 2.000 por prato e tipo por dia, mas um concorrente ou bot pode encher todos os pratos até o teto e tornar as estatísticas inúteis.
-  - O banco não cresce sem controle: no máximo uma linha por prato, tipo e dia.
-- **Como testar:** com `curl -X POST <site>/api/eventos -H "content-type: text/plain" -d '{"restaurante":"demo","produto":"abacate-demonstrativo","tipo":"abrir-ar"}'` repetido, o número do painel sobe a cada chamada até 2.000 no dia.
+- ✅ **Mitigado em `fix/estatisticas-abuso` (Claude REFORÇO):**
+  - **Limite por IP:** 60 eventos por minuto. O IP vem só do `LOGIN_IP_HEADER` e é guardado como HMAC com sal diário, nunca em claro.
+  - **Limite por restaurante publicado:** 600 eventos por minuto. Restaurante inexistente ou oculto não cria contador.
+  - Os contadores usam o `tentativas_login` com janela fixa de 1 minuto, como os chamados (item 14).
+  - **Mesma resposta:** acima do limite, a resposta continua 204 e o evento não conta, para não ensinar o limite.
+  - **Em produção, o `Sec-Fetch-Site` é exigido** (DECISÃO). Sem ele, o evento é descartado em silêncio. Todo navegador atual manda o cabeçalho (Chrome 76+, Firefox 90+, Safari 16.4+), inclusive no `sendBeacon`. Celulares com iOS anterior ao 16.4 deixam de contar, o que só reduz um pouco as estimativas.
+- **Risco que sobra:**
+  - Um script que forja `Sec-Fetch-Site: same-origin` ainda conta, até 60 por minuto por IP.
+  - Sem `LOGIN_IP_HEADER`, vale só o limite do restaurante (600 por minuto). Um único bot pode ocupar essa cota e fazer os eventos reais do minuto deixarem de contar.
+  - Com muitos IPs (botnet), os números ainda sobem, até o teto diário por prato e tipo.
+- **Como testar:**
+  1. Em produção, com `LOGIN_IP_HEADER=x-real-ip`, repita o `curl -X POST <site>/api/eventos -H "content-type: text/plain" -d '{"restaurante":"demo","produto":"abacate-demonstrativo","tipo":"abrir-ar"}'`. Sem `-H "sec-fetch-site: same-origin"`, o painel não muda.
+  2. Com esse cabeçalho, o número para de subir depois de 60 envios no mesmo minuto. A resposta é sempre 204.
 - **Back-end deve:**
-  - Limitar eventos por IP (`LOGIN_IP_HEADER`) e janela.
+  - Configurar `LOGIN_IP_HEADER` em produção.
   - Opcionalmente, exigir um token curto emitido com a página do produto e descartar bots conhecidos.
   - Mostrar no painel que os números são **estimativas**.
+
+## 14. 🟡 Chamados de mesa ("Chamar garçom")
+
+Implantado em `feat/mesa-garcom` e protegido em `fix/chamados-abuso` (Claude REFORÇO, `develop`). Arquivos: `src/server/auth/token-mesa.ts`, `src/server/auth/limite-chamados.ts`, `src/server/repositorios/chamados.ts` e `src/app/painel/qr-mesas/page.tsx`.
+
+- **Como está:**
+  - O QR de cada mesa leva `?mesa=N&t=<token>`. O token é um HMAC-SHA256 de `slug:mesa` com `CARDAPIO_SEGREDO_QR` (mínimo de 32 caracteres), cortado em 128 bits e conferido em tempo constante.
+  - Sem token válido, o servidor recusa a mesa e o botão **Chamar garçom** não aparece. Os links antigos, só com `?mesa=N`, deixam de chamar (DECISÃO).
+  - O token é conferido **antes** de qualquer leitura do banco. Por isso a consulta pública da mesa (`consultarMesa`) não revela, sem token, se a mesa existe ou se o restaurante aceita chamados: a resposta é sempre `false`.
+  - Na produção real, sem o segredo, os chamados ficam desligados e `/painel/qr-mesas` avisa. Em dev e na demonstração local, vale um segredo de desenvolvimento, com aviso no console.
+  - **Limites com janela de 1 minuto:** 30 chamados por restaurante e 6 por IP, este com HMAC de sal diário. Cada mesa ainda espera 1 minuto entre chamados. Token inválido não gasta o limite do restaurante.
+- **Riscos que sobram:**
+  - **O token é fixo por mesa.** Quem fotografou o QR (ou guardou o link) consegue chamar daquela mesa de fora do restaurante, até o segredo ser trocado. O intervalo de 1 minuto por mesa e os limites seguram o volume, mas a equipe pode receber chamados falsos.
+  - **Rotação:** trocar `CARDAPIO_SEGREDO_QR` invalida **todos** os QRs de **todos** os restaurantes, e é preciso reimprimir os cartões. Não há rotação por restaurante nem por mesa.
+  - **Contadores no `tentativas_login`,** a mesma tabela do limite de login. Um volume grande de chamados ou eventos aumenta essa tabela; os vencidos são apagados em lotes de 128 a cada reserva.
+  - Sem `LOGIN_IP_HEADER`, vale só o limite do restaurante (30 por minuto): um abusador com um token válido pode ocupar a cota do restaurante inteiro.
+  - Com um token válido, a consulta pública revela se os chamados da mesa estão ligados. Isso é aceitável, porque o token já prova que a pessoa viu o cartão.
+- **Como testar:**
+  1. Abra `/<restaurante>?mesa=3` sem `t`, ou com o `t` de outra mesa: aparece "Mesa 3", mas não o botão.
+  2. Com o link do cartão, chame o garçom 7 vezes em mesas diferentes no mesmo minuto, a partir do mesmo IP (com `LOGIN_IP_HEADER`): a 7ª vira "Aguarde".
+- **Back-end deve:**
+  - Configurar `CARDAPIO_SEGREDO_QR` (32+ caracteres aleatórios) e `LOGIN_IP_HEADER` em produção.
+  - Se os chamados falsos virarem problema: emitir token com validade (por dia ou por turno, exibido num QR de mesa dinâmico), ou guardar um segredo por restaurante para girar sem afetar os outros.
+  - Opcional: mover os contadores públicos para uma tabela ou cache próprios (ex.: Redis/Upstash), separados do login.
 
 ## Itens do front (para a onda de segurança)
 
