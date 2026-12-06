@@ -48,7 +48,7 @@ As funções da Vercel aceitam no máximo 4,5 MB por requisição, e um modelo 3
 
 ### Luz do 3D (opcional: ambiente HDR)
 
-O palco do 3D usa por padrão o ambiente `neutral`, gerado pelo próprio model-viewer (sem arquivo).
+O palco do 3D usa o HDR **Comfy Café** (Sergej Majboroda, [Poly Haven](https://polyhaven.com/a/comfy_cafe), CC0) em `public/ambientes/comfy-cafe-1k-v1.hdr` (1k, 1,6 MB). Sem o arquivo, volte `AMBIENTE_PALCO` para `"neutral"` (estúdio gerado pelo model-viewer).
 Para uma luz de interior mais realista:
 
 1. Baixe um HDR de interior **CC0** em 1k (ex.: Poly Haven, formato `.hdr`). CC0 não exige atribuição, mas anote aqui o nome e o link da página do HDR.
