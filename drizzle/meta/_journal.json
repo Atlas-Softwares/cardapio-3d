@@ -54,8 +54,15 @@
     {
       "idx": 7,
       "version": "7",
-      "when": 1796524784452,
-      "tag": "0007_esgotado_destaque",
+      "when": 1796524092773,
+      "tag": "0007_mesa_garcom",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796526042548,
+      "tag": "0008_esgotado_destaque",
       "breakpoints": true
     }
   ]

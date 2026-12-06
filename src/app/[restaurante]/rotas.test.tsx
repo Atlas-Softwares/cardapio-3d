@@ -9,6 +9,8 @@ import ProdutoPage, {
   generateStaticParams as paramsProduto,
 } from "./[produto]/page";
 import RestauranteLayout, { generateMetadata as metadataRestaurante, generateStaticParams } from "./layout";
+import ImagemPreviaProduto, { size as tamanhoPreviaProduto } from "./[produto]/opengraph-image";
+import ImagemPreviaRestaurante from "./opengraph-image";
 import CarregandoProduto from "./[produto]/loading";
 import CarregandoCardapio from "./loading";
 import ProdutoNaoEncontrado from "./not-found";
@@ -23,6 +25,16 @@ vi.mock("next/navigation", () => ({
   // Usado pela tela de produto não encontrado para voltar ao cardápio.
   useParams: () => ({ restaurante: "demo" }),
   usePathname: () => "/demo/prato-referencia-28cm",
+  // Usado pela mesa no cabeçalho (feat/mesa-garcom); sem ?mesa, nada aparece.
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+// O gerador de PNG real é testado em features/compartilhar (ambiente node). Aqui a rota
+// só precisa entregar o desenho certo, que o teste renderiza no DOM para conferir.
+vi.mock("next/og", () => ({
+  ImageResponse: class {
+    constructor(public elemento: React.ReactElement, public opcoes: { width: number; height: number }) {}
+  },
 }));
 
 /** Params no formato do Next 16 (Promise). */
@@ -151,6 +163,50 @@ describe("página /[restaurante]/[produto]", () => {
       description: "Porção com 6 unidades. Produto sem modelo 3D: aparece só com foto.",
     });
     expect(await metadataProduto({ params: params({ restaurante: "demo", produto: "pudim" }) })).toEqual({});
+  });
+});
+
+describe("compartilhar o prato", () => {
+  it("página do produto tem o botão Compartilhar", async () => {
+    render(await ProdutoPage({ params: params({ restaurante: "demo", produto: "pao-de-queijo" }) }));
+    expect(screen.getByRole("button", { name: "Compartilhar" })).toBeInTheDocument();
+  });
+
+  it("metadados com canônico, Open Graph e cartão grande do X", async () => {
+    expect(await metadataProduto({ params: params({ restaurante: "demo", produto: "pao-de-queijo" }) })).toMatchObject({
+      alternates: { canonical: "/demo/pao-de-queijo" },
+      openGraph: { url: "/demo/pao-de-queijo", siteName: "Restaurante Demonstração (exemplo)" },
+      twitter: { card: "summary_large_image" },
+    });
+    expect(await metadataRestaurante({ params: params({ restaurante: "demo" }) })).toMatchObject({
+      alternates: { canonical: "/demo" },
+      twitter: { card: "summary_large_image" },
+    });
+  });
+
+  it("imagem de prévia do prato: foto, nome, preço e restaurante, em 1200×630", async () => {
+    const resposta = (await ImagemPreviaProduto({ params: params({ restaurante: "cantina-da-praca", produto: "prato-referencia-28cm" }) })) as unknown as {
+      elemento: React.ReactElement; opcoes: object;
+    };
+    expect(resposta.opcoes).toEqual(tamanhoPreviaProduto);
+    const { container } = render(resposta.elemento);
+    expect(container).toHaveTextContent("Cantina da Praça (exemplo)");
+    expect(container).toHaveTextContent(/Prato de referência/);
+    expect(container).toHaveTextContent("Veja em 3D na sua mesa");
+    expect(container.querySelector("img")?.getAttribute("src")).toContain("data:image/jpeg;base64,");
+  });
+
+  it("imagem de prévia do restaurante com o logo", async () => {
+    const resposta = (await ImagemPreviaRestaurante({ params: params({ restaurante: "bistro-aurora" }) })) as unknown as { elemento: React.ReactElement };
+    const { container } = render(resposta.elemento);
+    expect(container).toHaveTextContent("Bistrô Aurora (exemplo)");
+    expect(container).toHaveTextContent("Cardápio digital");
+    expect(container.querySelector("img")?.getAttribute("src")).toContain("data:image/jpeg;base64,");
+  });
+
+  it("prévia de restaurante ou prato inexistente → 404", async () => {
+    await expect(ImagemPreviaRestaurante({ params: params({ restaurante: "nao-existe" }) })).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(ImagemPreviaProduto({ params: params({ restaurante: "demo", produto: "pudim" }) })).rejects.toThrow("NEXT_NOT_FOUND");
   });
 });
 

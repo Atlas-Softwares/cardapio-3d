@@ -2,30 +2,43 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { QrMesasView } from "./qr-mesas-view";
 
+/** Cartões de teste da mesa 1 até `quantidade`. */
+const cartoes = (quantidade: number) => Array.from({ length: quantidade }, (_, indice) => ({
+  mesa: indice + 1,
+  url: `https://cardapio.test/bistro-aurora?mesa=${indice + 1}`,
+  qrSvg: `<svg data-teste="qr-${indice + 1}"></svg>`,
+}));
+
 const props = {
   restauranteSlug: "bistro-aurora",
   restauranteNome: "Bistrô Aurora",
   url: "https://cardapio.test/bistro-aurora",
-  qrSvg: "<svg data-teste=\"qr\"></svg>",
 };
 
 describe("QrMesasView", () => {
-  it("mostra o QR, a instrução e o link por extenso", () => {
-    render(<QrMesasView {...props} copias={1} />);
-    const cartoes = within(screen.getByRole("list", { name: "Cartões para imprimir" })).getAllByRole("listitem");
-    expect(cartoes).toHaveLength(1);
-    expect(within(cartoes[0]).getByRole("img", { name: "QR Code do cardápio de Bistrô Aurora" }).innerHTML).toContain("data-teste");
-    expect(within(cartoes[0]).getByText("Aponte a câmera para ver o cardápio")).toBeInTheDocument();
-    expect(within(cartoes[0]).getByText(props.url)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1, name: "QR do cardápio para as mesas" })).toBeInTheDocument();
+  it("mostra um cartão por mesa com o número, o QR da mesa e o link por extenso", () => {
+    render(<QrMesasView {...props} cartoes={cartoes(1)} copias={1} />);
+    const cartao = within(screen.getByRole("list", { name: "Folha 1" })).getByRole("listitem");
+    expect(within(cartao).getByText("Mesa 1")).toBeInTheDocument();
+    const qr = within(cartao).getByRole("img", { name: "QR Code do cardápio de Bistrô Aurora, mesa 1" });
+    expect(qr.innerHTML).toContain("qr-1");
+    expect(qr).toHaveClass("max-w-full", "aspect-square");
+    expect(within(cartao).getByText("Aponte a câmera para ver o cardápio")).toBeInTheDocument();
+    expect(within(cartao).getByText("https://cardapio.test/bistro-aurora?mesa=1")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "QR das mesas" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ver cardápio público de Bistrô Aurora" })).toHaveAttribute("href", props.url);
-    expect(within(cartoes[0]).getByRole("img")).toHaveClass("max-w-full", "aspect-square");
+    expect(screen.getByText(/1 mesa em 1 folha\./)).toBeInTheDocument();
   });
 
-  it("repete o cartão conforme as cópias por folha e marca a opção atual", () => {
-    render(<QrMesasView {...props} copias={4} />);
-    expect(within(screen.getByRole("list", { name: "Cartões para imprimir" })).getAllByRole("listitem")).toHaveLength(4);
-    const opcoes = within(screen.getByRole("navigation", { name: "Cópias por folha" })).getAllByRole("link");
+  it("separa as mesas em folhas conforme os cartões por folha e marca a opção atual", () => {
+    render(<QrMesasView {...props} cartoes={cartoes(5)} copias={4} />);
+    const folhas = within(screen.getByRole("region", { name: "Cartões para imprimir" })).getAllByRole("list");
+    expect(folhas).toHaveLength(2);
+    expect(folhas[0]).toHaveClass("print:break-after-page");
+    expect(within(folhas[0]).getAllByRole("listitem")).toHaveLength(4);
+    expect(within(folhas[1]).getByText("Mesa 5")).toBeInTheDocument();
+    expect(screen.getByText(/5 mesas em 2 folhas\./)).toBeInTheDocument();
+    const opcoes = within(screen.getByRole("navigation", { name: "Cartões por folha" })).getAllByRole("link");
     expect(opcoes.map((link) => link.getAttribute("href"))).toEqual([1, 2, 4].map((n) =>
       `/painel/qr-mesas?restaurante=bistro-aurora&copias=${n}`));
     expect(screen.getByRole("link", { name: "4 por folha" })).toHaveAttribute("aria-current", "page");
@@ -34,7 +47,7 @@ describe("QrMesasView", () => {
 
   it("o botão Imprimir abre a impressão do navegador", () => {
     const imprimir = vi.spyOn(window, "print").mockImplementation(() => {});
-    render(<QrMesasView {...props} copias={2} />);
+    render(<QrMesasView {...props} cartoes={cartoes(2)} copias={2} />);
     screen.getByRole("button", { name: "Imprimir" }).click();
     expect(imprimir).toHaveBeenCalledOnce();
   });

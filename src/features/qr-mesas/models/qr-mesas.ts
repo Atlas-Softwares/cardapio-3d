@@ -1,4 +1,4 @@
-// Regras da página imprimível com o QR do cardápio para as mesas.
+// Regras da página imprimível com os cartões de QR das mesas (um por mesa).
 
 /** Quantas cópias do QR cabem numa folha (1 grande, 2 ou 4 menores). */
 export const COPIAS_POR_FOLHA = [1, 2, 4] as const;
@@ -46,4 +46,21 @@ export function origemDoSite(cabecalhos: CabecalhosOrigem, siteConfigurado = pro
 /** Endereço público do cardápio do restaurante, que vai dentro do QR. */
 export function urlDoCardapio(origem: string, restauranteSlug: string): string {
   return `${origem}/${encodeURIComponent(restauranteSlug)}`;
+}
+
+/** Endereço do cardápio já com a mesa, que vai no QR do cartão daquela mesa. */
+export function urlDaMesa(origem: string, restauranteSlug: string, mesa: number): string {
+  return `${urlDoCardapio(origem, restauranteSlug)}?mesa=${mesa}`;
+}
+
+/** Números das mesas, de 1 até a quantidade configurada. */
+export function numerosDasMesas(quantidade: number): number[] {
+  return Array.from({ length: quantidade }, (_, indice) => indice + 1);
+}
+
+/** Separa os cartões em folhas com `porFolha` cartões (a última pode ficar incompleta). */
+export function agruparEmFolhas<T>(itens: T[], porFolha: CopiasPorFolha): T[][] {
+  const folhas: T[][] = [];
+  for (let inicio = 0; inicio < itens.length; inicio += porFolha) folhas.push(itens.slice(inicio, inicio + porFolha));
+  return folhas;
 }

@@ -3,10 +3,12 @@
 // Moldura do painel do restaurante (Figma 10:28): barra lateral com o nome do produto
 // e do restaurante, as seções, os atalhos (cardápio público, QR das mesas) e "Sair";
 // à direita, a seção aberta. Tema data-marca="painel".
-import { ChartNoAxesColumn, Eye, LogOut, Palette, QrCode, Shapes, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import { Bell, ChartNoAxesColumn, Eye, LogOut, Palette, QrCode, Shapes, UtensilsCrossed, type LucideIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState, type ComponentType } from "react";
+import { ChamadosView } from "@/features/mesa-garcom/views/chamados-view";
+import { useFilaChamados } from "@/features/mesa-garcom/view-models/use-fila-chamados";
 
 import type { DadosPainel } from "../models/painel";
 import { sairDoPainel } from "../services/acoes-sessao";
@@ -33,7 +35,7 @@ const secoes: { nome: Secao; Icone: LucideIcon }[] = [
 ];
 
 /** Nome de uma seção do painel. */
-type Secao = "Produtos" | "Categorias" | "Aparência do cardápio" | "Estatísticas";
+type Secao = "Produtos" | "Categorias" | "Aparência do cardápio" | "Estatísticas" | "Chamados";
 
 /** Classe dos itens da barra lateral (seções e atalhos). */
 const itemLateral =
@@ -71,6 +73,8 @@ function ConteudoPainel({ EditorModelo3D, TesteModelo3D, restaurantes }: Omit<Pr
   const [secao, setSecao] = useState<Secao>("Produtos");
   const rascunho = useRascunhoProduto();
   const { dados } = usePainel();
+  const fila = useFilaChamados(dados.restaurante.slug);
+  const totalChamados = fila.snapshot?.dados.chamados.length ?? 0;
   const slug = encodeURIComponent(dados.restaurante.slug);
   return <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:grid-cols-[15.5rem_minmax(0,1fr)]">
     <aside className="flex flex-col gap-3 border-b border-marca-borda bg-marca-superficie p-4 lg:sticky lg:top-0 lg:h-dvh lg:gap-6 lg:overflow-y-auto lg:border-r lg:border-b-0 lg:py-6">
@@ -97,6 +101,13 @@ function ConteudoPainel({ EditorModelo3D, TesteModelo3D, restaurantes }: Omit<Pr
           className={itemLateral} onClick={() => setSecao(nome)}>
           <Icone aria-hidden="true" className="size-5" />{nome}
         </button>)}
+        <button type="button" aria-pressed={secao === "Chamados"} className={itemLateral} onClick={() => setSecao("Chamados")}
+          aria-label={totalChamados > 0 ? `Chamados, ${totalChamados} ${totalChamados === 1 ? "aberto" : "abertos"}` : undefined}>
+          <Bell aria-hidden="true" className="size-5" />Chamados
+          {totalChamados > 0 && <span aria-hidden="true" className="rounded-full bg-status-info-fundo px-2 text-sm text-status-info-texto">{totalChamados}</span>}
+        </button>
+        {/* Avisa a chegada de chamados mesmo com outra seção aberta. */}
+        <p role="status" className="sr-only">{fila.anuncio}</p>
         <Link href={`/${slug}`} target="_blank" prefetch={false} className={itemLateral}>
           <Eye aria-hidden="true" className="size-5" />Ver cardápio público<span className="sr-only"> (abre em nova aba)</span>
         </Link>
@@ -115,6 +126,11 @@ function ConteudoPainel({ EditorModelo3D, TesteModelo3D, restaurantes }: Omit<Pr
         {secao === "Aparência do cardápio" && <IdentidadeView />}
         {secao === "Categorias" && <CategoriasView />}
         {secao === "Estatísticas" && <EstatisticasView restaurante={dados.restaurante.slug} />}
+        {secao === "Chamados" && (fila.snapshot
+          ? <ChamadosView key={dados.restaurante.slug} slug={dados.restaurante.slug}
+            configuracao={fila.snapshot.dados.configuracao} chamados={fila.snapshot.dados.chamados} agora={fila.snapshot.agora}
+            falhou={fila.falhou} recarregar={fila.recarregar} />
+          : <p role={fila.falhou ? "alert" : "status"}>{fila.falhou ? "Não foi possível carregar os chamados. Tentando novamente." : "Carregando chamados…"}</p>)}
         <div hidden={secao !== "Produtos"}>
           <ProdutosView EditorModelo3D={EditorModelo3D} TesteModelo3D={TesteModelo3D} rascunho={rascunho} />
         </div>

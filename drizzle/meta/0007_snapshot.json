@@ -1,5 +1,5 @@
 {
-  "id": "b12c3223-8f49-4712-bcc9-18e98c005e95",
+  "id": "aa1e200b-d8b3-42b2-b20c-a07fb0be0d8d",
   "prevId": "5bba691d-0597-444e-b087-e8292b784cfc",
   "version": "7",
   "dialect": "postgresql",
@@ -85,6 +85,158 @@
       },
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.chamados_mesa": {
+      "name": "chamados_mesa",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "restaurante_id": {
+          "name": "restaurante_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mesa": {
+          "name": "mesa",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "motivo": {
+          "name": "motivo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "criado": {
+          "name": "criado",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "atendido": {
+          "name": "atendido",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "chamados_mesa_aberto_unico": {
+          "name": "chamados_mesa_aberto_unico",
+          "columns": [
+            {
+              "expression": "restaurante_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "mesa",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "motivo",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"chamados_mesa\".\"atendido\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "chamados_mesa_intervalo": {
+          "name": "chamados_mesa_intervalo",
+          "columns": [
+            {
+              "expression": "restaurante_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "mesa",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "criado",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "chamados_mesa_fila": {
+          "name": "chamados_mesa_fila",
+          "columns": [
+            {
+              "expression": "restaurante_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "criado",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"chamados_mesa\".\"atendido\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "chamados_mesa_restaurante_id_restaurantes_id_fk": {
+          "name": "chamados_mesa_restaurante_id_restaurantes_id_fk",
+          "tableFrom": "chamados_mesa",
+          "tableTo": "restaurantes",
+          "columnsFrom": [
+            "restaurante_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chamados_mesa_numero_valido": {
+          "name": "chamados_mesa_numero_valido",
+          "value": "\"chamados_mesa\".\"mesa\" between 1 and 999"
+        },
+        "chamados_mesa_motivo_valido": {
+          "name": "chamados_mesa_motivo_valido",
+          "value": "\"chamados_mesa\".\"motivo\" in ('garcom', 'conta')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.estatisticas_diarias": {
@@ -516,19 +668,6 @@
           "type": "double precision",
           "primaryKey": false,
           "notNull": false
-        },
-        "esgotado_em": {
-          "name": "esgotado_em",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "destaque": {
-          "name": "destaque",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {},
@@ -643,6 +782,20 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "quantidade_mesas": {
+          "name": "quantidade_mesas",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "chamados_habilitados": {
+          "name": "chamados_habilitados",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {},
@@ -658,7 +811,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "restaurantes_quantidade_mesas_valida": {
+          "name": "restaurantes_quantidade_mesas_valida",
+          "value": "\"restaurantes\".\"quantidade_mesas\" between 1 and 999"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.sessoes": {
