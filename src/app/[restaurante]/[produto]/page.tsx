@@ -3,7 +3,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { formatarPreco } from "@/features/cardapio/models/preco";
 import { listarProdutos, obterProduto, obterRestaurante } from "@/features/cardapio/services/cardapio-service";
+import { caminhoDoProduto, montarCompartilhamento } from "@/features/compartilhar/models/compartilhamento";
+import { comCompartilhamento } from "@/features/compartilhar/view-models/metadados-compartilhamento";
 import { metadadosProduto } from "@/features/cardapio/view-models/metadados-view-model";
 import { montarDetalheProduto } from "@/features/cardapio/view-models/produto-view-model";
 import { ProdutoView } from "@/features/cardapio/views/produto-view";
@@ -39,14 +42,21 @@ export async function generateMetadata({ params }: { params: ParamsProduto }): P
     obterRestaurante(restauranteSlug),
     obterProduto(restauranteSlug, produtoSlug),
   ]);
-  return restaurante && produto ? metadadosProduto(restaurante, produto) : {};
+  return restaurante && produto
+    ? comCompartilhamento(metadadosProduto(restaurante, produto), caminhoDoProduto(restaurante.slug, produto.slug))
+    : {};
 }
 
 /** Detalhe do produto; restaurante ou produto inexistente (ou de outro restaurante) → 404. */
 export default async function ProdutoPage({ params }: ProdutoPageProps) {
   const { restaurante: restauranteSlug, produto: produtoSlug } = await params;
-  const produto = await obterProduto(restauranteSlug, produtoSlug);
-  if (!produto) notFound();
+  const [restaurante, produto] = await Promise.all([obterRestaurante(restauranteSlug), obterProduto(restauranteSlug, produtoSlug)]);
+  if (!restaurante || !produto) notFound();
 
-  return <ProdutoView produto={montarDetalheProduto(restauranteSlug, produto)} />;
+  return (
+    <ProdutoView
+      produto={montarDetalheProduto(restauranteSlug, produto)}
+      compartilhamento={montarCompartilhamento(restaurante, produto, formatarPreco(produto.precoCentavos))}
+    />
+  );
 }
