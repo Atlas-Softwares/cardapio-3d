@@ -10,7 +10,8 @@
  * o next.config já serve /ambientes com cache longo. Como o atributo só existe no
  * <model-viewer>, que monta depois de "Girar em 3D", o ambiente não pesa no LCP.
  */
-export const AMBIENTE_PALCO = "neutral";
+// Comfy Café (Sergej Majboroda), Poly Haven, CC0: https://polyhaven.com/a/comfy_cafe (1k, 1,6 MB).
+export const AMBIENTE_PALCO = "/ambientes/comfy-cafe-1k-v1.hdr";
 
 /** Ângulos da câmera (theta phi raio): 0deg em phi é olhar de cima, 90deg é de lado. */
 export const CAMERA_PALCO = {

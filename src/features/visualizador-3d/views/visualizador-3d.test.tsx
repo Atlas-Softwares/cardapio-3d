@@ -1,3 +1,4 @@
+import { AMBIENTE_PALCO } from "../models/palco";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -81,7 +82,7 @@ describe("Visualizador3D", () => {
     expect(elemento).toHaveAttribute("xr-environment");
     expect(elemento).toHaveAttribute("camera-controls");
     // Palco realista: luz embutida, cor fiel, sombra de contato e câmera de quem está sentado.
-    expect(elemento).toHaveAttribute("environment-image", "neutral");
+    expect(elemento).toHaveAttribute("environment-image", AMBIENTE_PALCO);
     expect(elemento).toHaveAttribute("tone-mapping", "neutral");
     expect(elemento).toHaveAttribute("exposure", "1");
     expect(elemento).toHaveAttribute("shadow-intensity", "1");
