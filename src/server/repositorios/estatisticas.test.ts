@@ -7,7 +7,8 @@ import { POST } from "../../app/api/eventos/route";
 import { consultarEstatisticas } from "../../features/estatisticas/services/acoes-estatisticas";
 import { TEMA_PADRAO } from "../../features/cardapio/models/restaurante";
 import { fecharBanco, obterBanco } from "../db/cliente";
-import { categorias, estatisticasDiarias, produtos, restaurantes } from "../db/schema";
+import { categorias, estatisticasDiarias, produtos, restaurantes, tentativasLogin } from "../db/schema";
+import { LIMITE_EVENTOS_IP } from "../auth/limite-eventos";
 import { diaNoBrasil } from "../../features/estatisticas/models/evento";
 import { listarEstatisticas, registrarEvento } from "./estatisticas";
 
@@ -188,10 +189,48 @@ describe("POST /api/eventos", () => {
     expect(await (await obterBanco()).select().from(estatisticasDiarias)).toHaveLength(0);
   });
 
-  it("aceita requisição sem Sec-Fetch-Site (navegadores antigos) e application/json", async () => {
+  it("fora da produção aceita requisição sem Sec-Fetch-Site e application/json", async () => {
     const semCabecalho = new Request("http://localhost/api/eventos", {
       method: "POST", headers: { "content-type": "application/json" }, body: evento,
     });
     expect((await POST(semCabecalho)).status).toBe(204);
+    expect(await total(prato, "ver-produto", diaNoBrasil(new Date()))).toBe(1);
+  });
+
+  describe("abuso", () => {
+    beforeEach(async () => {
+      await (await obterBanco()).delete(tentativasLogin);
+    });
+
+    it("em produção, sem Sec-Fetch-Site responde 204 e não conta; com ele, conta", async () => {
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("CARDAPIO_BANCO_LOCAL", "1");
+      try {
+        const resposta = await POST(beacon(evento, { "sec-fetch-site": "" }));
+        expect(resposta.status).toBe(204);
+        expect(await total(prato, "ver-produto", diaNoBrasil(new Date()))).toBe(0);
+        expect((await POST(beacon(evento))).status).toBe(204);
+        expect(await total(prato, "ver-produto", diaNoBrasil(new Date()))).toBe(1);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
+    it("acima do limite por IP responde o mesmo 204 e para de contar, sem afetar outro IP", async () => {
+      vi.stubEnv("LOGIN_IP_HEADER", "x-cliente-ip");
+      try {
+        const mesmoIp = { "x-cliente-ip": "192.0.2.50" };
+        for (let vez = 0; vez <= LIMITE_EVENTOS_IP; vez++) {
+          expect((await POST(beacon(evento, mesmoIp))).status).toBe(204);
+        }
+        expect(await total(prato, "ver-produto", diaNoBrasil(new Date()))).toBe(LIMITE_EVENTOS_IP);
+        expect((await POST(beacon(evento, { "x-cliente-ip": "192.0.2.51" }))).status).toBe(204);
+        expect(await total(prato, "ver-produto", diaNoBrasil(new Date()))).toBe(LIMITE_EVENTOS_IP + 1);
+        const chaves = (await (await obterBanco()).select().from(tentativasLogin)).map(({ chave }) => chave).join();
+        expect(chaves).not.toContain("192.0.2.50");
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
   });
 });
