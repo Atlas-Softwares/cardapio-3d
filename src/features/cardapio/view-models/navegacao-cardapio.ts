@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { DIETAS, opcoesAlimentares, type Dieta } from "../models/alimentacao";
+import { consumirFoco, topoDoCardAberto } from "./foco-navegacao";
 
 const MUDANCA = "filtro-cardapio";
 
@@ -61,12 +62,24 @@ export function useFiltroDaUrl() {
   };
 }
 
-/** Restaura o card após a hidratação, quando a lista filtrada já está no DOM. */
+/**
+ * Restaura o card após a hidratação, quando a lista filtrada já está no DOM: volta à
+ * mesma distância do topo em que ele estava ao ser tocado (sem esse registro, alinha o
+ * card ao topo) e, na volta pelo link "Cardápio", devolve o foco ao card.
+ */
 export function useRestaurarCard(busca: string, so3d: boolean, selecaoDietas = "") {
   useEffect(() => {
     const hash = window.location.hash;
     if (!hash.startsWith("#produto-")) return;
-    const quadro = requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView?.());
+    const quadro = requestAnimationFrame(() => {
+      const card = document.getElementById(hash.slice(1));
+      if (!card) return;
+      const topo = topoDoCardAberto(card.id);
+      if (topo === undefined) card.scrollIntoView?.();
+      else window.scrollBy(0, card.getBoundingClientRect().top - topo);
+      // O nome acessível do link é o card inteiro: nome, descrição, preço e selo.
+      if (consumirFoco("lista")) card.querySelector("a")?.focus({ preventScroll: true });
+    });
     return () => cancelAnimationFrame(quadro);
   }, [busca, so3d, selecaoDietas]);
 }

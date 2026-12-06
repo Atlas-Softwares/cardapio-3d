@@ -122,7 +122,7 @@ function ConviteAdmin({ restauranteId, restauranteNome }: {
   /** Nome que identifica o convite na lista. */
   restauranteNome: string;
 }) {
-  const { resultado, convidar, dispensar, pendente } = useConvite(restauranteId);
+  const { resultado, email, convidar, dispensar, pendente } = useConvite(restauranteId);
   const convite = resultado?.convite;
   const idErro = useId();
   const resumo = useRef<HTMLElement>(null);
@@ -135,7 +135,7 @@ function ConviteAdmin({ restauranteId, restauranteNome }: {
     </summary>
     <form action={convidar} className={css.formulario}>
       <label className={css.rotulo}>E-mail do administrador
-        <input className={css.campo} type="email" name="email" autoComplete="off" required maxLength={254}
+        <input className={css.campo} type="email" name="email" autoComplete="off" required maxLength={254} defaultValue={email}
           aria-invalid={erroEmail || undefined} aria-describedby={erroEmail ? idErro : undefined} />
       </label>
       <p className={css.mensagem}>Para gerar uma nova senha provisória, reenvie o convite para o mesmo e-mail.</p>
@@ -145,7 +145,11 @@ function ConviteAdmin({ restauranteId, restauranteNome }: {
     {convite && <div className="mt-3 grid gap-2 rounded-controle bg-status-info-fundo p-4 text-status-info-texto">
       {convite.senhaTemporaria && <>
         <p>Compartilhe por um canal seguro. A senha vale por 72 horas e deve ser trocada no primeiro acesso a <code>/painel/entrar</code>.</p>
-        <p className="wrap-anywhere">Senha temporária <code className="select-all font-semibold">{convite.senhaTemporaria}</code></p>
+        {/* A senha fica numa linha própria e quebra em qualquer caractere: em 320 px os
+            32 caracteres ocupam duas linhas inteiras, sem empurrar o rótulo. */}
+        <p className="grid gap-1">Senha temporária
+          <code className="block rounded-controle bg-marca-superficie px-3 py-2 font-semibold break-all select-all text-marca-texto">{convite.senhaTemporaria}</code>
+        </p>
       </>}
       <button type="button" className={css.secundario} onClick={() => {
         resumo.current?.focus();

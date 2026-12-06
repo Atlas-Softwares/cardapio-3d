@@ -9,6 +9,7 @@ import { DIETAS, ROTULO_DIETA } from "../models/alimentacao";
 
 import type { SecaoCardapioViewModel } from "../view-models/cardapio-view-model";
 import { useCategoriaAtiva } from "../view-models/use-categoria-ativa";
+import { registrarAberturaDoProduto } from "../view-models/foco-navegacao";
 import { useFiltroCardapio } from "../view-models/use-filtro-cardapio";
 import { ancoraDoProduto, comFiltroDoCardapio } from "../view-models/navegacao-cardapio";
 import { BuscaSemResultado } from "./busca-sem-resultado";
@@ -181,6 +182,9 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
                         href={comFiltroDoCardapio(produto.href, busca, so3d, dietas)}
                         prioritario={indiceSecao === 0 && indiceProduto < CARDS_PRIORITARIOS}
                         primeiraFoto={indiceSecao === 0 && indiceProduto === 0}
+                        aoAbrir={(evento) => registrarAberturaDoProduto(
+                          ancoraDoProduto(produto.href), evento.currentTarget.getBoundingClientRect().top,
+                        )}
                       />
                     </li>
                   ))}

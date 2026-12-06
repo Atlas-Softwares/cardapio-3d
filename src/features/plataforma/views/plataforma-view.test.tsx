@@ -65,10 +65,12 @@ describe("PlataformaView", () => {
     render(<PlataformaView restaurantes={[restaurantes[1]]} />);
     fireEvent.click(screen.getByText("Convidar administrador"));
     expect(screen.getByText(/reenvie o convite para o mesmo e-mail/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("E-mail do administrador"), { target: { value: email } });
     for (const senha of ["primeira-provisoria", "nova-provisoria"]) {
-      fireEvent.change(screen.getByLabelText("E-mail do administrador"), { target: { value: email } });
+      // O reenvio usa o e-mail que ficou no campo, sem digitar de novo.
       fireEvent.click(await screen.findByRole("button", { name: "Enviar convite" }));
       expect(await screen.findByText(senha)).toBeInTheDocument();
+      expect(screen.getByLabelText("E-mail do administrador")).toHaveValue(email);
     }
     expect(screen.getByText(`Nova senha provisória gerada para ${email}.`)).toBeInTheDocument();
     expect(screen.queryByText("primeira-provisoria")).not.toBeInTheDocument();
