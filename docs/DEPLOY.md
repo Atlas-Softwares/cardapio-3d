@@ -52,7 +52,8 @@ Em **Settings → Environment Variables**, para **Production**:
 
 | Variável | Valor | Para quê |
 |---|---|---|
-| `DATABASE_URL` | criada pelo Neon | Banco. Obrigatória. |
+| `DATABASE_URL` | criada pelo Neon | Banco. Obrigatória. É a URL **pooled** (com `-pooler` no host): o site usa ela. |
+| `DATABASE_URL_UNPOOLED` | criada pelo Neon | URL **direta** (sem pooler). Só as migrations usam, numa conexão curta a cada cold start. Sem ela, as migrations vão pela `DATABASE_URL`, o que também funciona (seção 6, "Trava das migrations"). |
 | `BLOB_READ_WRITE_TOKEN` | criada pelo Blob | Fotos, logos e modelos 3D. Obrigatória para o painel funcionar. |
 | `NEXT_PUBLIC_SITE_URL` | `https://cardapio-3d-theta.vercel.app` (ou o domínio definitivo) | Endereço que vai no **QR das mesas**. Use o domínio final antes de imprimir os QRs. |
 | `LOGIN_IP_HEADER` | `x-real-ip` | Cabeçalho que a Vercel preenche com o IP real do visitante. Sem ele, todos os logins dividem o mesmo contador por IP (30 tentativas a cada 15 minutos) e o painel pode travar para todo mundo. Também separa por cliente os limites de chamados de mesa (6 por minuto) e de eventos das estatísticas (60 por minuto); sem ele, valem só os limites do restaurante (30 chamados e 600 eventos por minuto). |
@@ -131,8 +132,32 @@ Cada chamada abre o banco e faz uma consulta ao Blob, que conta na cota da Verce
 
 ## 6. Se o deploy não sair ou algo falhar
 
+### Trava das migrations
+
+A cada cold start, o app confere as migrations (`src/server/db/migracoes.ts`):
+
+1. **Caminho rápido:** se a última migration do código já está aplicada, segue sem trava. É o caso normal.
+2. **Faltou migration:** numa única transação, pega a trava `pg_advisory_xact_lock(4203956)`, aplica o que falta e faz commit. A trava sai sozinha no commit ou no erro, inclusive com o pooler. Se outra conexão segurar a trava por mais de **15 s**, desiste com erro (`lock timeout`) em vez de travar.
+
+**Versões até `7aa9802`** usavam trava de sessão (`pg_advisory_lock`/`unlock`). Pela `DATABASE_URL` pooled (PgBouncer em modo transação), o unlock caía noutra conexão e a trava ficava presa. Sintomas: `/api/saude` com `banco=erro` depois de ~8 s, imagens de compartilhamento estourando 30 s, páginas abrindo só do cache. Depois do deploy da correção, o caminho rápido já não precisa da trava. Se uma trava antiga ainda atrapalhar (por exemplo, numa migration nova):
+
+1. No Neon, abra **SQL Editor** no banco de produção. Só quem administra o banco deve fazer isto.
+2. Veja quem segura a trava:
+   ```sql
+   select l.pid, a.state, a.backend_start, a.application_name
+   from pg_locks l join pg_stat_activity a using (pid)
+   where l.locktype = 'advisory' and l.objid = 4203956;
+   ```
+3. Encerre essas conexões, uma por `pid`: `select pg_terminate_backend(<pid>);`. A trava sai junto. Encerrar a conexão de um PgBouncer só derruba a conexão do servidor, e ele abre outra.
+4. Abra `/api/saude` e confira `banco: ok` e a mesma migration nas duas colunas.
+
+> Reiniciar o compute no Neon (**Branches → o branch → Compute → Restart**) também derruba todas as conexões e solta a trava.
+
+### Sintomas e soluções
+
 | Sintoma | O que fazer |
 |---|---|
+| `/api/saude` lenta com `banco=erro`, imagens de compartilhamento estouram o tempo | Trava das migrations presa (acima). Confira se o deploy é posterior a `7aa9802` e, se precisar, solte a trava. |
 | Não sabe por onde começar | Abra `/api/saude` (seção 5): ela diz qual commit está no ar e se banco, Blob e variáveis estão certos. |
 | Build falha | Abra **Deployments → o deploy → Build Logs**. O build consulta o banco para gerar as páginas dos restaurantes: confira que `DATABASE_URL` existe para o ambiente do deploy (Production ou Preview) e que o Neon está ativo. |
 | Erro *"Configure DATABASE_URL em produção…"* | A variável não chegou ao ambiente. Crie-a no escopo certo e faça **Redeploy**. |
