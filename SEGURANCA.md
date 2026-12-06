@@ -182,26 +182,32 @@ Implantado em `feat/estatisticas` (`develop`). Arquivos: `src/app/api/eventos/ro
 
 ## 14. 🟡 Chamados de mesa ("Chamar garçom")
 
-Implantado em `feat/mesa-garcom` e protegido em `fix/chamados-abuso` (Claude REFORÇO, `develop`). Arquivos: `src/server/auth/token-mesa.ts`, `src/server/auth/limite-chamados.ts`, `src/server/repositorios/chamados.ts` e `src/app/painel/qr-mesas/page.tsx`.
+Implantado em `feat/mesa-garcom`, protegido em `fix/chamados-abuso` e com rotação por restaurante em `fix/segredo-qr-por-restaurante` (Claude REFORÇO). Arquivos: `src/server/auth/token-mesa.ts`, `src/server/auth/limite-chamados.ts`, `src/server/repositorios/chamados.ts` e `src/app/painel/qr-mesas/page.tsx`.
 
 - **Como está:**
-  - O QR de cada mesa leva `?mesa=N&t=<token>`. O token é um HMAC-SHA256 de `slug:mesa` com `CARDAPIO_SEGREDO_QR` (mínimo de 32 caracteres), cortado em 128 bits e conferido em tempo constante.
+  - O QR de cada mesa leva `?mesa=N&t=<token>`. O token é um HMAC-SHA256 de `mesa:v2:<slug>:<versão>:<mesa>` com `CARDAPIO_SEGREDO_QR` (mínimo de 32 caracteres), cortado em 128 bits e conferido em tempo constante.
+  - A **versão** é a dos QRs do restaurante (`restaurantes.versao_qr`, começa em 1; migration 0010). Os tokens v1, sem a versão, deixaram de valer (DECISÃO: nenhum QR tinha sido impresso em produção).
   - Sem token válido, o servidor recusa a mesa e o botão **Chamar garçom** não aparece. Os links antigos, só com `?mesa=N`, deixam de chamar (DECISÃO).
-  - O token é conferido **antes** de qualquer leitura do banco. Por isso a consulta pública da mesa (`consultarMesa`) não revela, sem token, se a mesa existe ou se o restaurante aceita chamados: a resposta é sempre `false`.
+  - Como a versão vem do banco, só o **formato** do token é conferido antes de ler o restaurante; a assinatura é conferida depois. A consulta pública da mesa (`consultarMesa`) responde o mesmo `false` para restaurante inexistente, oculto, sem chamados ou token errado, sem revelar o motivo. Um token errado continua sem gastar o limite do restaurante.
   - Na produção real, sem o segredo, os chamados ficam desligados e `/painel/qr-mesas` avisa. Em dev e na demonstração local, vale um segredo de desenvolvimento, com aviso no console.
   - **Limites com janela de 1 minuto:** 30 chamados por restaurante e 6 por IP, este com HMAC de sal diário. Cada mesa ainda espera 1 minuto entre chamados. Token inválido não gasta o limite do restaurante.
 - **Riscos que sobram:**
-  - **O token é fixo por mesa.** Quem fotografou o QR (ou guardou o link) consegue chamar daquela mesa de fora do restaurante, até o segredo ser trocado. O intervalo de 1 minuto por mesa e os limites seguram o volume, mas a equipe pode receber chamados falsos.
-  - **Rotação:** trocar `CARDAPIO_SEGREDO_QR` invalida **todos** os QRs de **todos** os restaurantes, e é preciso reimprimir os cartões. Não há rotação por restaurante nem por mesa.
+  - **O token é fixo por mesa e versão.** Quem fotografou o QR (ou guardou o link) consegue chamar daquela mesa de fora do restaurante até a próxima rotação. O intervalo de 1 minuto por mesa e os limites seguram o volume, mas a equipe pode receber chamados falsos.
+  - ✅ **Rotação por restaurante:** em `/painel/qr-mesas`, **Gerar novos QRs** (com confirmação em tom de perigo) soma 1 à versão do restaurante da sessão. Os cartões impressos dele param de chamar; os dos outros restaurantes seguem valendo. Depois é preciso reimprimir os cartões daquele restaurante.
+  - Trocar `CARDAPIO_SEGREDO_QR` continua invalidando **todos** os QRs de **todos** os restaurantes; fica para o caso de o segredo vazar.
+  - Não há rotação **por mesa**: um cartão perdido obriga a trocar os de todas as mesas do restaurante.
+  - Qualquer admin do restaurante pode gerar novos QRs. Um admin mal-intencionado, ou um clique por engano, desliga o garçom de todas as mesas até a reimpressão. A confirmação avisa disso, mas a ação não fica registrada.
   - **Contadores no `tentativas_login`,** a mesma tabela do limite de login. Um volume grande de chamados ou eventos aumenta essa tabela; os vencidos são apagados em lotes de 128 a cada reserva.
   - Sem `LOGIN_IP_HEADER`, vale só o limite do restaurante (30 por minuto): um abusador com um token válido pode ocupar a cota do restaurante inteiro.
   - Com um token válido, a consulta pública revela se os chamados da mesa estão ligados. Isso é aceitável, porque o token já prova que a pessoa viu o cartão.
 - **Como testar:**
   1. Abra `/<restaurante>?mesa=3` sem `t`, ou com o `t` de outra mesa: aparece "Mesa 3", mas não o botão.
   2. Com o link do cartão, chame o garçom 7 vezes em mesas diferentes no mesmo minuto, a partir do mesmo IP (com `LOGIN_IP_HEADER`): a 7ª vira "Aguarde".
+  3. Em `/painel/qr-mesas`, use **Gerar novos QRs**. O link antigo da mesa 3 passa a mostrar "Mesa 3" sem o botão, e o link novo chama. O cartão de outro restaurante continua chamando.
 - **Back-end deve:**
   - Configurar `CARDAPIO_SEGREDO_QR` (32+ caracteres aleatórios) e `LOGIN_IP_HEADER` em produção.
-  - Se os chamados falsos virarem problema: emitir token com validade (por dia ou por turno, exibido num QR de mesa dinâmico), ou guardar um segredo por restaurante para girar sem afetar os outros.
+  - Se os chamados falsos virarem problema: emitir token com validade (por dia ou por turno, exibido num QR de mesa dinâmico), ou versão por mesa.
+  - Opcional: registrar quem gerou novos QRs e quando (auditoria), e avisar os outros admins do restaurante.
   - Opcional: mover os contadores públicos para uma tabela ou cache próprios (ex.: Redis/Upstash), separados do login.
 
 ## 15. 🟡 Diagnóstico público em `/api/saude`
