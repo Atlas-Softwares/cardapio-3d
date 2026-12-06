@@ -53,13 +53,15 @@ type PropsPainel = {
   EditorModelo3D?: ComponentType<PropsEditorModeloPainel>;
   /** Etapa 4, teste no celular (padrão: TesteNoCelular de admin-modelo-3d). */
   TesteModelo3D?: ComponentType<PropsTesteModeloPainel>;
+  /** Slug do produto a abrir direto na etapa do modelo 3D (?produto= na URL). */
+  produtoInicial?: string;
 };
 
 /** Monta o painel com o store de um único restaurante. */
-export function PainelView({ base, restaurantes, envioDireto, EditorModelo3D = EditorModelo3DPadrao, TesteModelo3D = TesteNoCelular }: PropsPainel) {
+export function PainelView({ base, restaurantes, envioDireto, EditorModelo3D = EditorModelo3DPadrao, TesteModelo3D = TesteNoCelular, produtoInicial }: PropsPainel) {
   return <main {...temaPainel} className={classesPainel.pagina}>
     <PainelProvider base={base} envioDireto={envioDireto}>
-      <ConteudoPainel restaurantes={restaurantes} EditorModelo3D={EditorModelo3D} TesteModelo3D={TesteModelo3D} />
+      <ConteudoPainel restaurantes={restaurantes} EditorModelo3D={EditorModelo3D} TesteModelo3D={TesteModelo3D} produtoInicial={produtoInicial} />
     </PainelProvider>
   </main>;
 }
@@ -69,7 +71,7 @@ export function PainelView({ base, restaurantes, envioDireto, EditorModelo3D = E
  * DECISÃO: "Produtos" abre primeiro (é o trabalho do dia a dia, como no Figma);
  * "Identidade" passou a se chamar "Aparência do cardápio", nome que o dono entende.
  */
-function ConteudoPainel({ EditorModelo3D, TesteModelo3D, restaurantes }: Omit<PropsPainel, "base">) {
+function ConteudoPainel({ EditorModelo3D, TesteModelo3D, restaurantes, produtoInicial }: Omit<PropsPainel, "base">) {
   const [secao, setSecao] = useState<Secao>("Produtos");
   const rascunho = useRascunhoProduto();
   const { dados } = usePainel();
@@ -132,7 +134,7 @@ function ConteudoPainel({ EditorModelo3D, TesteModelo3D, restaurantes }: Omit<Pr
             falhou={fila.falhou} recarregar={fila.recarregar} />
           : <p role={fila.falhou ? "alert" : "status"}>{fila.falhou ? "Não foi possível carregar os chamados. Tentando novamente." : "Carregando chamados…"}</p>)}
         <div hidden={secao !== "Produtos"}>
-          <ProdutosView EditorModelo3D={EditorModelo3D} TesteModelo3D={TesteModelo3D} rascunho={rascunho} />
+          <ProdutosView EditorModelo3D={EditorModelo3D} TesteModelo3D={TesteModelo3D} rascunho={rascunho} produtoInicial={produtoInicial} />
         </div>
       </div>
     </div>

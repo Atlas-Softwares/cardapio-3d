@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Modelo3D } from "@/shared/types/modelo-3d";
+import type { DimensoesFisicas, Modelo3D } from "@/shared/types/modelo-3d";
 import { calcularCalibracao, medidasDoProduto } from "../models/calibracao";
 import { atualizarModelo, conferirGlb, medidasValidas } from "../models/conferencia-escala";
 import type { PropsEditorModelo3D } from "../models/editor-modelo-3d";
@@ -10,6 +10,8 @@ export function useEditorModelo3D({ restauranteSlug, dimensoes, valor, onChange,
   const [erro, setErro] = useState<string>();
   const [lendo, setLendo] = useState(false);
   const operacao = useRef(0);
+  // GLB já salvo (no Blob) baixado e medido para calibrar; vale só para a URL de onde veio.
+  const [salvoBaixado, setSalvoBaixado] = useState<{ url: string; arquivo: File; medidas: DimensoesFisicas }>();
   const glb = consultarArquivo(restauranteSlug, valor?.glbUrl);
   const usdz = consultarArquivo(restauranteSlug, valor?.usdzUrl);
   const glbExpirado = Boolean(valor?.glbUrl.startsWith("blob:") && !glb?.medidas);
@@ -18,6 +20,9 @@ export function useEditorModelo3D({ restauranteSlug, dimensoes, valor, onChange,
     ? atualizarModelo(valor, dimensoes, glb?.medidas)
     : undefined;
   const conferencia = conferirGlb(glb?.medidas, dimensoes);
+  // Arquivo que a calibração reescala: o enviado agora ou o salvo, depois de baixado.
+  const fonteCalibracao = glb?.medidas ? { arquivo: glb.arquivo, medidas: glb.medidas }
+    : salvoBaixado && salvoBaixado.url === modelo?.glbUrl ? salvoBaixado : undefined;
   // Por que o "Ver na minha mesa" está bloqueado, em linguagem simples (undefined = liberado).
   const motivoAr = !modelo
     ? "Envie o arquivo 3D para liberar. Sem ele, o prato fica no cardápio com a foto."
@@ -87,14 +92,15 @@ export function useEditorModelo3D({ restauranteSlug, dimensoes, valor, onChange,
    * conferida no navegador (o iPhone passa a usar o USDZ gerado a partir do GLB calibrado).
    */
   async function calibrar(diametroRealCm: number) {
-    if (!glb?.medidas) return false;
+    const fonte = fonteCalibracao;
+    if (!fonte) return false;
     const id = ++operacao.current;
     setLendo(true);
     setErro(undefined);
     try {
-      const { fator } = calcularCalibracao(glb.medidas, diametroRealCm);
+      const { fator } = calcularCalibracao(fonte.medidas, diametroRealCm);
       const [{ escalarGlb }, { lerGlb }] = await Promise.all([import("../services/escalar-glb"), import("../services/leitor-modelo")]);
-      const arquivo = await escalarGlb(glb.arquivo, fator);
+      const arquivo = await escalarGlb(fonte.arquivo, fator);
       const medidas = await lerGlb(arquivo);
       if (id !== operacao.current) return false;
       const { posterUrl: capa } = atual.current;
@@ -113,6 +119,31 @@ export function useEditorModelo3D({ restauranteSlug, dimensoes, valor, onChange,
     } catch (falha) {
       if (id === operacao.current) setErro(falha instanceof Error ? falha.message : "Não foi possível calibrar o modelo.");
       return false;
+    } finally {
+      if (id === operacao.current) setLendo(false);
+    }
+  }
+
+  /**
+   * Baixa e mede o GLB já salvo no cardápio, para calibrar sem reenviar o arquivo.
+   * DECISÃO: o download só acontece quando a pessoa pede (o arquivo pode ter até 15 MB).
+   */
+  async function medirSalvo() {
+    const url = modelo?.glbUrl;
+    if (!url || glb) return;
+    const id = ++operacao.current;
+    setLendo(true);
+    setErro(undefined);
+    try {
+      const resposta = await fetch(url, { credentials: "same-origin" });
+      if (!resposta.ok) throw new Error("Não foi possível baixar o modelo salvo. Tente de novo.");
+      const nome = decodeURIComponent(new URL(url, window.location.href).pathname.split("/").pop() || "modelo").replace(/.glb$/i, "");
+      const arquivo = new File([await resposta.blob()], `${nome}.glb`, { type: "model/gltf-binary" });
+      const { lerGlb } = await import("../services/leitor-modelo");
+      const medidas = await lerGlb(arquivo);
+      if (id === operacao.current) setSalvoBaixado({ url, arquivo, medidas });
+    } catch (falha) {
+      if (id === operacao.current) setErro(falha instanceof Error ? falha.message : "Não foi possível baixar o modelo salvo.");
     } finally {
       if (id === operacao.current) setLendo(false);
     }
@@ -146,6 +177,7 @@ export function useEditorModelo3D({ restauranteSlug, dimensoes, valor, onChange,
   return {
     modelo, glb, usdz, glbExpirado, usdzExpirado, conferencia, motivoAr,
     medidasPreenchidas: medidasValidas(dimensoes),
-    erro, lendo, selecionar, removerModelo, removerUsdz, alterarAr, calibrar,
+    erro, lendo, selecionar, removerModelo, removerUsdz, alterarAr, calibrar, medirSalvo,
+    medidasParaCalibrar: fonteCalibracao?.medidas,
   };
 }

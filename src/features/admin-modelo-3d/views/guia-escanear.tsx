@@ -12,6 +12,8 @@ type PropsGuiaEscanear = {
   restauranteSlug: string;
   /** Nome do prato, para orientar onde enviar no celular. */
   nomeProduto?: string;
+  /** Slug do produto já salvo: o QR abre a ficha dele direto no modelo 3D. */
+  produtoSlug?: string;
   /** Classes do botão que abre o guia. */
   classeBotao: string;
 };
@@ -30,14 +32,16 @@ function svgDoQr(link: string) {
  * restaurante usa um app gratuito no celular e envia o GLB pelo próprio painel no celular.
  * DECISÃO: os preços dos apps não são prometidos; o texto pede para conferir na loja.
  */
-export function GuiaEscanear({ restauranteSlug, nomeProduto, classeBotao }: PropsGuiaEscanear) {
+export function GuiaEscanear({ restauranteSlug, nomeProduto, produtoSlug, classeBotao }: PropsGuiaEscanear) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const titulo = useId();
   const [qr, setQr] = useState<{ link: string; trechos: string; tamanho: number }>();
 
   /** Abre a folha e monta o QR com o endereço atual do painel (só no navegador). */
   function abrir() {
-    const link = `${window.location.origin}/painel?restaurante=${encodeURIComponent(restauranteSlug)}`;
+    const busca = new URLSearchParams({ restaurante: restauranteSlug });
+    if (produtoSlug) busca.set("produto", produtoSlug);
+    const link = `${window.location.origin}/painel?${busca}`;
     setQr({ link, ...svgDoQr(link) });
     dialogo.current?.showModal();
   }
@@ -92,10 +96,12 @@ export function GuiaEscanear({ restauranteSlug, nomeProduto, classeBotao }: Prop
           )}
           <ol className="grid list-decimal gap-1 pl-5">
             <li><strong>No celular, entre no painel com o mesmo e-mail e senha</strong>: o login deste computador não passa para o celular.</li>
-            <li>Abra Produtos → {nomeProduto ? <strong>{nomeProduto}</strong> : "o prato"} → Modelo 3D e toque em <strong>Selecionar arquivo GLB</strong>.</li>
+            {produtoSlug
+              ? <li>Depois de entrar, o celular abre {nomeProduto ? <strong>{nomeProduto}</strong> : "o prato"} direto no Modelo 3D: toque em <strong>Selecionar arquivo GLB</strong>.</li>
+              : <li>Abra Produtos → {nomeProduto ? <strong>{nomeProduto}</strong> : "o prato"} → Modelo 3D e toque em <strong>Selecionar arquivo GLB</strong>.</li>}
             <li>Informe o diâmetro real do prato em <strong>Calibrar o tamanho</strong>, aplique e salve o produto.</li>
           </ol>
-          <p className="text-marca-texto-suave">Produto novo: salve-o antes (mesmo sem modelo) para ele aparecer no celular. Depois de salvar pelo celular, recarregue esta página antes de editar aqui.</p>
+          <p className="text-marca-texto-suave">{produtoSlug ? "" : "Produto novo: salve-o antes (mesmo sem modelo) para o código abrir o prato direto. "}Depois de salvar pelo celular, recarregue esta página antes de editar aqui.</p>
         </section>
       </div>
     </dialog>
