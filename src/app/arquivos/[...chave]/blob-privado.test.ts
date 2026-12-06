@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const armazenamento = vi.hoisted(() => ({ ler: vi.fn(), url: vi.fn(), salvar: vi.fn(), abrir: vi.fn() }));
+const armazenamento = vi.hoisted(() => ({ ler: vi.fn(), url: vi.fn(), salvar: vi.fn(), entregar: vi.fn() }));
 vi.mock("../../../server/armazenamento/local", () => ({
   armazenamento,
   tiposArquivo: { glb: "model/gltf-binary", usdz: "model/vnd.usdz+zip", webp: "image/webp" },
@@ -26,7 +26,7 @@ beforeEach(() => {
 describe("GET /arquivos no Vercel Blob privado", () => {
   it("publicado: entrega em fluxo com tamanho, tipo e cache longo", async () => {
     publicacao.arquivoPublicado.mockResolvedValue({ extensao: "glb" });
-    armazenamento.abrir.mockResolvedValue(aberto([1, 2, 3]));
+    armazenamento.entregar.mockResolvedValue(aberto([1, 2, 3]));
     const resposta = await pedir(`${chave}.glb`);
     expect(resposta.status).toBe(200);
     expect(resposta.headers.get("content-type")).toBe("model/gltf-binary");
@@ -38,17 +38,33 @@ describe("GET /arquivos no Vercel Blob privado", () => {
 
   it("prévia do admin sai sem cache; sem permissão nem abre o arquivo", async () => {
     publicacao.arquivoAdministrado.mockResolvedValueOnce({ extensao: "webp" });
-    armazenamento.abrir.mockResolvedValue(aberto([7]));
+    armazenamento.entregar.mockResolvedValue(aberto([7]));
     expect((await pedir(`${chave}.webp`)).headers.get("cache-control")).toBe("private, no-store");
     expect((await pedir(`${chave}.webp`)).status).toBe(404);
-    expect(armazenamento.abrir).toHaveBeenCalledTimes(1);
+    expect(armazenamento.entregar).toHaveBeenCalledTimes(1);
   });
 
   it("arquivo sumido do provedor dá 404", async () => {
     publicacao.arquivoPublicado.mockResolvedValue({ extensao: "usdz" });
-    armazenamento.abrir.mockResolvedValue(null);
+    armazenamento.entregar.mockResolvedValue(null);
     const resposta = await pedir(`${chave}.usdz`);
     expect(resposta.status).toBe(404);
     expect(resposta.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("acima do limite: 307 para a URL assinada, com cache curto e sem referenciador", async () => {
+    const url = `https://loja123.private.blob.vercel-storage.com/${chave}.glb?vercel-blob-signature=x`;
+    publicacao.arquivoPublicado.mockResolvedValueOnce({ extensao: "glb" });
+    armazenamento.entregar.mockResolvedValue({ urlAssinada: url, tamanho: 9_000_000 });
+    const publicado = await pedir(`${chave}.glb`);
+    expect(publicado.status).toBe(307);
+    expect(publicado.headers.get("location")).toBe(url);
+    expect(publicado.headers.get("cache-control")).toBe("public, max-age=60");
+    expect(publicado.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(armazenamento.entregar).toHaveBeenCalledWith(`${chave}.glb`);
+    publicacao.arquivoAdministrado.mockResolvedValueOnce({ extensao: "glb" });
+    const previa = await pedir(`${chave}.glb`);
+    expect(previa.status).toBe(307);
+    expect(previa.headers.get("cache-control")).toBe("private, max-age=60");
   });
 });
