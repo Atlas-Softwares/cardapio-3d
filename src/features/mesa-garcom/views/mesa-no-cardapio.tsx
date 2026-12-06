@@ -9,12 +9,13 @@ import { useChamarGarcom } from "../view-models/use-chamar-garcom";
 
 /** Controle público da mesa na barra do restaurante. */
 export function MesaNoCardapio({ slug }: { /** Endereço canônico do restaurante. */ slug: string }) {
-  const parametro = useSearchParams().get("mesa");
-  const mesa = useMesaNaAba(slug, parametro);
+  const busca = useSearchParams();
+  const mesa = useMesaNaAba(slug, busca.get("mesa"), busca.get("t"));
   if (!mesa) return null;
   return <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
     <span className="rounded-full border border-current px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap">Mesa {mesa.mesa}</span>
-    {mesa.aceita && <BotaoGarcom key={`${slug}:${mesa.mesa}`} slug={slug} mesa={mesa.mesa} />}
+    {/* Sem token válido do QR impresso, o servidor recusa a mesa e o botão não aparece. */}
+    {mesa.aceita && <BotaoGarcom key={`${slug}:${mesa.mesa}`} slug={slug} mesa={mesa.mesa} token={mesa.tokenMesa} />}
   </div>;
 }
 
@@ -22,8 +23,10 @@ export function MesaNoCardapio({ slug }: { /** Endereço canônico do restaurant
 const botaoFolha = "movimento-pressionar flex min-h-toque w-full cursor-pointer items-center justify-center gap-2 rounded-full px-3 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco disabled:opacity-55";
 
 /** Folha nativa com foco inicial e retorno ao controle de origem. */
-function BotaoGarcom({ slug, mesa }: { /** Restaurante. */ slug: string; /** Mesa atual. */ mesa: number }) {
-  const vm = useChamarGarcom(slug, mesa);
+function BotaoGarcom({ slug, mesa, token }: {
+  /** Restaurante. */ slug: string; /** Mesa atual. */ mesa: number; /** Token do QR da mesa. */ token: string;
+}) {
+  const vm = useChamarGarcom(slug, mesa, token);
   const folha = useRef<HTMLDialogElement>(null);
   const gatilho = useRef<HTMLButtonElement>(null);
   const titulo = useId();

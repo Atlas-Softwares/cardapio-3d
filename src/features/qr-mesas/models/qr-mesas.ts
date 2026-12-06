@@ -49,8 +49,10 @@ export function urlDoCardapio(origem: string, restauranteSlug: string): string {
 }
 
 /** Endereço do cardápio já com a mesa, que vai no QR do cartão daquela mesa. */
-export function urlDaMesa(origem: string, restauranteSlug: string, mesa: number): string {
-  return `${urlDoCardapio(origem, restauranteSlug)}?mesa=${mesa}`;
+export function urlDaMesa(origem: string, restauranteSlug: string, mesa: number, token?: string | null): string {
+  // O token (assinatura do QR, base64url) só tem caracteres seguros na URL.
+  const assinatura = token ? `&t=${encodeURIComponent(token)}` : "";
+  return `${urlDoCardapio(origem, restauranteSlug)}?mesa=${mesa}${assinatura}`;
 }
 
 /** Números das mesas, de 1 até a quantidade configurada. */

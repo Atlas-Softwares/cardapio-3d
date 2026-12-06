@@ -50,6 +50,17 @@ function TesteCelular({ publicado, valor, onChange }: PropsTesteModeloPainel) {
     onClick={() => valor && onChange({ ...valor, validacaoEscala: "validada-aparelho" })}>Bateu</button>;
 }
 
+/**
+ * Espera o foco chegar ao elemento.
+ * O foco depois de salvar vem de um useEffect (efeito passivo), que roda depois do commit.
+ * Com a máquina carregada, o agendador do React cede a vez entre o commit e o efeito
+ * (fatia de 5 ms): o findBy* já achou o texto, mas o foco ainda não mudou. Foi a falha
+ * rápida (82 ms) da suíte inteira; reproduzida com um render artificialmente lento.
+ */
+async function esperarFoco(elemento: HTMLElement) {
+  await waitFor(() => expect(elemento).toHaveFocus());
+}
+
 /** Responde ao diálogo de confirmação de exclusão aberto agora. */
 async function responderConfirmacao(botao: "Cancelar" | RegExp) {
   const dialogo = await screen.findByRole("dialog");
@@ -270,7 +281,7 @@ describe("telas do painel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Anexar modelo" }));
     fireEvent.click(screen.getByRole("button", { name: "Salvar produto" }));
     expect(await screen.findByText("Revise a escala")).toHaveClass("bg-status-atencao-fundo", "text-status-atencao-texto");
-    expect(screen.getByRole("heading", { name: "Produtos", level: 2 })).toHaveFocus();
+    await esperarFoco(screen.getByRole("heading", { name: "Produtos", level: 2 }));
     expect(screen.getByText("1 precisa de atenção")).toBeInTheDocument();
     expect(screen.getByText("Pratos · R$ 12,90")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Editar Salada" }));
@@ -354,7 +365,7 @@ describe("telas do painel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Medidas do prato" }));
     fireEvent.click(screen.getByRole("button", { name: "Salvar produto" }));
     expect(await screen.findByText("Selecione uma categoria do restaurante.")).toHaveAttribute("role", "alert");
-    expect(screen.getByRole("heading", { name: "Foto e dados", level: 3 })).toHaveFocus();
+    await esperarFoco(screen.getByRole("heading", { name: "Foto e dados", level: 3 }));
     const categoria = screen.getByRole("combobox", { name: "Categoria" });
     expect(categoria).toBeInvalid();
     expect(categoria).toHaveAccessibleDescription("Selecione uma categoria do restaurante.");
@@ -385,7 +396,7 @@ describe("telas do painel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Salvar produto" }));
 
     expect(await screen.findByText("Selecione dietas compatíveis com os alergênicos marcados em Contém.")).toHaveAttribute("role", "alert");
-    expect(screen.getByRole("heading", { name: "Foto e dados", level: 3 })).toHaveFocus();
+    await esperarFoco(screen.getByRole("heading", { name: "Foto e dados", level: 3 }));
     expect(editarPainel).toHaveBeenCalledWith("demo", expect.objectContaining({
       valor: expect.objectContaining({ dietas: ["vegano", "sem-gluten"], alergenos: ["gluten"] }),
     }));

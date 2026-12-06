@@ -1,24 +1,43 @@
 import "server-only";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { ehMotivo, INTERVALO_CHAMADO_MS, lerMesa, type ConfiguracaoMesas, type ResultadoChamado } from "../../features/mesa-garcom/models/chamados";
+import { reservarChamado } from "../auth/limite-chamados";
 import { exigirAdminDe } from "../auth/sessao";
+import { conferirTokenMesa } from "../auth/token-mesa";
 import { obterBanco } from "../db/cliente";
 import { chamadosMesa, restaurantes } from "../db/schema";
 
-/** Confere se a mesa pertence a um cardápio público que aceita chamados. */
-export async function mesaAceitaChamados(slug: string, entrada: unknown): Promise<boolean> {
+/**
+ * Confere se a mesa pertence a um cardápio público que aceita chamados e se o link veio do
+ * cartão impresso (token da mesa).
+ * DECISÃO: links antigos, só com ?mesa=N, deixam de chamar; é preciso imprimir os QRs de novo.
+ */
+export async function mesaAceitaChamados(slug: string, entrada: unknown, token: unknown): Promise<boolean> {
   const mesa = lerMesa(entrada);
-  if (mesa === null) return false;
+  if (mesa === null || !conferirTokenMesa(slug, mesa, token)) return false;
   const [restaurante] = await (await obterBanco()).select({ quantidade: restaurantes.quantidadeMesas })
     .from(restaurantes).where(and(eq(restaurantes.slug, slug), eq(restaurantes.publicado, true), eq(restaurantes.chamadosHabilitados, true)));
   return Boolean(restaurante && mesa <= restaurante.quantidade);
 }
 
-/** Grava um chamado após conferir duplicidade e intervalo. */
-export async function registrarChamado(slug: string, entrada: unknown, motivo: unknown): Promise<ResultadoChamado> {
+/**
+ * Grava um chamado após conferir o token da mesa, os limites por IP e por restaurante,
+ * a duplicidade e o intervalo da mesa.
+ * `cabecalhos` são os da requisição (IP pelo LOGIN_IP_HEADER do proxy).
+ */
+export async function registrarChamado(
+  slug: string, entrada: unknown, motivo: unknown, token: unknown, cabecalhos: Pick<Headers, "get">,
+): Promise<ResultadoChamado> {
   const mesa = lerMesa(entrada);
-  if (mesa === null || !ehMotivo(motivo)) return { tipo: "indisponivel" };
+  if (mesa === null || !ehMotivo(motivo) || !conferirTokenMesa(slug, mesa, token)) return { tipo: "indisponivel" };
   const banco = await obterBanco();
+  const [alvo] = await banco.select({ id: restaurantes.id }).from(restaurantes)
+    .where(and(eq(restaurantes.slug, slug), eq(restaurantes.publicado, true), eq(restaurantes.chamadosHabilitados, true)));
+  if (!alvo) return { tipo: "indisponivel" };
+  // DECISÃO: o limite conta toda tentativa com token válido, inclusive as que a mesa recusa
+  // por intervalo; acima dele o cliente vê a mesma espera do intervalo ("Aguarde").
+  const reserva = await reservarChamado(alvo.id, cabecalhos);
+  if (!reserva.liberado) return { tipo: "aguarde", espera: reserva.espera };
   return banco.transaction(async (tx) => {
     // DECISÃO: serializa a verificação e a inserção pela linha do restaurante,
     // inclusive na primeira chamada de uma mesa. O índice também protege contra duplicatas abertas.

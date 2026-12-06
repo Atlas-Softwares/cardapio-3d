@@ -16,6 +16,14 @@ const props = {
 };
 
 describe("QrMesasView", () => {
+  it("avisa que os QRs reimpressos levam a assinatura e alerta quando ela falta", () => {
+    const { rerender } = render(<QrMesasView {...props} cartoes={cartoes(1)} copias={1} />);
+    expect(screen.getByText(/QRs impressos antes desta versão não chamam o garçom/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    rerender(<QrMesasView {...props} cartoes={cartoes(1)} copias={1} semAssinatura />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Os QRs estão sem assinatura e não vão chamar o garçom.");
+  });
+
   it("mostra um cartão por mesa com o número, o QR da mesa e o link por extenso", () => {
     render(<QrMesasView {...props} cartoes={cartoes(1)} copias={1} />);
     const cartao = within(screen.getByRole("list", { name: "Folha 1" })).getByRole("listitem");
