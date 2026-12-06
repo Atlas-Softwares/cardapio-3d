@@ -25,6 +25,7 @@ export async function editarPainel(slug: string, pedido: EdicaoPainel<ArquivoPai
         await salvarIdentidade(slug, {
           nome, logoUrl: atual.identidade.logoUrl, tema: edicao.valor.tema,
           avaliacaoGoogleUrl: edicao.valor.avaliacaoGoogleUrl?.trim() || null, publicado: atual.identidade.publicado,
+          idiomas: edicao.valor.idiomas,
         }, edicao.logo);
         break;
       }
@@ -40,6 +41,7 @@ export async function editarPainel(slug: string, pedido: EdicaoPainel<ArquivoPai
         await salvarCategoria(slug, {
           slug: slugCategoria, nome, publicado: anterior?.publicado ?? true,
           ordem: anterior?.ordem ?? Math.max(0, ...atual.categorias.map(({ ordem }) => ordem)) + 1,
+          traducoes: edicao.traducoes,
         }, edicao.id);
         break;
       }
@@ -76,7 +78,7 @@ export async function editarPainel(slug: string, pedido: EdicaoPainel<ArquivoPai
           fotoUrl: anterior?.fotoUrl ?? "", fotoDescricao: edicao.foto ? nome : anterior?.fotoDescricao,
           fotoIlustrativa: edicao.foto ? false : anterior?.fotoIlustrativa,
           dimensoes: produto.dimensoes, publicado: anterior?.publicado ?? true,
-          dietas: produto.dietas, alergenos: produto.alergenos,
+          dietas: produto.dietas, alergenos: produto.alergenos, traducoes: produto.traducoes,
         }, { foto: edicao.foto, modelo: edicao.modelo }, edicao.id);
         break;
       }
@@ -89,7 +91,7 @@ export async function editarPainel(slug: string, pedido: EdicaoPainel<ArquivoPai
       const causa = erro.cause as { code?: string } | undefined;
       if (causa?.code === "23505") return { erro: "Já existe um cadastro com esse nome." };
       if (causa?.code === "23503") return { erro: "Este registro ainda está vinculado a outro cadastro." };
-      if (/^(?:Acesso administrativo|Categoria não encontrada|Produto não encontrado|Mova ou exclua|Selecione|Informe|Envie|Cadastre|GLB |USDZ |O GLB|O conteúdo|O arquivo|O modelo|Use um GLB|Use arquivos|Textura |Diretório USDZ|Entrada USDZ|Cabeçalho USDZ|Caminho ou conteúdo USDZ|Conteúdo USDZ|Preço inválido|Limite de [0-9]+ destaques)/.test(erro.message)) {
+      if (/^(?:Acesso administrativo|Categoria não encontrada|Produto não encontrado|Mova ou exclua|Selecione|Informe|Envie|Cadastre|GLB |USDZ |O GLB|O conteúdo|O arquivo|O modelo|Use um GLB|Use arquivos|Textura |Diretório USDZ|Entrada USDZ|Cabeçalho USDZ|Caminho ou conteúdo USDZ|Conteúdo USDZ|Preço inválido|Limite de [0-9]+ destaques|A tradução|Traduções|Idioma|Este item não tem)/.test(erro.message)) {
         return { erro: erro.message };
       }
     }

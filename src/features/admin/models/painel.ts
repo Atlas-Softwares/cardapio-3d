@@ -2,6 +2,7 @@ import type { Categoria } from "@/features/cardapio/models/categoria";
 import type { Produto } from "@/features/cardapio/models/produto";
 import type { Restaurante } from "@/features/cardapio/models/restaurante";
 import type { DimensoesFisicas } from "@/shared/types/modelo-3d";
+import type { Traducoes } from "@/features/idiomas/models/idiomas";
 
 /** Produto no painel, incluindo as medidas que existem independentemente do modelo. */
 export type ProdutoPainel = Produto & {
@@ -73,7 +74,7 @@ type EdicaoModeloPainel<A = File> = {
  */
 export type EdicaoPainel<A = File> =
   | { tipo: "identidade"; valor: Restaurante; logo?: A }
-  | { tipo: "categoria"; id?: string; nome: string }
+  | { tipo: "categoria"; id?: string; nome: string; traducoes?: Traducoes }
   | { tipo: "excluir-categoria"; id: string }
   | { tipo: "ordenar-categoria"; id: string; sentido: -1 | 1 }
   | { tipo: "produto"; id?: string; valor: Omit<ProdutoPainel, "id" | "modelo">; foto?: A; modelo?: EdicaoModeloPainel<A> }

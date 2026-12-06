@@ -13,9 +13,9 @@ export async function obterDadosPainel(restauranteSlug: string): Promise<DadosPa
   return {
     restaurante: {
       slug: identidade.slug, nome: identidade.nome, logo: identidade.logoUrl, tema: identidade.tema,
-      avaliacaoGoogleUrl: identidade.avaliacaoGoogleUrl ?? undefined,
+      avaliacaoGoogleUrl: identidade.avaliacaoGoogleUrl ?? undefined, idiomas: identidade.idiomas,
     },
-    categorias: categorias.map(({ id, slug, nome, ordem }) => ({ id, slug, nome, ordem, restauranteSlug })),
+    categorias: categorias.map(({ id, slug, nome, ordem, traducoes }) => ({ id, slug, nome, ordem, restauranteSlug, traducoes })),
     produtos: produtos.map(({ produtos: produto, modelos_3d: modelo }) => {
       const { larguraCm, profundidadeCm, alturaCm } = produto;
       const dimensoes = larguraCm !== null && profundidadeCm !== null && alturaCm !== null
@@ -24,7 +24,7 @@ export async function obterDadosPainel(restauranteSlug: string): Promise<DadosPa
         id: produto.id, slug: produto.slug, restauranteSlug, nome: produto.nome, descricao: produto.descricao,
         categoriaSlug: categorias.find(({ id }) => id === produto.categoriaId)?.slug ?? "",
         precoCentavos: produto.precoCentavos, dimensoes,
-        dietas: produto.dietas, alergenos: produto.alergenos,
+        dietas: produto.dietas, alergenos: produto.alergenos, traducoes: produto.traducoes,
         destaque: produto.destaque, esgotadoHoje: produto.esgotadoEm === hoje,
         foto: { url: produto.fotoUrl, descricao: produto.fotoDescricao, ilustrativa: produto.fotoIlustrativa },
         modelo: modelo && dimensoes ? {
