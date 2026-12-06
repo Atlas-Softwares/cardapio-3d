@@ -37,9 +37,10 @@ Derrube o servidor ao terminar. Sem `CARDAPIO_URL_TESTE`, o roteiro usa `http://
 | `CARDAPIO_CASOS` | Só alguns casos, por número: `CARDAPIO_CASOS=1,2`. |
 | `CARDAPIO_NAVEGADOR_VISIVEL=1` | Abre a janela do navegador, para acompanhar. |
 | `CARDAPIO_PRAZO_TESTE` | Espera máxima de cada passo em ms (padrão 15000). |
-| `CARDAPIO_SEGREDO_QR` | Precisa ser o mesmo do servidor. Sem ela nos dois, vale o segredo de desenvolvimento. |
+| `CARDAPIO_SEGREDO_QR` | O mesmo do servidor, para o caso 4 conferir o botão com o token certo. Sem ela, no servidor local vale o segredo de desenvolvimento; num site hospedado, o caso 4 vira teste de segurança. |
+| `CARDAPIO_ADMIN_EMAIL`, `CARDAPIO_ADMIN_SENHA` | Admin do caso 2, que **escreve** no banco (e desfaz). No servidor local, sem elas, usa `admin@demo.test`; num site hospedado, sem elas, o caso 2 é **pulado**. |
 
-**Casos** (uma linha `OK` ou `FALHA` por caso; o código de saída é 1 se algum falhar):
+**Casos** (uma linha `OK`, `FALHA` ou `PULADO` por caso, e `aviso:` quando algo merece atenção sem reprovar; o código de saída é 1 se algum falhar). Contra o site hospedado, sem credenciais, tudo é **somente leitura**:
 
 1. **Cards:** em `/demo`, toca em cada card, confere o `h1` com o nome do prato e volta pelo histórico, sem `pageerror` nem a tela de erro do Next.
 2. **Destaque (o #412):**
@@ -49,8 +50,14 @@ Derrube o servidor ao terminar. Sem `CARDAPIO_URL_TESTE`, o roteiro usa `http://
    4. Desfaz o Destaque, recarrega e navega mais uma vez.
    5. Se algo falhar no meio, o Destaque é desfeito assim mesmo.
 3. **Idioma:** `?lang=en` troca a busca e as dietas para o inglês; sem o parâmetro, ficam em português.
-4. **Garçom:** `/demo?mesa=3&t=<token>` mostra "Chamar garçom" e `/demo?mesa=3` não mostra. O token é gerado com `gerarTokenMesa`. Não chama o garçom de verdade.
+4. **Garçom:** `/demo?mesa=3` (sem `t`) não mostra "Chamar garçom". Não chama o garçom de verdade.
+   - Com `CARDAPIO_SEGREDO_QR` no ambiente, ou no servidor local: o token gerado com `gerarTokenMesa` mostra o botão.
+   - Num site hospedado sem o segredo, é teste de segurança: um token forjado com o segredo de desenvolvimento **não** pode mostrar o botão.
 5. **Imagens de compartilhamento:** `/demo/opengraph-image` e `/demo/<prato>/opengraph-image` respondem 200 em `image/png`.
+6. **Acesso:** `/painel`, `/plataforma` e `/painel/qr-mesas` sem sessão vão para `/painel/entrar`. Login com e-mail inexistente e senha errada mostra "E-mail ou senha inválidos." e não cria o cookie `cardapio_sessao`.
+7. **Saúde:** `/api/saude` responde JSON; a linha mostra versão, banco, migrations, armazenamento e variáveis. Banco ou Blob com erro, migration atrasada e 429 saem como `aviso`, sem reprovar.
+
+Exemplo contra o site hospedado (somente leitura): `CARDAPIO_URL_TESTE=https://cardapio-3d-atlas.vercel.app npm run test:navegador`.
 
 ## Testes no navegador (desktop/emulação)
 
