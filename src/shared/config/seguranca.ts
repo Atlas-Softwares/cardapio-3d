@@ -10,15 +10,19 @@ export function montarCabecalhosSeguranca(ambiente: string | undefined) {
     // O model-viewer e os temas por restaurante usam estilos inline.
     "style-src 'self' 'unsafe-inline'",
     // QR Codes, texturas embutidas e prévias de arquivos usam data: ou blob:.
-    "img-src 'self' blob: data:",
+    // Imagens acima de 4 MB chegam por redirecionamento de /arquivos para a URL assinada
+    // do Blob privado (`<storeId>.private.blob.vercel-storage.com`).
+    "img-src 'self' blob: data: https://*.private.blob.vercel-storage.com",
     "font-src 'self'",
     // Prévias de GLB e recursos embutidos são lidos localmente pelo visualizador.
     // Draco/KTX2 buscariam bytes em www.gstatic.com, mas o preparo e o painel recusam
     // essas extensões e meshopt. O cardápio deixa a URL externa de meshopt sem
     // configuração e também dispensa o loader Lottie do jsDelivr.
     // Em produção o painel envia arquivos direto para a API do Vercel Blob
-    // (o limite das funções é 4,5 MB por requisição).
-    "connect-src 'self' blob: data: https://vercel.com/api/blob",
+    // (o limite das funções é 4,5 MB por requisição). Modelos acima de 4 MB são lidos
+    // depois do redirecionamento de /arquivos para a URL assinada do Blob privado; só esse
+    // host é liberado, não o domínio inteiro do Blob (que inclui os stores públicos).
+    "connect-src 'self' blob: data: https://vercel.com/api/blob https://*.private.blob.vercel-storage.com",
     // Workers locais podem ser montados a partir de um Blob.
     "worker-src 'self' blob:",
     // Restringe mídias a arquivos locais e URLs de objeto criadas na página.

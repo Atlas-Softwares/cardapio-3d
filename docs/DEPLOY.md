@@ -22,8 +22,8 @@ O disco das funções da Vercel não guarda arquivos. Por isso fotos, logos e mo
 
 **Tipo de acesso: o store precisa ser privado.** O código grava e lê com `access: "private"`. Um store público não serve.
 
-- Nenhum endereço do Blob chega ao navegador. Quem entrega os arquivos é a rota `/arquivos/...`: ela confere se o arquivo está publicado ou se quem pede é admin do restaurante, lê o Blob com o token do servidor e repassa o conteúdo em fluxo.
-- A política de segurança (CSP) só libera `https://vercel.com/api/blob`, que é por onde o painel envia os arquivos.
+- Quem entrega os arquivos é a rota `/arquivos/...`. Ela confere se o arquivo está publicado ou se quem pede é admin do restaurante e lê o Blob com o token do servidor. Até 4 MB, repassa o conteúdo em fluxo; acima disso, redireciona para uma URL assinada (veja "Leitura" abaixo). O token do Blob nunca chega ao navegador.
+- A política de segurança (CSP) libera `https://vercel.com/api/blob`, por onde o painel envia os arquivos, e `https://*.private.blob.vercel-storage.com` (em `connect-src` e `img-src`), de onde vêm os arquivos acima de 4 MB.
 
 ### Como funciona o envio direto
 
@@ -35,9 +35,16 @@ As funções da Vercel aceitam no máximo 4,5 MB por requisição, e um modelo 3
    - Ao salvar o cadastro, a ação do painel baixa o temporário e confere de novo tipo, tamanho e conteúdo (a mesma validação do envio pelo servidor).
    - Grava a versão definitiva com `src/server/armazenamento/blob.ts`, com chave `<restauranteId>/<produtoId>/<sha256>.<ext>`.
    - Apaga o temporário. O que sobrar some sozinho em **1 dia** (TTL do envio).
-4. **Leitura:** fotos, logos, GLB e USDZ passam pela rota `/arquivos/...`. Ela entrega o arquivo em fluxo, sem carregá-lo inteiro na memória da função, com `Content-Length` e cache longo para arquivos publicados.
+4. **Leitura:** fotos, logos, GLB e USDZ passam pela rota `/arquivos/...` (`src/server/armazenamento/blob.ts`, função `entregar`):
+   - **Até 4 MB:** entrega em fluxo, sem carregar o arquivo inteiro na memória da função, com `Content-Length` e cache longo para arquivos publicados.
+   - **Acima de 4 MB:** a Vercel limita a resposta de uma função a 4,5 MB, e um modelo pode ter até 15 MB. Depois da mesma conferência de acesso, a rota responde **307** para uma URL assinada do Blob privado (`issueSignedToken` + `presignUrl`). A URL só permite ler aquele arquivo, vale 5 minutos e fica em cache por 1 minuto.
 
-> **A confirmar em produção:** a Vercel limita a resposta de uma função a 4,5 MB. Um GLB maior que isso (o limite de envio é 15 MB) entregue em fluxo pela rota pode esbarrar nesse limite. Depois do deploy, abra no celular um prato com um GLB acima de 4,5 MB e confira se o 3D carrega. Se não carregar, a entrega dos modelos grandes precisa de outro caminho, por exemplo uma URL assinada de curta duração.
+> **A confirmar em produção** (não há store para testar aqui): depois do deploy, abra no celular um prato com um GLB acima de 4 MB e confira:
+> 1. O 3D carrega, e o DevTools mostra `/arquivos/...` com 307 seguido do arquivo em `<store>.private.blob.vercel-storage.com`, sem erro de CSP nem de CORS.
+> 2. O AR abre no Android (Scene Viewer) e no iPhone (Quick Look com USDZ acima de 4 MB).
+> 3. Uma prévia do painel acima de 4 MB também abre.
+>
+> Se o Blob recusar o `fetch` de outra origem (CORS), anote o erro e avise quem mantém o código.
 
 ## 3. Variáveis de ambiente
 
@@ -91,7 +98,7 @@ Os comandos abaixo rodam **no seu computador**, apontando para o banco de produ�
 | O site novo não aparece | Em **Settings → Git**, confira que a **Production Branch** é `main` e que o último commit da `main` gerou um deploy. |
 | Painel: *"Envio direto indisponível"* ou foto/modelo não sobe | Falta `BLOB_READ_WRITE_TOKEN` (ou o deploy é anterior a ela). Ligue o Blob ao projeto e faça **Redeploy**. |
 | Envio falha com erro de acesso do Blob, ou fotos e modelos dão 404 | O store tem de ser **privado** (seção 2). Se foi criado público, crie um privado, ligue-o ao projeto (o `BLOB_READ_WRITE_TOKEN` muda) e faça **Redeploy**. |
-| Foto aparece, mas o 3D de um prato grande não carrega | Pode ser o limite de 4,5 MB de resposta das funções (seção 2, "A confirmar em produção"). Confira o tamanho do GLB e avise quem mantém o código. |
+| Foto aparece, mas o 3D de um prato grande não carrega | Acima de 4 MB o arquivo vem por URL assinada do Blob (seção 2, "A confirmar em produção"). No DevTools, procure erro de CSP ou CORS no endereço `*.private.blob.vercel-storage.com` e avise quem mantém o código. |
 | *"Envie o arquivo de novo: o envio anterior não foi encontrado…"* | O temporário expirou (mais de 1 dia) ou veio de outro restaurante. Envie o arquivo de novo e salve. |
 | Ninguém consegue entrar (*"Limite de tentativas atingido"*) | Falta `LOGIN_IP_HEADER=x-real-ip`. Configure, faça **Redeploy** e espere 15 minutos para o bloqueio vencer. |
 | QR das mesas com o endereço errado | Ajuste `NEXT_PUBLIC_SITE_URL` e faça **Redeploy** (ela entra no build). |
