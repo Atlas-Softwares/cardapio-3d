@@ -204,6 +204,38 @@ Implantado em `feat/mesa-garcom` e protegido em `fix/chamados-abuso` (Claude REF
   - Se os chamados falsos virarem problema: emitir token com validade (por dia ou por turno, exibido num QR de mesa dinâmico), ou guardar um segredo por restaurante para girar sem afetar os outros.
   - Opcional: mover os contadores públicos para uma tabela ou cache próprios (ex.: Redis/Upstash), separados do login.
 
+## 15. 🟡 Diagnóstico público em `/api/saude`
+
+Implantado em `feat/saude` (Claude Code #2) e limitado em `fix/saude-limite` (Claude REFORÇO, `develop`). Arquivos: `src/app/api/saude/route.ts`, `src/features/saude/services/verificacoes.ts` e `src/server/auth/limite-saude.ts`.
+
+- **Como está:**
+  - `GET /api/saude` é anônimo e nunca fica em cache. Serve para conferir o deploy com um `curl`.
+  - A resposta não traz segredos, a URL do banco nem dados de restaurantes. Erros vão só para o log, com a URL do banco escondida.
+- **O que expõe a qualquer pessoa:**
+  - **Versão:** os 7 primeiros caracteres do commit publicado (`VERCEL_GIT_COMMIT_SHA`). Quem tiver acesso ao repositório sabe exatamente qual código está no ar.
+  - **Migrations:** o nome da última migration aplicada e da última do código (ex.: `0009_idiomas`). Revela nomes de funcionalidades e se o banco está atrasado em relação ao código.
+  - **Variáveis:** sim/não de `CARDAPIO_SEGREDO_QR` e `NEXT_PUBLIC_SITE_URL`. Sem o segredo, um atacante sabe que os chamados de mesa estão desligados.
+  - **Estado:** 503 quando o banco falha e `armazenamento.situacao` do Blob. Um atacante vê quando o site está vulnerável a falhas, mas isso já fica visível nas outras páginas.
+- **Custo por chamada:**
+  - Uma conexão ao banco. Na primeira chamada de cada instância, as migrations são aplicadas, como no resto do site. Depois, uma consulta à tabela de migrations.
+  - Com o Blob configurado, um `head` numa chave aleatória: é uma operação **cobrada na cota da Vercel**.
+  - No Neon, cada chamada acorda o banco se ele estiver suspenso, o que gasta horas de computação.
+- ✅ **Limitado em `fix/saude-limite`:**
+  - **10 chamadas por minuto por IP** (`LOGIN_IP_HEADER`, IP só como HMAC com sal diário) e **30 por minuto no total**, janela fixa de 1 minuto no `tentativas_login`.
+  - Acima disso, **429** com `Retry-After` e corpo `{"ok":false}`, **sem** rodar as verificações (nem a consulta de migrations nem o `head` no Blob).
+  - O contador em si ainda usa o banco (uma limpeza em lote e um upsert por chamada).
+  - **Banco fora ou lento:** o contador tem prazo de 2 s. Depois disso, vale um contador **em memória da instância** com os mesmos limites (DECISÃO), para o diagnóstico continuar respondendo e mostrar o banco fora.
+- **Risco que sobra:**
+  - O limite total é compartilhado: um script pode ocupar as 30 chamadas do minuto e deixar o monitor de uptime recebendo 429. Isso não afeta o site, só o diagnóstico.
+  - Com o banco fora, o contador em memória vale **por instância**; várias instâncias somam mais que 30 por minuto.
+  - O total limita o custo a no máximo 30 `head` por minuto (cerca de 1,3 milhão por mês, no pior caso). Confira se isso cabe na cota do plano.
+  - As informações de versão e migrations continuam públicas.
+- **Como testar:** `for i in $(seq 12); do curl -s -o /dev/null -w "%{http_code} " <site>/api/saude; done`. Com `LOGIN_IP_HEADER` configurado, as duas últimas dão 429 com `Retry-After`.
+- **Back-end deve:**
+  - Configurar `LOGIN_IP_HEADER` em produção.
+  - Se a versão e as migrations não puderem ser públicas: exigir um token (ex.: `CARDAPIO_TOKEN_SAUDE` no cabeçalho), ou responder só `{ ok }` sem token e o relatório completo com ele.
+  - Opcional: trocar o `head` por uma verificação mais barata, ou guardar o resultado do Blob por alguns minutos.
+
 ## Itens do front (para a onda de segurança)
 
 - [x] **CSP + HSTS** (`fix/csp` f86a71a): sem origens externas; falta conferir com AR no aparelho.
