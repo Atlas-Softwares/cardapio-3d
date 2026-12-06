@@ -56,7 +56,7 @@ Em **Settings → Environment Variables**, para **Production**:
 | `BLOB_READ_WRITE_TOKEN` | criada pelo Blob | Fotos, logos e modelos 3D. Obrigatória para o painel funcionar. |
 | `NEXT_PUBLIC_SITE_URL` | `https://cardapio-3d-theta.vercel.app` (ou o domínio definitivo) | Endereço que vai no **QR das mesas**. Use o domínio final antes de imprimir os QRs. |
 | `LOGIN_IP_HEADER` | `x-real-ip` | Cabeçalho que a Vercel preenche com o IP real do visitante. Sem ele, todos os logins dividem o mesmo contador por IP (30 tentativas a cada 15 minutos) e o painel pode travar para todo mundo. Também separa por cliente os limites de chamados de mesa (6 por minuto) e de eventos das estatísticas (60 por minuto); sem ele, valem só os limites do restaurante (30 chamados e 600 eventos por minuto). |
-| `CARDAPIO_SEGREDO_QR` | 32+ caracteres aleatórios (`node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`) | Assina o link de cada mesa no QR (`?mesa=N&t=...`). Sem ele, em produção, o botão **Chamar garçom** não aparece e `/painel/qr-mesas` avisa. Trocar o segredo invalida os QRs já impressos. |
+| `CARDAPIO_SEGREDO_QR` | 32+ caracteres aleatórios (`node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`) | Assina o link de cada mesa no QR (`?mesa=N&t=...`). Sem ele, em produção, o botão **Chamar garçom** não aparece e `/painel/qr-mesas` avisa. Trocar o segredo invalida os QRs já impressos de **todos** os restaurantes. Para trocar só os de um restaurante (cartão fotografado ou perdido), use **Gerar novos QRs** em `/painel/qr-mesas`. |
 
 **Depois de criar ou mudar uma variável, faça um novo deploy** (**Deployments → ⋯ → Redeploy**): as variáveis só valem para deploys novos. As que começam com `NEXT_PUBLIC_` entram no build.
 
@@ -143,7 +143,7 @@ Cada chamada abre o banco e faz uma consulta ao Blob, que conta na cota da Verce
 | *"Envie o arquivo de novo: o envio anterior não foi encontrado…"* | O temporário expirou (mais de 1 dia) ou veio de outro restaurante. Envie o arquivo de novo e salve. |
 | Ninguém consegue entrar (*"Limite de tentativas atingido"*) | Falta `LOGIN_IP_HEADER=x-real-ip`. Configure, faça **Redeploy** e espere 15 minutos para o bloqueio vencer. |
 | QR das mesas com o endereço errado | Ajuste `NEXT_PUBLIC_SITE_URL` e faça **Redeploy** (ela entra no build). |
-| QR da mesa não mostra *Chamar garçom* | Falta `CARDAPIO_SEGREDO_QR`, o segredo mudou ou o QR foi impresso antes da assinatura: configure, faça **Redeploy** e imprima os cartões de novo em `/painel/qr-mesas`. |
+| QR da mesa não mostra *Chamar garçom* | Falta `CARDAPIO_SEGREDO_QR`, o segredo mudou, alguém usou **Gerar novos QRs** ou o cartão foi impresso antes da versão atual dos QRs: configure, faça **Redeploy** se preciso e imprima os cartões de novo em `/painel/qr-mesas`. |
 | Página de um restaurante dá 404 | O restaurante não está publicado. Publique em `/plataforma`. |
 
 Ainda deu errado? Para voltar à versão anterior, use **Deployments → o deploy anterior → ⋯ → Promote to Production** e depois investigue com calma.
