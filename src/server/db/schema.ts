@@ -123,6 +123,13 @@ export const produtos = pgTable("produtos", {
   larguraCm: doublePrecision("largura_cm"),
   profundidadeCm: doublePrecision("profundidade_cm"),
   alturaCm: doublePrecision("altura_cm"),
+  /**
+   * Dia (horário de Brasília) em que o prato foi marcado como esgotado.
+   * Guarda a data, não um booleano: no dia seguinte o prato volta sozinho.
+   */
+  esgotadoEm: date("esgotado_em", { mode: "string" }),
+  /** Aparece na seção "Destaques" do topo do cardápio (até 3 por restaurante, conferido no servidor). */
+  destaque: boolean().default(false).notNull(),
 }, (t) => [
   unique().on(t.restauranteId, t.slug),
   unique().on(t.restauranteId, t.id),

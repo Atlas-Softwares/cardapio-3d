@@ -15,8 +15,13 @@ export type PedidoConfirmacao = {
   titulo: string;
   /** Consequência em linguagem simples. */
   texto: string;
-  /** Rótulo do botão vermelho, ex.: "Excluir prato". */
+  /** Rótulo do botão de confirmar, ex.: "Excluir prato". */
   confirmar: string;
+  /**
+   * "perigo" (padrão): botão vermelho com lixeira, para excluir.
+   * "neutro": botão principal do painel, para ações que se desfazem (esgotado, destaque).
+   */
+  tom?: "perigo" | "neutro";
 };
 
 /**

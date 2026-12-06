@@ -1,7 +1,7 @@
 "use client";
 
 // Diálogo de confirmação de exclusão (Figma 11:437): título, consequência, "Cancelar"
-// (foco inicial, a escolha segura) e o botão vermelho de excluir.
+// (foco inicial, a escolha segura) e o botão vermelho de excluir (ou o principal, no tom "neutro").
 import { Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -80,8 +80,9 @@ export function DialogoConfirmacao({ pedido, responder }: DialogoConfirmacaoProp
             <button ref={cancelar} type="button" className={classesPainel.secundario} onClick={() => responder(false)}>
               Cancelar
             </button>
-            <button type="button" className={classesPainel.perigo} onClick={() => responder(true)}>
-              <Trash2 aria-hidden="true" className="size-5" />
+            <button type="button" className={ultimoPedido.tom === "neutro" ? classesPainel.botao : classesPainel.perigo}
+              onClick={() => responder(true)}>
+              {ultimoPedido.tom !== "neutro" && <Trash2 aria-hidden="true" className="size-5" />}
               {ultimoPedido.confirmar}
             </button>
           </div>

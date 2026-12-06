@@ -4,10 +4,11 @@
 // categorias) presa no topo, as seções com os cards e o estado vazio da busca.
 // Tudo no navegador, sem rede. Figma: telas "1 · Cardápio" e "8 · Busca sem resultado".
 import { Search, X } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef, type MouseEvent } from "react";
 import { DIETAS, ROTULO_DIETA } from "../models/alimentacao";
 
-import type { SecaoCardapioViewModel } from "../view-models/cardapio-view-model";
+import { aplicarDisponibilidade, type CardProdutoViewModel, type SecaoCardapioViewModel } from "../view-models/cardapio-view-model";
+import { useHojeNoBrasil } from "../view-models/use-hoje-no-brasil";
 import { useCategoriaAtiva } from "../view-models/use-categoria-ativa";
 import { registrarAberturaDoProduto } from "../view-models/foco-navegacao";
 import { useFiltroCardapio } from "../view-models/use-filtro-cardapio";
@@ -39,7 +40,11 @@ type CardapioInterativoProps = {
 
 /** Busca, chips (filtro e categorias), seções filtradas e o estado vazio. */
 export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterativoProps) {
-  const { busca, setBusca, so3d, alternarSo3d, dietas, alternarDieta, limpar, secoes, total, filtrando } = useFiltroCardapio(secoesOriginais);
+  const hoje = useHojeNoBrasil();
+  const doDia = useMemo(() => aplicarDisponibilidade(secoesOriginais, hoje), [secoesOriginais, hoje]);
+  const { busca, setBusca, so3d, alternarSo3d, dietas, alternarDieta, limpar, secoes, total, filtrando } = useFiltroCardapio(doDia.secoes);
+  // DECISÃO: com busca ou filtro ligados, a seção Destaques some e só ficam os resultados por categoria.
+  const destaques = filtrando ? [] : doDia.destaques;
   const ativa = useCategoriaAtiva(secoes.map((secao) => secao.ancora));
   // Volta o foco ao campo depois de limpar, para o cliente continuar digitando.
   const campoRef = useRef<HTMLInputElement>(null);
@@ -77,6 +82,17 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
   function verTudo() {
     limpar();
     campoRef.current?.focus();
+  }
+
+  /**
+   * Guarda posição e foco do card antes de abrir o prato.
+   * DECISÃO: aberto pela seção Destaques, a volta leva ao card do prato na categoria dele
+   * (a âncora do produto é única na página).
+   */
+  function aoAbrir(produto: CardProdutoViewModel) {
+    return (evento: MouseEvent<HTMLAnchorElement>) => registrarAberturaDoProduto(
+      ancoraDoProduto(produto.href), evento.currentTarget.getBoundingClientRect().top,
+    );
   }
 
   /** Apaga o texto da busca e devolve o foco ao campo. */
@@ -166,6 +182,26 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
         <BuscaSemResultado busca={busca.trim()} comDietas={dietas.length > 0} aoVerTudo={verTudo} />
       ) : (
           <div className="flex flex-col gap-4 px-4 pt-2">
+            {destaques.length > 0 && (
+              <section aria-labelledby="destaques-titulo">
+                <h2 id="destaques-titulo" className="mb-4 text-lg leading-6 font-semibold tracking-[-0.2px]">
+                  Destaques
+                </h2>
+                <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {destaques.map((produto, indice) => (
+                    <li key={produto.id}>
+                      <CardProduto
+                        produto={produto}
+                        href={comFiltroDoCardapio(produto.href, busca, so3d, dietas)}
+                        prioritario={indice < CARDS_PRIORITARIOS}
+                        primeiraFoto={indice === 0}
+                        aoAbrir={aoAbrir(produto)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             {secoes.map((secao, indiceSecao) => (
               <section
                 key={secao.slug}
@@ -186,11 +222,10 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
                       <CardProduto
                         produto={produto}
                         href={comFiltroDoCardapio(produto.href, busca, so3d, dietas)}
-                        prioritario={indiceSecao === 0 && indiceProduto < CARDS_PRIORITARIOS}
-                        primeiraFoto={indiceSecao === 0 && indiceProduto === 0}
-                        aoAbrir={(evento) => registrarAberturaDoProduto(
-                          ancoraDoProduto(produto.href), evento.currentTarget.getBoundingClientRect().top,
-                        )}
+                        // Com Destaques no topo, as fotos prioritárias são as deles.
+                        prioritario={destaques.length === 0 && indiceSecao === 0 && indiceProduto < CARDS_PRIORITARIOS}
+                        primeiraFoto={destaques.length === 0 && indiceSecao === 0 && indiceProduto === 0}
+                        aoAbrir={aoAbrir(produto)}
                       />
                     </li>
                   ))}

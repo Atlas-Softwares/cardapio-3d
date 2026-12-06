@@ -14,6 +14,7 @@ import { BotaoCompartilhar } from "@/features/compartilhar/views/botao-compartil
 import type { FotoProduto } from "../models/produto";
 import { ROTULO_ALERGENO, ROTULO_DIETA } from "../models/alimentacao";
 import type { DetalheProdutoViewModel, ModeloProdutoViewModel } from "../view-models/produto-view-model";
+import { AvisoEsgotado } from "./aviso-esgotado";
 import { TituloProduto } from "./titulo-produto";
 import { CapaEmTransicao, TransicaoCardapio } from "./transicoes-cardapio";
 
@@ -106,6 +107,7 @@ export function ProdutoView({ produto, compartilhamento }: ProdutoViewProps) {
       <div className="flex flex-col gap-2">
         <TituloProduto>{produto.nome}</TituloProduto>
         <p className="text-lg font-bold">{produto.preco}</p>
+        <AvisoEsgotado esgotadoEm={produto.esgotadoEm} />
         <p className="leading-relaxed text-marca-texto-suave">{produto.descricao}</p>
         {/* Logo abaixo do texto: quem quer mandar o prato a alguém decide depois de ler. */}
         {compartilhamento && <div className="pt-1"><BotaoCompartilhar dados={compartilhamento} /></div>}

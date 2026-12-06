@@ -5,6 +5,8 @@ import type { DimensoesFisicas } from "@/shared/types/modelo-3d";
 
 /** Produto no painel, incluindo as medidas que existem independentemente do modelo. */
 export type ProdutoPainel = Produto & {
+  /** Esgotado no dia de hoje (Brasília), calculado no servidor ao ler o painel. */
+  esgotadoHoje?: boolean;
   /** Ausente quando o produto original ainda não tem medidas cadastradas. */
   dimensoes?: DimensoesFisicas;
 };
@@ -75,4 +77,6 @@ export type EdicaoPainel<A = File> =
   | { tipo: "excluir-categoria"; id: string }
   | { tipo: "ordenar-categoria"; id: string; sentido: -1 | 1 }
   | { tipo: "produto"; id?: string; valor: Omit<ProdutoPainel, "id" | "modelo">; foto?: A; modelo?: EdicaoModeloPainel<A> }
-  | { tipo: "excluir-produto"; id: string };
+  | { tipo: "excluir-produto"; id: string }
+  | { tipo: "esgotado"; id: string; esgotado: boolean }
+  | { tipo: "destaque"; id: string; destaque: boolean };
