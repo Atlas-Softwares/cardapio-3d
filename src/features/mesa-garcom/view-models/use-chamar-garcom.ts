@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { INTERVALO_CHAMADO_MS, type MotivoChamado } from "../models/chamados";
+import { INTERVALO_CHAMADO_MS, type AvisoChamado, type ErroChamado, type MotivoChamado } from "../models/chamados";
 import { enviarChamado } from "../services/acoes-chamados";
 
-/** Controla o envio e a trava do botão de atendimento da mesa (token = assinatura do QR da mesa). */
+/**
+ * Controla o envio e a trava do botão de atendimento da mesa (token = assinatura do QR da mesa).
+ * Aviso e erro saem como chaves: a tela mostra o texto no idioma do cardápio.
+ */
 export function useChamarGarcom(slug: string, mesa: number, token: string) {
   const [segundos, setSegundos] = useState(0);
   const [pendente, setPendente] = useState(false);
-  const [mensagem, setMensagem] = useState("");
-  const [erro, setErro] = useState("");
+  const [mensagem, setMensagem] = useState<AvisoChamado | null>(null);
+  const [erro, setErro] = useState<ErroChamado | null>(null);
   const [indisponivel, setIndisponivel] = useState(false);
   const [liberarEm, setLiberarEm] = useState(0);
   const enviando = useRef(false);
@@ -29,13 +32,13 @@ export function useChamarGarcom(slug: string, mesa: number, token: string) {
     if (enviando.current || segundos || indisponivel) return false;
     enviando.current = true;
     setPendente(true);
-    setMensagem("");
-    setErro("");
+    setMensagem(null);
+    setErro(null);
     try {
       const retorno = await enviarChamado(slug, mesa, motivo, token);
       if (retorno.tipo === "indisponivel") {
         setIndisponivel(true);
-        setErro("Os chamados estão indisponíveis para esta mesa.");
+        setErro("indisponivel");
         return true;
       }
       const espera = retorno.tipo === "enviado" ? INTERVALO_CHAMADO_MS : retorno.espera;
@@ -43,12 +46,10 @@ export function useChamarGarcom(slug: string, mesa: number, token: string) {
         setLiberarEm(Date.now() + espera);
         setSegundos(Math.ceil(espera / 1000));
       }
-      if (retorno.tipo === "enviado") setMensagem("A equipe foi avisada.");
-      else if (retorno.tipo === "aberto") setMensagem("A equipe já tem esse pedido.");
-      else setMensagem("Aguarde antes de fazer outro chamado.");
+      setMensagem(retorno.tipo);
       return true;
     } catch {
-      setErro("Não foi possível enviar. Tente novamente.");
+      setErro("falhou");
       return false;
     } finally {
       enviando.current = false;

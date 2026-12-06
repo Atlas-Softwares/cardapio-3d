@@ -5,9 +5,10 @@
 // Tudo no navegador, sem rede. Figma: telas "1 · Cardápio" e "8 · Busca sem resultado".
 import { Search, X } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, type MouseEvent } from "react";
-import { DIETAS, ROTULO_DIETA } from "../models/alimentacao";
+import { useIdioma } from "@/features/idiomas/view-models/contexto-idioma";
+import { DIETAS } from "../models/alimentacao";
 
-import { aplicarDisponibilidade, type CardProdutoViewModel, type SecaoCardapioViewModel } from "../view-models/cardapio-view-model";
+import { aplicarDisponibilidade, traduzirSecoes, type CardProdutoViewModel, type SecaoCardapioViewModel } from "../view-models/cardapio-view-model";
 import { useHojeNoBrasil } from "../view-models/use-hoje-no-brasil";
 import { useCategoriaAtiva } from "../view-models/use-categoria-ativa";
 import { registrarAberturaDoProduto } from "../view-models/foco-navegacao";
@@ -40,8 +41,10 @@ type CardapioInterativoProps = {
 
 /** Busca, chips (filtro e categorias), seções filtradas e o estado vazio. */
 export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterativoProps) {
+  const { idioma, t } = useIdioma();
   const hoje = useHojeNoBrasil();
-  const doDia = useMemo(() => aplicarDisponibilidade(secoesOriginais, hoje), [secoesOriginais, hoje]);
+  // Nomes no idioma escolhido antes do filtro e dos Destaques: a busca compara com o que o cliente lê.
+  const doDia = useMemo(() => aplicarDisponibilidade(traduzirSecoes(secoesOriginais, idioma), hoje), [secoesOriginais, idioma, hoje]);
   const { busca, setBusca, so3d, alternarSo3d, dietas, alternarDieta, limpar, secoes, total, filtrando } = useFiltroCardapio(doDia.secoes);
   // DECISÃO: com busca ou filtro ligados, a seção Destaques some e só ficam os resultados por categoria.
   const destaques = filtrando ? [] : doDia.destaques;
@@ -105,7 +108,7 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
     <>
       <div role="search" className="px-4 pt-4">
         <label htmlFor="busca-cardapio" className="sr-only">
-          Buscar prato ou bebida
+          {t.cardapio.buscar}
         </label>
         <div className="relative">
           <Search
@@ -118,7 +121,7 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
             type="search"
             value={busca}
             onChange={(evento) => setBusca(evento.target.value)}
-            placeholder="Buscar prato ou bebida"
+            placeholder={t.cardapio.buscar}
             autoComplete="off"
             enterKeyHint="search"
             // 16 px evita o zoom automático do iPhone. No foco, a borda engrossa na cor
@@ -129,7 +132,7 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
             <button
               type="button"
               onClick={limparBusca}
-              aria-label="Limpar busca"
+              aria-label={t.cardapio.limparBusca}
               className="absolute top-1/2 right-0.5 flex size-toque -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-marca-texto-suave focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-marca-foco"
             >
               <X aria-hidden="true" className="size-5" />
@@ -140,7 +143,7 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
 
       {/* Anuncia o resultado da busca para leitores de tela. */}
       <p aria-live="polite" className="sr-only">
-        {filtrando ? `${total} ${total === 1 ? "produto encontrado" : "produtos encontrados"}` : ""}
+        {filtrando ? t.cardapio.encontrados(total) : ""}
       </p>
 
           {/* Barra presa logo abaixo do cabeçalho (que também fica fixo, com o QR).
@@ -148,17 +151,17 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
           <div data-testid="barra-categorias" className="sticky top-[var(--altura-cabecalho,0px)] z-10 mt-2 bg-marca-fundo">
             <div className="flex gap-2 overflow-x-auto px-4 py-2 [scrollbar-width:none]">
               <button type="button" aria-pressed={so3d} onClick={alternarSo3d} className={CLASSE_CHIP}>
-                Em 3D
+                {t.cardapio.em3d}
               </button>
-              <div role="group" aria-label="Dietas" className="flex shrink-0 gap-2">
+              <div role="group" aria-label={t.cardapio.dietas} className="flex shrink-0 gap-2">
                 {DIETAS.map((dieta) => (
                   <button key={dieta} type="button" aria-pressed={dietas.includes(dieta)}
                     onClick={() => alternarDieta(dieta)} className={CLASSE_CHIP}>
-                    {ROTULO_DIETA[dieta]}
+                    {t.dieta[dieta]}
                   </button>
                 ))}
               </div>
-              {secoes.length > 0 && <nav aria-label="Categorias" className="shrink-0">
+              {secoes.length > 0 && <nav aria-label={t.cardapio.categorias} className="shrink-0">
                 <ul ref={categoriasRef} className="relative flex gap-2">
                   {secoes.map((secao) => (
                     <li key={secao.slug}>
@@ -185,7 +188,7 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
             {destaques.length > 0 && (
               <section aria-labelledby="destaques-titulo">
                 <h2 id="destaques-titulo" className="mb-4 text-lg leading-6 font-semibold tracking-[-0.2px]">
-                  Destaques
+                  {t.cardapio.destaques}
                 </h2>
                 <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   {destaques.map((produto, indice) => (

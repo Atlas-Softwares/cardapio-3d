@@ -1,4 +1,5 @@
 // Dados prontos para a página do cardápio: seções por categoria com os cards.
+import { traduzirCampo, type Idioma, type Traducoes } from "@/features/idiomas/models/idiomas";
 import type { Dieta } from "../models/alimentacao";
 import { ancoraDaCategoria, ordenarCategorias, type Categoria } from "../models/categoria";
 import { estaEsgotado } from "../models/disponibilidade";
@@ -15,6 +16,8 @@ export type CardProdutoViewModel = {
   nome: string;
   /** Descrição curta (o card mostra 1 linha; vazia quando o produto não tem). */
   descricao: string;
+  /** Nome e descrição em inglês e espanhol, aplicados no navegador conforme o idioma. */
+  traducoes?: Traducoes;
   /** Preço já formatado em reais. */
   preco: string;
   /** Foto de capa. */
@@ -43,6 +46,8 @@ export type SecaoCardapioViewModel = {
   slug: string;
   /** Nome da categoria. */
   nome: string;
+  /** Nome da categoria em inglês e espanhol. */
+  traducoes?: Traducoes;
   /** Id do elemento da seção, alvo da âncora. */
   ancora: string;
   /** Produtos da categoria. */
@@ -55,6 +60,7 @@ export function montarCardProduto(restauranteSlug: string, produto: Produto): Ca
     id: produto.id,
     nome: produto.nome,
     descricao: produto.descricao.trim(),
+    traducoes: produto.traducoes,
     preco: formatarPreco(produto.precoCentavos),
     foto: produto.foto,
     href: `/${restauranteSlug}/${produto.slug}`,
@@ -79,6 +85,7 @@ export function montarCardapio(
     .map((categoria) => ({
       slug: categoria.slug,
       nome: categoria.nome,
+      traducoes: categoria.traducoes,
       ancora: ancoraDaCategoria(categoria.slug),
       produtos: produtos
         .filter((p) => p.restauranteSlug === restauranteSlug && p.categoriaSlug === categoria.slug)
@@ -110,6 +117,23 @@ export function aplicarDisponibilidade(secoes: readonly SecaoCardapioViewModel[]
   });
   const destaques = doDia.flatMap((secao) => secao.produtos.filter((p) => p.destaque && !p.esgotado));
   return { secoes: doDia, destaques };
+}
+
+/**
+ * Põe nomes e descrições das seções no idioma escolhido; sem tradução, fica o português.
+ * Roda antes do filtro, para a busca comparar com o nome que o cliente está lendo.
+ */
+export function traduzirSecoes(secoes: readonly SecaoCardapioViewModel[], idioma: Idioma): SecaoCardapioViewModel[] {
+  if (idioma === "pt") return [...secoes];
+  return secoes.map((secao) => ({
+    ...secao,
+    nome: traduzirCampo(secao.nome, secao.traducoes, idioma, "nome"),
+    produtos: secao.produtos.map((produto) => ({
+      ...produto,
+      nome: traduzirCampo(produto.nome, produto.traducoes, idioma, "nome"),
+      descricao: traduzirCampo(produto.descricao, produto.traducoes, idioma, "descricao"),
+    })),
+  }));
 }
 
 /** Critérios de filtro escolhidos pelo cliente na página do cardápio. */

@@ -2,6 +2,8 @@
 
 import { useDeferredValue, useRef, useState, ViewTransition, type FormEvent } from "react";
 import { ordenarCategorias } from "@/features/cardapio/models/categoria";
+import type { Traducoes } from "@/features/idiomas/models/idiomas";
+import { CamposTraducao } from "@/features/idiomas/views/campos-traducao";
 import { DialogoConfirmacao, useConfirmacao } from "../view-models/use-confirmacao";
 import { usePainel } from "../view-models/painel-store";
 import type { EdicaoPainel } from "../models/painel";
@@ -11,6 +13,8 @@ import { classesPainel } from "./classes-painel";
 export function CategoriasView() {
   const { dados, editar, salvando } = usePainel();
   const [nome, setNome] = useState("");
+  const [traducoes, setTraducoes] = useState<Traducoes>({});
+  const habilitados = dados.restaurante.idiomas ?? [];
   const [id, setId] = useState<string>();
   const [mensagem, setMensagem] = useState<{ texto: string; erro: boolean }>();
   const linhas = useDeferredValue(dados.categorias);
@@ -32,9 +36,12 @@ export function CategoriasView() {
   /** Salva a categoria em edição ou cria uma nova. */
   async function salvar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    if (await executar({ tipo: "categoria", nome, id }, "Categoria salva.")) {
+    // Sem idioma ligado, as traduções não são enviadas e as gravadas ficam como estão.
+    const comTraducoes = habilitados.length > 0 ? { traducoes } : {};
+    if (await executar({ tipo: "categoria", nome, id, ...comTraducoes }, "Categoria salva.")) {
       setId(undefined);
       setNome("");
+      setTraducoes({});
     }
   }
 
@@ -50,6 +57,7 @@ export function CategoriasView() {
               <button className={classesPainel.secundario} aria-label={`Editar ${categoria.nome}`}
                 onClick={() => {
                   setNome(categoria.nome);
+                  setTraducoes(categoria.traducoes ?? {});
                   setId(categoria.id);
                   setMensagem(undefined);
                   campoNome.current?.focus();
@@ -70,6 +78,7 @@ export function CategoriasView() {
                   if (id === categoria.id) {
                     setId(undefined);
                     setNome("");
+                    setTraducoes({});
                   }
                 }
               }}>Excluir</button>
@@ -83,11 +92,14 @@ export function CategoriasView() {
         <label className={classesPainel.rotulo}>Nome da categoria<input ref={campoNome} className={classesPainel.campo} autoComplete="off" required maxLength={80} value={nome}
           aria-invalid={erroNome || undefined} aria-describedby={erroNome ? "categoria-erro" : undefined}
           onChange={(evento) => setNome(evento.target.value)} /></label>
+        <CamposTraducao habilitados={habilitados} valor={traducoes} onChange={setTraducoes} prefixo="categoria"
+          limiteNome={80} classes={classesPainel} />
         <div className={classesPainel.acoes}>
           <button className={classesPainel.botao} disabled={salvando}>Salvar categoria</button>
           {id && <button className={classesPainel.secundario} type="button" onClick={() => {
             setId(undefined);
             setNome("");
+            setTraducoes({});
             setMensagem(undefined);
             campoNome.current?.focus();
           }}>Cancelar</button>}

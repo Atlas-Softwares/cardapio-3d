@@ -19,6 +19,8 @@ export const RESTAURANTES_DEMO: readonly Restaurante[] = [
     tema: { primaria: "#14532d", secundaria: "#f59e0b", fundo: "#fafaf9", texto: "#1c1917" },
     // Link de exemplo (placeholder): troque pelo link real de avaliação do restaurante.
     avaliacaoGoogleUrl: "https://search.google.com/local/writereview?placeid=EXEMPLO-DEMONSTRACAO",
+    // DECISÃO (feat/idiomas): só o demo vem com inglês e espanhol ligados, para mostrar o seletor.
+    idiomas: ["en", "es"],
   },
   {
     slug: "bistro-aurora",
@@ -42,9 +44,12 @@ export const RESTAURANTES_DEMO: readonly Restaurante[] = [
 
 /** Categorias de todos os restaurantes de demonstração. */
 export const CATEGORIAS_DEMO: readonly Categoria[] = [
-  { id: "demo-teste", restauranteSlug: "demo", slug: "teste-de-escala", nome: "Teste de escala", ordem: 1 },
-  { id: "demo-entradas", restauranteSlug: "demo", slug: "entradas", nome: "Entradas", ordem: 2 },
-  { id: "demo-bebidas", restauranteSlug: "demo", slug: "bebidas", nome: "Bebidas", ordem: 3 },
+  { id: "demo-teste", restauranteSlug: "demo", slug: "teste-de-escala", nome: "Teste de escala", ordem: 1,
+    traducoes: { en: { nome: "Scale test" }, es: { nome: "Prueba de escala" } } },
+  { id: "demo-entradas", restauranteSlug: "demo", slug: "entradas", nome: "Entradas", ordem: 2,
+    traducoes: { en: { nome: "Starters" }, es: { nome: "Entrantes" } } },
+  { id: "demo-bebidas", restauranteSlug: "demo", slug: "bebidas", nome: "Bebidas", ordem: 3,
+    traducoes: { en: { nome: "Drinks" }, es: { nome: "Bebidas" } } },
   { id: "aurora-pratos", restauranteSlug: "bistro-aurora", slug: "pratos", nome: "Pratos principais", ordem: 1 },
   { id: "aurora-sobremesas", restauranteSlug: "bistro-aurora", slug: "sobremesas", nome: "Sobremesas", ordem: 2 },
   { id: "cantina-teste", restauranteSlug: "cantina-da-praca", slug: "teste-de-escala", nome: "Teste de escala", ordem: 1 },
@@ -56,6 +61,10 @@ export const CATEGORIAS_DEMO: readonly Categoria[] = [
 export const PRODUTOS_DEMO: readonly Produto[] = [
   {
     id: "demo-prato-referencia",
+    traducoes: {
+      en: { nome: "Reference plate — scale test", descricao: "Test item: a 28 cm flat plate, with no food. Use it to compare the augmented reality model with a measured real plate." },
+      es: { nome: "Plato de referencia — prueba de escala", descricao: "Recurso de prueba: plato llano de 28 cm de diámetro, sin comida. Sirve para comparar el modelo en realidad aumentada con un plato real medido." },
+    },
     restauranteSlug: "demo",
     slug: "prato-referencia-28cm",
     categoriaSlug: "teste-de-escala",
@@ -83,6 +92,10 @@ export const PRODUTOS_DEMO: readonly Produto[] = [
   },
   {
     id: "demo-abacate",
+    traducoes: {
+      en: { nome: "Avocado (demo model)", descricao: "Demo 3D model of an avocado, used to show how a food item looks on your table. It is not a real dish from the restaurant." },
+      es: { nome: "Aguacate (modelo de demostración)", descricao: "Modelo 3D de demostración de un aguacate, para mostrar cómo se ve un alimento en tu mesa. No representa un plato real del restaurante." },
+    },
     restauranteSlug: "demo",
     slug: "abacate-demonstrativo",
     dietas: ["vegano", "vegetariano", "sem-gluten", "sem-lactose"],
@@ -109,6 +122,8 @@ export const PRODUTOS_DEMO: readonly Produto[] = [
   },
   {
     id: "demo-pao-de-queijo",
+    // Só o nome traduzido: a descrição em português mostra a regra "sem tradução, fica o original".
+    traducoes: { en: { nome: "Brazilian cheese bread (portion)" }, es: { nome: "Pan de queso (porción)" } },
     restauranteSlug: "demo",
     slug: "pao-de-queijo",
     alergenos: ["leite", "ovo"],
@@ -124,6 +139,10 @@ export const PRODUTOS_DEMO: readonly Produto[] = [
   },
   {
     id: "demo-suco",
+    traducoes: {
+      en: { nome: "Orange juice", descricao: "300 ml glass, freshly squeezed." },
+      es: { nome: "Jugo de naranja", descricao: "Vaso de 300 ml, hecho al momento." },
+    },
     restauranteSlug: "demo",
     slug: "suco-de-laranja",
     categoriaSlug: "bebidas",

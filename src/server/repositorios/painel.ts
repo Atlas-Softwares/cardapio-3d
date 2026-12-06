@@ -19,17 +19,18 @@ import { armazenamento, interpretarChave, type ExtensaoArquivo } from "../armaze
 import { exigirAdminDe } from "../auth/sessao";
 import { obterBanco } from "../db/cliente";
 import { categorias, modelos3d, produtos, restaurantes } from "../db/schema";
+import { validarIdiomasHabilitados, validarTraducoes, type IdiomaExtra } from "../../features/idiomas/models/idiomas";
 import { validarUploadGlb, validarUploadUsdz } from "../modelos/validar-upload";
 
 /** Transação comum aos drivers do painel. */
 type Transacao = Parameters<Parameters<Awaited<ReturnType<typeof obterBanco>>["transaction"]>[0]>[0];
 
 /** Campos editáveis de uma categoria. */
-type CategoriaEditavel = Pick<typeof categorias.$inferInsert, "slug" | "nome" | "ordem" | "publicado">;
+type CategoriaEditavel = Pick<typeof categorias.$inferInsert, "slug" | "nome" | "ordem" | "publicado" | "traducoes">;
 
 /** Campos editáveis de um produto, com medidas opcionais para itens sem modelo. */
 type ProdutoEditavel = Pick<typeof produtos.$inferInsert,
-  "categoriaId" | "slug" | "nome" | "descricao" | "precoCentavos" | "fotoUrl" | "fotoDescricao" | "fotoIlustrativa" | "publicado" | "dietas" | "alergenos"> & {
+  "categoriaId" | "slug" | "nome" | "descricao" | "precoCentavos" | "fotoUrl" | "fotoDescricao" | "fotoIlustrativa" | "publicado" | "dietas" | "alergenos" | "traducoes"> & {
   /** Medidas físicas completas ou null para limpar o cadastro. */
   dimensoes?: DimensoesFisicas | null;
 };
@@ -46,6 +47,8 @@ type IdentidadeEditavel = {
   avaliacaoGoogleUrl: string | null;
   /** Visibilidade do cardápio. */
   publicado: boolean;
+  /** Idiomas extras do cardápio; ausente mantém os atuais. */
+  idiomas?: IdiomaExtra[];
 };
 
 /** Invalida as leituras públicas do restaurante após uma mutação. */
@@ -163,7 +166,11 @@ export async function salvarCategoria(slug: string, entrada: CategoriaEditavel, 
   const { restauranteId } = await exigirAdminDe(slug);
   validarSlug(entrada.slug);
   const nome = validarNomeCategoria(entrada.nome);
-  const valores = { slug: entrada.slug, nome, ordem: entrada.ordem, publicado: entrada.publicado };
+  const valores = {
+    slug: entrada.slug, nome, ordem: entrada.ordem, publicado: entrada.publicado,
+    // Ausente mantém as traduções gravadas; o nome traduzido segue o limite do português.
+    traducoes: entrada.traducoes === undefined ? undefined : validarTraducoes(entrada.traducoes, { nome: 80 }),
+  };
   const banco = await obterBanco();
   const [salva] = id === undefined
     ? await banco.insert(categorias).values({ ...valores, restauranteId }).returning()
@@ -211,6 +218,7 @@ async function gravarProduto(
     fotoIlustrativa: entrada.fotoIlustrativa, publicado: entrada.publicado,
     dietas: validarOpcoesAlimentares(DIETAS, entrada.dietas),
     alergenos: validarOpcoesAlimentares(ALERGENOS, entrada.alergenos),
+    traducoes: entrada.traducoes === undefined ? undefined : validarTraducoes(entrada.traducoes, { nome: 100, descricao: 1000 }),
     larguraCm: medidas === undefined ? undefined : medidas?.larguraCm ?? null,
     profundidadeCm: medidas === undefined ? undefined : medidas?.profundidadeCm ?? null,
     alturaCm: medidas === undefined ? undefined : medidas?.alturaCm ?? null,
@@ -281,6 +289,7 @@ export async function salvarIdentidade(slug: string, entrada: IdentidadeEditavel
       descarte.anteriores.push(atual?.logoUrl);
       await tx.update(restaurantes).set({
         nome, logoUrl, tema, avaliacaoGoogleUrl, publicado: entrada.publicado,
+        idiomas: entrada.idiomas === undefined ? undefined : validarIdiomasHabilitados(entrada.idiomas),
       }).where(eq(restaurantes.id, restauranteId));
     });
   });

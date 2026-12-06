@@ -1,6 +1,7 @@
 // Restaurante e tema white-label. Cada restaurante traz a própria identidade
 // (cores, logo, nome); o código é o mesmo para todos.
 
+import type { IdiomaExtra } from "@/features/idiomas/models/idiomas";
 import { derivarTema, normalizarCor } from "./tema-contraste";
 
 // As funções de cor moram em tema-contraste.ts; reexportadas aqui para quem já as importava.
@@ -32,6 +33,8 @@ export type Restaurante = {
   tema: TemaRestaurante;
   /** Link de avaliação no Google; sem ele o QR Code não aparece. */
   avaliacaoGoogleUrl?: string;
+  /** Idiomas extras ligados no cardápio (inglês, espanhol); ausente ou vazio = só português. */
+  idiomas?: IdiomaExtra[];
 };
 
 /**

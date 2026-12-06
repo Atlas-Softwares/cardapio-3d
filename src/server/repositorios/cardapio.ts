@@ -13,7 +13,7 @@ import { categorias, modelos3d, produtos, restaurantes } from "../db/schema";
 function paraRestaurante(r: typeof restaurantes.$inferSelect): Restaurante {
   return {
     slug: r.slug, nome: r.nome, descricao: r.descricao ?? undefined, logo: r.logoUrl,
-    tema: r.tema, avaliacaoGoogleUrl: r.avaliacaoGoogleUrl ?? undefined,
+    tema: r.tema, avaliacaoGoogleUrl: r.avaliacaoGoogleUrl ?? undefined, idiomas: r.idiomas,
   };
 }
 
@@ -40,7 +40,7 @@ export async function listarCategorias(restauranteSlug: string): Promise<Categor
   "use cache";
   cacheTag(`restaurante:${restauranteSlug}`);
   const linhas = await (await obterBanco()).select({
-    id: categorias.id, slug: categorias.slug, nome: categorias.nome, ordem: categorias.ordem,
+    id: categorias.id, slug: categorias.slug, nome: categorias.nome, ordem: categorias.ordem, traducoes: categorias.traducoes,
   }).from(categorias).innerJoin(restaurantes, eq(restaurantes.id, categorias.restauranteId))
     .where(and(eq(restaurantes.slug, restauranteSlug), eq(restaurantes.publicado, true), eq(categorias.publicado, true)))
     .orderBy(categorias.ordem, categorias.slug);
@@ -69,6 +69,7 @@ async function consultarProdutos(restauranteSlug: string, produtoSlug?: string):
     slug: p.slug,
     nome: p.nome,
     descricao: p.descricao,
+    traducoes: p.traducoes,
     precoCentavos: p.precoCentavos,
     dietas: p.dietas,
     alergenos: p.alergenos,

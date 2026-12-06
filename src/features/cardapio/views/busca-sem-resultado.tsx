@@ -1,5 +1,6 @@
 // Estado vazio da busca (Figma: tela "8 · Busca sem resultado").
 import { Search } from "lucide-react";
+import { useIdioma } from "@/features/idiomas/view-models/contexto-idioma";
 
 /** Props do estado vazio. */
 type BuscaSemResultadoProps = {
@@ -17,9 +18,9 @@ type BuscaSemResultadoProps = {
  * "Nenhum prato em 3D" e a dica não fala de escrita.
  */
 export function BuscaSemResultado({ busca, comDietas = false, aoVerTudo }: BuscaSemResultadoProps) {
-  const titulo = comDietas ? "Nenhum prato para as dietas selecionadas" : busca ? `Nenhum prato com “${busca}”` : "Nenhum prato em 3D";
-  const dica = comDietas ? "Altere os filtros ou veja o cardápio completo."
-    : busca ? "Confira a escrita ou veja o cardápio completo." : "Veja o cardápio completo.";
+  const { t } = useIdioma();
+  const titulo = comDietas ? t.cardapio.nenhumParaDietas : busca ? t.cardapio.nenhumComBusca(busca) : t.cardapio.nenhumEm3d;
+  const dica = comDietas ? t.cardapio.dicaDietas : busca ? t.cardapio.dicaBusca : t.cardapio.dicaCompleto;
   return (
     <div className="flex flex-col items-center gap-3 px-4 pt-12 pb-4 text-center">
       <span aria-hidden="true" className="flex size-16 items-center justify-center rounded-full bg-marca-superficie-2">
@@ -36,7 +37,7 @@ export function BuscaSemResultado({ busca, comDietas = false, aoVerTudo }: Busca
         onClick={aoVerTudo}
         className="inline-flex min-h-toque cursor-pointer items-center justify-center rounded-full border-[1.5px] border-marca-borda-campo bg-marca-superficie px-5 text-base leading-5 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"
       >
-        Ver cardápio completo
+        {t.cardapio.verCompleto}
       </button>
     </div>
   );

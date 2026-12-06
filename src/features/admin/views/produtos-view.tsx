@@ -4,6 +4,8 @@
 // situação de cada prato e o cadastro em etapas (Foto e dados → Medidas do prato →
 // Modelo 3D → Testar no celular), com confirmação antes de excluir.
 import { ArrowLeft, ArrowRight, Ban, Check, Plus, Smartphone, Star, Trash2 } from "lucide-react";
+import type { Traducoes } from "@/features/idiomas/models/idiomas";
+import { CamposTraducao } from "@/features/idiomas/views/campos-traducao";
 import Image from "next/image";
 import { useCallback, useDeferredValue, useEffect, useRef, useState, ViewTransition, type ComponentType, type FormEvent } from "react";
 
@@ -152,6 +154,9 @@ function IndicadorEtapas({ atual, testado, irPara }: PropsIndicadorEtapas) {
 /** Exibe e edita um produto em etapas, mantendo o rascunho do modelo 3D junto ao formulário. */
 function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3D, TesteModelo3D, etapaInicial = 0, aviso, rascunho }: PropsFormulario) {
   const { dados, editar, carregarImagem, salvando } = usePainel();
+  // Traduções do nome e da descrição; as de idiomas desligados ficam guardadas como estão.
+  const [traducoes, setTraducoes] = useState<Traducoes>(produto?.traducoes ?? {});
+  const habilitados = dados.restaurante.idiomas ?? [];
   const [nome, setNome] = useState(produto?.nome ?? "");
   const [dimensoes, setDimensoes] = useState(produto?.dimensoes ?? medidasVazias);
   const [foto, setFoto] = useState(produto?.foto);
@@ -271,6 +276,8 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
         descricao: String(campos.get("descricao")),
         dietas: opcoesAlimentares(DIETAS, campos.getAll("dietas")),
         alergenos: opcoesAlimentares(ALERGENOS, campos.getAll("alergenos")),
+        // Sem idioma ligado, nada é enviado e as traduções gravadas ficam como estão.
+        ...(habilitados.length > 0 ? { traducoes } : {}),
         precoCentavos,
         categoriaSlug: String(campos.get("categoria")),
         dimensoes,
@@ -279,7 +286,7 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
     });
     if (falha) {
       setErro(falha);
-      if (/^(Informe nome e descrição|Já existe um cadastro|Preço inválido|Selecione (?:uma categoria|uma foto|dietas|apenas as opções)|Categoria não encontrada)/.test(falha)) setEtapa(0);
+      if (/^(Informe nome e descrição|Já existe um cadastro|Preço inválido|Selecione (?:uma categoria|uma foto|dietas|apenas as opções)|Categoria não encontrada|A tradução|Traduções)/.test(falha)) setEtapa(0);
       else if (/^(Informe as três medidas|Cadastre as medidas)/.test(falha)) setEtapa(1);
     }
     else salvo(testar ? produtoSlug : undefined);
@@ -311,6 +318,8 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
             <textarea className={classesPainel.campo} required name="descricao" rows={3} maxLength={1000} defaultValue={produto?.descricao}
               aria-invalid={erroDescricao || undefined} aria-describedby={erroDescricao ? "produto-erro" : undefined} />
           </label>
+          <CamposTraducao habilitados={habilitados} valor={traducoes} onChange={setTraducoes} prefixo="produto"
+            limiteNome={100} limiteDescricao={1000} classes={classesPainel} />
           {/* DECISÃO: declarações do produto ficam em Foto e dados, junto da descrição. */}
           <div className="grid gap-3 min-[38rem]:grid-cols-2">
             <fieldset className="min-w-0 rounded-controle border border-marca-borda px-3 pb-2">
