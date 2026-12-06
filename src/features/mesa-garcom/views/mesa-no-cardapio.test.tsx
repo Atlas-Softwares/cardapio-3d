@@ -20,6 +20,9 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+/** Token do QR impresso (o servidor confere; aqui as ações são simuladas). */
+const TOKEN = "AbCdEfGhIjKlMnOpQrSt_-";
+
 /** Abre a folha e escolhe uma opção. */
 async function chamar(opcao: "Chamar o garçom" | "Pedir a conta") {
   fireEvent.click(await screen.findByRole("button", { name: "Chamar garçom" }));
@@ -34,20 +37,47 @@ describe("MesaNoCardapio", () => {
     expect(acoes.consultarMesa).not.toHaveBeenCalled();
   });
 
-  it("com ?mesa válida, guarda na aba e mostra a mesa e o botão", async () => {
-    setUrl("/demo", "mesa=7");
+  it("com ?mesa e ?t do QR, guarda os dois na aba e mostra a mesa e o botão", async () => {
+    setUrl("/demo", `mesa=7&t=${TOKEN}`);
     render(<MesaNoCardapio slug="demo" />);
     expect(await screen.findByText("Mesa 7")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Chamar garçom" })).toHaveAttribute("aria-haspopup", "dialog");
-    expect(sessionStorage.getItem("cardapio:mesa:demo")).toBe("7");
-    expect(acoes.consultarMesa).toHaveBeenCalledWith("demo", 7);
+    expect(JSON.parse(sessionStorage.getItem("cardapio:mesa:demo")!)).toEqual({ mesa: 7, token: TOKEN });
+    expect(acoes.consultarMesa).toHaveBeenCalledWith("demo", 7, TOKEN);
   });
 
-  it("sem parâmetro, recupera a mesa guardada na aba para o mesmo restaurante", async () => {
-    sessionStorage.setItem("cardapio:mesa:demo", "3");
+  it("sem parâmetro, recupera a mesa e o token guardados na aba para o mesmo restaurante", async () => {
+    sessionStorage.setItem("cardapio:mesa:demo", JSON.stringify({ mesa: 3, token: TOKEN }));
     setUrl("/demo/prato");
     render(<MesaNoCardapio slug="demo" />);
     expect(await screen.findByText("Mesa 3")).toBeInTheDocument();
+    expect(acoes.consultarMesa).toHaveBeenCalledWith("demo", 3, TOKEN);
+  });
+
+  it("link antigo (sem t) e mesa guardada no formato antigo seguem sem token para o servidor recusar", async () => {
+    acoes.consultarMesa.mockResolvedValue(false);
+    setUrl("/demo", "mesa=4");
+    const { unmount } = render(<MesaNoCardapio slug="demo" />);
+    expect(await screen.findByText("Mesa 4")).toBeInTheDocument();
+    expect(acoes.consultarMesa).toHaveBeenLastCalledWith("demo", 4, "");
+    expect(screen.queryByRole("button", { name: /garçom/ })).not.toBeInTheDocument();
+    unmount();
+    for (const guardado of ["3", JSON.stringify({ mesa: 3, token: 9 })]) {
+      sessionStorage.setItem("cardapio:mesa:demo", guardado);
+      setUrl("/demo/prato");
+      const tela = render(<MesaNoCardapio slug="demo" />);
+      expect(await screen.findByText("Mesa 3")).toBeInTheDocument();
+      expect(acoes.consultarMesa).toHaveBeenLastCalledWith("demo", 3, "");
+      tela.unmount();
+    }
+    // Valor corrompido ou mesa inválida guardada: nenhuma mesa.
+    for (const guardado of ["{quebrado", JSON.stringify({ mesa: 0, token: TOKEN })]) {
+      sessionStorage.setItem("cardapio:mesa:demo", guardado);
+      const { container, unmount: desmontar } = render(<MesaNoCardapio slug="demo" />);
+      expect(container).toBeEmptyDOMElement();
+      desmontar();
+    }
+    expect(acoes.consultarMesa).toHaveBeenCalledTimes(3);
   });
 
   it("mesa inválida na URL apaga a guardada e não mostra nada", async () => {
@@ -60,7 +90,7 @@ describe("MesaNoCardapio", () => {
 
   it("com a função desligada, mostra só a mesa, sem o botão", async () => {
     acoes.consultarMesa.mockResolvedValue(false);
-    setUrl("/demo", "mesa=2");
+    setUrl("/demo", `mesa=2&t=${TOKEN}`);
     render(<MesaNoCardapio slug="demo" />);
     expect(await screen.findByText("Mesa 2")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /garçom/ })).not.toBeInTheDocument();
@@ -68,11 +98,11 @@ describe("MesaNoCardapio", () => {
 
   it("envia o chamado, confirma e trava o botão por 60 s", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    setUrl("/demo", "mesa=5");
+    setUrl("/demo", `mesa=5&t=${TOKEN}`);
     render(<MesaNoCardapio slug="demo" />);
     await chamar("Chamar o garçom");
     expect(await screen.findByText("A equipe foi avisada.")).toBeInTheDocument();
-    expect(acoes.enviarChamado).toHaveBeenCalledWith("demo", 5, "garcom");
+    expect(acoes.enviarChamado).toHaveBeenCalledWith("demo", 5, "garcom", TOKEN);
     const travado = screen.getByRole("button", { name: /Aguarde 60s para chamar o garçom/ });
     expect(travado).toHaveAttribute("aria-disabled", "true");
     // Travado, o toque não abre a folha.
@@ -83,7 +113,7 @@ describe("MesaNoCardapio", () => {
   });
 
   it("pedido repetido ou cedo demais usa a espera do servidor", async () => {
-    setUrl("/demo", "mesa=5");
+    setUrl("/demo", `mesa=5&t=${TOKEN}`);
     acoes.enviarChamado.mockResolvedValueOnce({ tipo: "aberto", espera: 30_000 });
     render(<MesaNoCardapio slug="demo" />);
     await chamar("Pedir a conta");
@@ -92,7 +122,7 @@ describe("MesaNoCardapio", () => {
   });
 
   it("aguarde do servidor avisa para esperar", async () => {
-    setUrl("/demo", "mesa=5");
+    setUrl("/demo", `mesa=5&t=${TOKEN}`);
     acoes.enviarChamado.mockResolvedValueOnce({ tipo: "aguarde", espera: 10_000 });
     render(<MesaNoCardapio slug="demo" />);
     await chamar("Chamar o garçom");
@@ -100,7 +130,7 @@ describe("MesaNoCardapio", () => {
   });
 
   it("restaurante que desligou a função avisa e bloqueia o botão", async () => {
-    setUrl("/demo", "mesa=5");
+    setUrl("/demo", `mesa=5&t=${TOKEN}`);
     acoes.enviarChamado.mockResolvedValueOnce({ tipo: "indisponivel" });
     render(<MesaNoCardapio slug="demo" />);
     await chamar("Chamar o garçom");
@@ -109,7 +139,7 @@ describe("MesaNoCardapio", () => {
   });
 
   it("falha de rede mantém a folha aberta com o erro e permite tentar de novo", async () => {
-    setUrl("/demo", "mesa=5");
+    setUrl("/demo", `mesa=5&t=${TOKEN}`);
     acoes.enviarChamado.mockRejectedValueOnce(new Error("rede"));
     render(<MesaNoCardapio slug="demo" />);
     await chamar("Chamar o garçom");
@@ -120,7 +150,7 @@ describe("MesaNoCardapio", () => {
   });
 
   it("Fechar e Esc fecham a folha e devolvem o foco ao botão", async () => {
-    setUrl("/demo", "mesa=5");
+    setUrl("/demo", `mesa=5&t=${TOKEN}`);
     render(<MesaNoCardapio slug="demo" />);
     const botao = await screen.findByRole("button", { name: "Chamar garçom" });
     fireEvent.click(botao);

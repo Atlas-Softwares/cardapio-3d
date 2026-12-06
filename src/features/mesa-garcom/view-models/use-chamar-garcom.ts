@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { INTERVALO_CHAMADO_MS, type MotivoChamado } from "../models/chamados";
 import { enviarChamado } from "../services/acoes-chamados";
 
-/** Controla o envio e a trava do botão de atendimento da mesa. */
-export function useChamarGarcom(slug: string, mesa: number) {
+/** Controla o envio e a trava do botão de atendimento da mesa (token = assinatura do QR da mesa). */
+export function useChamarGarcom(slug: string, mesa: number, token: string) {
   const [segundos, setSegundos] = useState(0);
   const [pendente, setPendente] = useState(false);
   const [mensagem, setMensagem] = useState("");
@@ -32,7 +32,7 @@ export function useChamarGarcom(slug: string, mesa: number) {
     setMensagem("");
     setErro("");
     try {
-      const retorno = await enviarChamado(slug, mesa, motivo);
+      const retorno = await enviarChamado(slug, mesa, motivo, token);
       if (retorno.tipo === "indisponivel") {
         setIndisponivel(true);
         setErro("Os chamados estão indisponíveis para esta mesa.");
