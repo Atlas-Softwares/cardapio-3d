@@ -48,7 +48,7 @@ Em **Settings → Environment Variables**, para **Production**:
 | `DATABASE_URL` | criada pelo Neon | Banco. Obrigatória. |
 | `BLOB_READ_WRITE_TOKEN` | criada pelo Blob | Fotos, logos e modelos 3D. Obrigatória para o painel funcionar. |
 | `NEXT_PUBLIC_SITE_URL` | `https://cardapio-3d-theta.vercel.app` (ou o domínio definitivo) | Endereço que vai no **QR das mesas**. Use o domínio final antes de imprimir os QRs. |
-| `LOGIN_IP_HEADER` | `x-real-ip` | Cabeçalho que a Vercel preenche com o IP real do visitante. Sem ele, todos os logins dividem o mesmo contador por IP (30 tentativas a cada 15 minutos) e o painel pode travar para todo mundo. Também separa o limite de chamados de mesa por cliente (6 por minuto); sem ele, vale só o limite do restaurante (30 por minuto). |
+| `LOGIN_IP_HEADER` | `x-real-ip` | Cabeçalho que a Vercel preenche com o IP real do visitante. Sem ele, todos os logins dividem o mesmo contador por IP (30 tentativas a cada 15 minutos) e o painel pode travar para todo mundo. Também separa por cliente os limites de chamados de mesa (6 por minuto) e de eventos das estatísticas (60 por minuto); sem ele, valem só os limites do restaurante (30 chamados e 600 eventos por minuto). |
 | `CARDAPIO_SEGREDO_QR` | 32+ caracteres aleatórios (`node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`) | Assina o link de cada mesa no QR (`?mesa=N&t=...`). Sem ele, em produção, o botão **Chamar garçom** não aparece e `/painel/qr-mesas` avisa. Trocar o segredo invalida os QRs já impressos. |
 
 **Depois de criar ou mudar uma variável, faça um novo deploy** (**Deployments → ⋯ → Redeploy**): as variáveis só valem para deploys novos. As que começam com `NEXT_PUBLIC_` entram no build.
