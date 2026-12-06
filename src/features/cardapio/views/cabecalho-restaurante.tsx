@@ -1,6 +1,8 @@
 // Cabeçalho do cardápio: logo e nome do restaurante à esquerda, QR de avaliação à direita.
 import Image from "next/image";
 import Link from "next/link";
+import { Suspense } from "react";
+import { MesaNoCardapio } from "@/features/mesa-garcom/views/mesa-no-cardapio";
 
 import type { CabecalhoViewModel } from "../view-models/cabecalho-view-model";
 import { QrAvaliacao } from "./qr-avaliacao";
@@ -37,7 +39,10 @@ export function CabecalhoRestaurante({ cabecalho }: CabecalhoRestauranteProps) {
           {/* Até 2 linhas antes de cortar (16/22: 2 linhas = 44 px cabem nos 64 px). */}
           <span className="line-clamp-2 text-base leading-[22px] font-semibold break-words">{cabecalho.nome}</span>
         </Link>
-        {cabecalho.avaliacao && <QrAvaliacao avaliacao={cabecalho.avaliacao} />}
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <Suspense fallback={null}><MesaNoCardapio slug={cabecalho.hrefCardapio.slice(1)} /></Suspense>
+          {cabecalho.avaliacao && <QrAvaliacao avaliacao={cabecalho.avaliacao} />}
+        </div>
       </div>
     </header>
   );
