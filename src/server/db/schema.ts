@@ -4,6 +4,7 @@ import { boolean, check, date, doublePrecision, foreignKey, index, integer, json
 import { ALERGENOS, DIETAS } from "../../features/cardapio/models/alimentacao";
 import type { TemaRestaurante } from "../../features/cardapio/models/restaurante";
 import { TIPOS_EVENTO } from "../../features/estatisticas/models/evento";
+import type { IdiomaExtra, Traducoes } from "../../features/idiomas/models/idiomas";
 import type { DimensoesFisicas, OrigemModelo, ValidacaoEscala } from "../../shared/types/modelo-3d";
 
 /** Estados de conferência compatíveis com o cardápio. */
@@ -33,7 +34,12 @@ export const restaurantes = pgTable("restaurantes", {
   quantidadeMesas: integer("quantidade_mesas").default(1).notNull(),
   /** Aceita solicitações de atendimento das mesas. */
   chamadosHabilitados: boolean("chamados_habilitados").default(false).notNull(),
-}, (t) => [check("restaurantes_quantidade_mesas_valida", sql`${t.quantidadeMesas} between 1 and 999`)]);
+  /** Idiomas extras ligados no cardápio público (inglês e espanhol); o português vale sempre. */
+  idiomas: text().array().$type<IdiomaExtra[]>().default(sql`'{}'`).notNull(),
+}, (t) => [
+  check("restaurantes_quantidade_mesas_valida", sql`${t.quantidadeMesas} between 1 and 999`),
+  check("restaurantes_idiomas_validos", sql`${t.idiomas} <@ array['en', 'es']::text[]`),
+]);
 
 /** Solicitações anônimas de atendimento. */
 export const chamadosMesa = pgTable("chamados_mesa", {
@@ -97,6 +103,8 @@ export const categorias = pgTable("categorias", {
   nome: text().notNull(),
   ordem: integer().default(0).notNull(),
   publicado: boolean().default(false).notNull(),
+  /** Nome da categoria em inglês e espanhol (opcional). */
+  traducoes: jsonb().$type<Traducoes>().default(sql`'{}'::jsonb`).notNull(),
 }, (t) => [unique().on(t.restauranteId, t.slug), unique().on(t.restauranteId, t.id)]);
 
 /** Valores que o cadastro aceita para dietas. */
@@ -115,6 +123,8 @@ export const produtos = pgTable("produtos", {
   descricao: text().notNull(),
   dietas: dietaProduto().array().default(sql`'{}'`).notNull(),
   alergenos: alergenoProduto().array().default(sql`'{}'`).notNull(),
+  /** Nome e descrição em inglês e espanhol (opcionais; sem tradução, o cardápio mostra o português). */
+  traducoes: jsonb().$type<Traducoes>().default(sql`'{}'::jsonb`).notNull(),
   precoCentavos: integer("preco_centavos").notNull(),
   fotoUrl: text("foto_url").notNull(),
   fotoDescricao: text("foto_descricao").default("").notNull(),

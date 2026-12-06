@@ -1,5 +1,6 @@
 // Produto do cardápio, com foto e, opcionalmente, modelo 3D para AR.
 import type { DimensoesFisicas, Modelo3D, ValidacaoEscala } from "@/shared/types/modelo-3d";
+import type { Traducoes } from "@/features/idiomas/models/idiomas";
 import type { Alergeno, Dieta } from "./alimentacao";
 
 /** Foto de capa do produto. */
@@ -30,6 +31,8 @@ export type Produto = {
   nome: string;
   /** Descrição exibida na página do produto. */
   descricao: string;
+  /** Nome e descrição em inglês e espanhol, quando o restaurante traduziu. */
+  traducoes?: Traducoes;
   /** Preço em centavos (2590 = R$ 25,90). */
   precoCentavos: number;
   /** Foto de capa; todo produto tem uma, com ou sem modelo 3D. */

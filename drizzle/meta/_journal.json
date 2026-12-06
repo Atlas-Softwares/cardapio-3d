@@ -64,6 +64,13 @@
       "when": 1796526042548,
       "tag": "0008_esgotado_destaque",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796554485977,
+      "tag": "0009_idiomas",
+      "breakpoints": true
     }
   ]
 }
