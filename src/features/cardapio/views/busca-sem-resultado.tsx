@@ -3,6 +3,8 @@ import { Search } from "lucide-react";
 
 /** Props do estado vazio. */
 type BuscaSemResultadoProps = {
+  /** Há pelo menos uma dieta selecionada. */
+  comDietas?: boolean;
   /** Texto buscado, como o cliente digitou (sem espaços nas pontas). Vazio = só o filtro "Em 3D". */
   busca: string;
   /** Limpa busca e filtro e volta ao cardápio completo. */
@@ -14,17 +16,20 @@ type BuscaSemResultadoProps = {
  * DECISÃO: sem texto na busca (só o filtro "Em 3D" ligado), o título vira
  * "Nenhum prato em 3D" e a dica não fala de escrita.
  */
-export function BuscaSemResultado({ busca, aoVerTudo }: BuscaSemResultadoProps) {
+export function BuscaSemResultado({ busca, comDietas = false, aoVerTudo }: BuscaSemResultadoProps) {
+  const titulo = comDietas ? "Nenhum prato para as dietas selecionadas" : busca ? `Nenhum prato com “${busca}”` : "Nenhum prato em 3D";
+  const dica = comDietas ? "Altere os filtros ou veja o cardápio completo."
+    : busca ? "Confira a escrita ou veja o cardápio completo." : "Veja o cardápio completo.";
   return (
     <div className="flex flex-col items-center gap-3 px-4 pt-12 pb-4 text-center">
       <span aria-hidden="true" className="flex size-16 items-center justify-center rounded-full bg-marca-superficie-2">
         <Search className="size-7 text-marca-texto-suave" />
       </span>
       <h2 className="text-lg leading-6 font-semibold tracking-[-0.2px]">
-        {busca ? `Nenhum prato com “${busca}”` : "Nenhum prato em 3D"}
+        {titulo}
       </h2>
       <p className="text-base leading-6 text-marca-texto-suave">
-        {busca ? "Confira a escrita ou veja o cardápio completo." : "Veja o cardápio completo."}
+        {dica}
       </p>
       <button
         type="button"

@@ -22,18 +22,18 @@ it("reflete filtros locais e mudanças de histórico sem acrescentar uma entrada
   history.replaceState(null, "", "/cantina?origem=mesa#produto-feijao");
   const totalEntradas = history.length;
   const { result, unmount } = renderHook(useFiltroDaUrl);
-  expect(result.current).toEqual({ busca: "", so3d: false });
+  expect(result.current).toEqual({ busca: "", so3d: false, dietas: [] });
   act(() => atualizarFiltroNaUrl("feijão", true));
   expect(location.search).toBe("?origem=mesa&q=feij%C3%A3o&3d=1");
   expect(location.hash).toBe("");
   expect(history.length).toBe(totalEntradas);
-  expect(result.current).toEqual({ busca: "feijão", so3d: true });
+  expect(result.current).toEqual({ busca: "feijão", so3d: true, dietas: [] });
 
   act(() => {
     history.replaceState(null, "", "/cantina?q=arroz&3d=0#pratos");
     window.dispatchEvent(new PopStateEvent("popstate"));
   });
-  expect(result.current).toEqual({ busca: "arroz", so3d: false });
+  expect(result.current).toEqual({ busca: "arroz", so3d: false, dietas: [] });
   act(() => atualizarFiltroNaUrl("", false));
   expect(location.pathname + location.search + location.hash).toBe("/cantina#pratos");
   const remover = vi.spyOn(window, "removeEventListener");
@@ -81,4 +81,16 @@ it("agenda a rolagem só para âncoras de produto e cancela o quadro quando os f
     unmount();
     card.remove();
   }
+});
+
+it("leva as dietas na URL, em ordem canônica, e ignora valores desconhecidos", () => {
+  expect(comFiltroDoCardapio("/cantina#produto-feijao", "", false, ["vegano", "sem-gluten"]))
+    .toBe("/cantina?dieta=vegano%2Csem-gluten#produto-feijao");
+  expect(comFiltroDoCardapio("/cantina?dieta=vegano", "", false, [])).toBe("/cantina");
+  history.replaceState(null, "", "/cantina?dieta=sem-gluten,paleo,vegano");
+  const { result } = renderHook(useFiltroDaUrl);
+  expect(result.current.dietas).toEqual(["vegano", "sem-gluten"]);
+  act(() => atualizarFiltroNaUrl("pão", true, ["sem-lactose"]));
+  expect(location.search).toBe("?dieta=sem-lactose&q=p%C3%A3o&3d=1");
+  expect(result.current).toEqual({ busca: "pão", so3d: true, dietas: ["sem-lactose"] });
 });

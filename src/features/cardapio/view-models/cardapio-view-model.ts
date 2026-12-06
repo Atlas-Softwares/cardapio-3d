@@ -1,10 +1,13 @@
 // Dados prontos para a página do cardápio: seções por categoria com os cards.
+import type { Dieta } from "../models/alimentacao";
 import { ancoraDaCategoria, ordenarCategorias, type Categoria } from "../models/categoria";
 import { formatarPreco } from "../models/preco";
 import { temModeloUtilizavel, type FotoProduto, type Produto } from "../models/produto";
 
 /** Card de um produto na lista. */
 export type CardProdutoViewModel = {
+  /** Dietas declaradas no produto. */
+  dietas?: Dieta[];
   /** Identificador único (chave da lista). */
   id: string;
   /** Nome do produto. */
@@ -49,6 +52,7 @@ export function montarCardProduto(restauranteSlug: string, produto: Produto): Ca
     foto: produto.foto,
     href: `/${restauranteSlug}/${produto.slug}`,
     tem3d: temModeloUtilizavel(produto),
+    dietas: produto.dietas,
   };
 }
 
@@ -76,6 +80,8 @@ export function montarCardapio(
 
 /** Critérios de filtro escolhidos pelo cliente na página do cardápio. */
 export type FiltroCardapio = {
+  /** Dietas que o prato precisa atender em conjunto. */
+  dietas?: readonly Dieta[];
   /** Texto digitado na busca (compara só com o nome do produto). */
   busca: string;
   /** Mostra só produtos com visualização 3D. */
@@ -104,7 +110,9 @@ export function filtrarCardapio(
     .map((secao) => ({
       ...secao,
       produtos: secao.produtos.filter(
-        (p) => (!filtro.so3d || p.tem3d) && (termo === "" || normalizarBusca(p.nome).includes(termo)),
+        // DECISÃO: cada dieta selecionada deve estar declarada no produto.
+        (p) => (!filtro.so3d || p.tem3d) && (termo === "" || normalizarBusca(p.nome).includes(termo)) &&
+          (filtro.dietas?.every((dieta) => p.dietas?.includes(dieta)) ?? true),
       ),
     }))
     .filter((secao) => secao.produtos.length > 0);

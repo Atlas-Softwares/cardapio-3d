@@ -10,8 +10,8 @@ export function LinkVoltarCardapio({ href, onClick, ...props }: Omit<ComponentPr
   /** Destino do card na lista. */
   href: string;
 }) {
-  const { busca, so3d } = useFiltroDaUrl();
-  return <Link {...props} href={comFiltroDoCardapio(href, busca, so3d)} onClick={(evento) => {
+  const { busca, so3d, dietas } = useFiltroDaUrl();
+  return <Link {...props} href={comFiltroDoCardapio(href, busca, so3d, dietas)} onClick={(evento) => {
     registrarVoltaAoCardapio();
     onClick?.(evento);
   }} />;

@@ -1,12 +1,21 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { BlobNotFoundError, head, put } from "@vercel/blob";
+import { BlobNotFoundError, get, put } from "@vercel/blob";
+import { lerFluxo } from "./fluxo";
 import { interpretarChave, tiposArquivo, type Armazenamento } from "./local";
 
-/** Adaptador que também sabe entregar o endereço direto do arquivo no provedor. */
-export type ArmazenamentoComUrlDireta = Armazenamento & {
-  /** Endereço do arquivo no provedor, ou null se a chave não existir. */
-  urlDireta(chave: string): Promise<string | null>;
+/** Arquivo aberto para entrega em fluxo, sem carregar tudo na memória. */
+export type ArquivoAberto = {
+  /** Conteúdo em fluxo. */
+  fluxo: ReadableStream<Uint8Array>;
+  /** Tamanho em bytes. */
+  tamanho: number;
+};
+
+/** Adaptador que também entrega o arquivo em fluxo. */
+export type ArmazenamentoEmFluxo = Armazenamento & {
+  /** Abre a chave para a rota repassar em fluxo, ou null se não existir. */
+  abrir(chave: string): Promise<ArquivoAberto | null>;
 };
 
 /** Erro com o mesmo código do disco para a rota tratar "não encontrado" de um jeito só. */
@@ -16,22 +25,21 @@ function naoEncontrado(chave: string) {
 
 /**
  * Armazenamento no Vercel Blob para produção (o disco das funções da Vercel não guarda arquivos).
- * DECISÃO: blobs públicos em caminhos impossíveis de adivinhar (dois UUIDs e o SHA-256 do
- * conteúdo). Quem decide o acesso continua sendo a rota /arquivos, que só revela o endereço
- * depois de conferir publicação ou sessão; o risco residual está em docs/seguranca.
+ * DECISÃO: store privado. Só a rota /arquivos lê com o token, depois de conferir publicação
+ * ou sessão, e repassa em fluxo; nenhum endereço do provedor chega ao navegador.
  */
-export function criarArmazenamentoBlob(token = process.env.BLOB_READ_WRITE_TOKEN): ArmazenamentoComUrlDireta {
+export function criarArmazenamentoBlob(token = process.env.BLOB_READ_WRITE_TOKEN): ArmazenamentoEmFluxo {
   /** Aceita somente chaves emitidas pelo próprio adaptador. */
   function conferir(chave: string) {
-    const partes = interpretarChave(chave);
-    if (!partes) throw new Error("Chave de arquivo inválida.");
-    return partes;
+    if (!interpretarChave(chave)) throw new Error("Chave de arquivo inválida.");
   }
-  /** Consulta o endereço atual de uma chave conferida. */
-  async function localizar(chave: string) {
+  /** Abre uma chave conferida. */
+  async function abrir(chave: string): Promise<ArquivoAberto | null> {
     conferir(chave);
     try {
-      return (await head(chave, { token })).url;
+      const resultado = await get(chave, { access: "private", token });
+      if (!resultado || resultado.statusCode !== 200) return null;
+      return { fluxo: resultado.stream, tamanho: resultado.blob.size };
     } catch (erro) {
       if (erro instanceof BlobNotFoundError) return null;
       throw erro;
@@ -44,23 +52,19 @@ export function criarArmazenamentoBlob(token = process.env.BLOB_READ_WRITE_TOKEN
       conferir(chave);
       // O conteúdo define a chave: regravar a mesma chave grava os mesmos bytes.
       await put(chave, Buffer.from(bytes), {
-        access: "public", token, addRandomSuffix: false, allowOverwrite: true,
-        contentType: tiposArquivo[extensao], cacheControlMaxAge: 31_536_000,
+        access: "private", token, addRandomSuffix: false, allowOverwrite: true, contentType: tiposArquivo[extensao],
       });
       return chave;
     },
     async ler(chave) {
-      const url = await localizar(chave);
-      if (!url) throw naoEncontrado(chave);
-      const resposta = await fetch(url, { cache: "no-store" });
-      if (resposta.status === 404) throw naoEncontrado(chave);
-      if (!resposta.ok) throw new Error(`Falha ao ler o arquivo (${resposta.status}).`);
-      return new Uint8Array(await resposta.arrayBuffer());
+      const aberto = await abrir(chave);
+      if (!aberto) throw naoEncontrado(chave);
+      return lerFluxo(aberto.fluxo);
     },
     url(chave) {
       conferir(chave);
       return `/arquivos/${chave}`;
     },
-    urlDireta: localizar,
+    abrir,
   };
 }

@@ -1,10 +1,11 @@
 import { useEffect, useSyncExternalStore } from "react";
+import { DIETAS, opcoesAlimentares, type Dieta } from "../models/alimentacao";
 import { consumirFoco, topoDoCardAberto } from "./foco-navegacao";
 
 const MUDANCA = "filtro-cardapio";
 
 /** Acrescenta os filtros ao destino antes de uma eventual âncora. */
-export function comFiltroDoCardapio(href: string, busca: string, so3d: boolean) {
+export function comFiltroDoCardapio(href: string, busca: string, so3d: boolean, dietas: readonly Dieta[] = []) {
   const [caminho, ancora] = href.split("#");
   const [rota, consulta] = caminho.split("?");
   const params = new URLSearchParams(consulta);
@@ -12,6 +13,8 @@ export function comFiltroDoCardapio(href: string, busca: string, so3d: boolean) 
   else params.delete("q");
   if (so3d) params.set("3d", "1");
   else params.delete("3d");
+  if (dietas.length) params.set("dieta", dietas.join(","));
+  else params.delete("dieta");
   const query = params.toString();
   return rota + (query ? "?" + query : "") + (ancora ? "#" + ancora : "");
 }
@@ -22,10 +25,10 @@ export function ancoraDoProduto(href: string) {
 }
 
 /** Atualiza a entrada de histórico atual sem navegar nem consultar o servidor. */
-export function atualizarFiltroNaUrl(busca: string, so3d: boolean) {
+export function atualizarFiltroNaUrl(busca: string, so3d: boolean, dietas: readonly Dieta[] = []) {
   const { pathname, search, hash } = window.location;
   const ancora = hash.startsWith("#produto-") ? "" : hash;
-  window.history.replaceState(null, "", comFiltroDoCardapio(pathname + search + ancora, busca, so3d));
+  window.history.replaceState(null, "", comFiltroDoCardapio(pathname + search + ancora, busca, so3d, dietas));
   window.dispatchEvent(new Event(MUDANCA));
 }
 
@@ -52,7 +55,11 @@ function consultaEstatica() {
 /** Restaura filtros da URL sem tornar dinâmica a renderização do servidor. */
 export function useFiltroDaUrl() {
   const params = new URLSearchParams(useSyncExternalStore(observarUrl, consultaAtual, consultaEstatica));
-  return { busca: params.get("q") ?? "", so3d: params.get("3d") === "1" };
+  return {
+    busca: params.get("q") ?? "",
+    so3d: params.get("3d") === "1",
+    dietas: opcoesAlimentares(DIETAS, (params.get("dieta") ?? "").split(",")),
+  };
 }
 
 /**
@@ -60,7 +67,7 @@ export function useFiltroDaUrl() {
  * mesma distância do topo em que ele estava ao ser tocado (sem esse registro, alinha o
  * card ao topo) e, na volta pelo link "Cardápio", devolve o foco ao card.
  */
-export function useRestaurarCard(busca: string, so3d: boolean) {
+export function useRestaurarCard(busca: string, so3d: boolean, selecaoDietas = "") {
   useEffect(() => {
     const hash = window.location.hash;
     if (!hash.startsWith("#produto-")) return;
@@ -74,5 +81,5 @@ export function useRestaurarCard(busca: string, so3d: boolean) {
       if (consumirFoco("lista")) card.querySelector("a")?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(quadro);
-  }, [busca, so3d]);
+  }, [busca, so3d, selecaoDietas]);
 }

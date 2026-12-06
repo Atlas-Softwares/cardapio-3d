@@ -1,10 +1,11 @@
 // Card de um produto na lista do cardápio (Figma: componente "Card de produto").
-import { Rotate3d } from "lucide-react";
+import { Leaf, Rotate3d } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { MouseEventHandler } from "react";
 
 import type { CardProdutoViewModel } from "../view-models/cardapio-view-model";
+import { ROTULO_DIETA } from "../models/alimentacao";
 import { FotoEmTransicao } from "./transicoes-cardapio";
 
 /** Props do card. */
@@ -39,6 +40,7 @@ function Selo3D() {
  * até 2 linhas, descrição em 1, preço e o selo à direita.
  */
 export function CardProduto({ produto, href = produto.href, prioritario = false, primeiraFoto = false, aoAbrir }: CardProdutoProps) {
+  const dietas = produto.dietas ?? [];
   return (
     <Link
       href={href}
@@ -70,6 +72,22 @@ export function CardProduto({ produto, href = produto.href, prioritario = false,
           <p className="text-lg leading-6 font-bold whitespace-nowrap">{produto.preco}</p>
           {produto.tem3d && <Selo3D />}
         </div>
+        {dietas.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1">
+            {dietas.slice(0, 2).map((dieta) => (
+              <span key={dieta} className="movimento-aparecer inline-flex items-center gap-1 rounded-full bg-marca-superficie-2 px-2 py-0.5 text-xs font-semibold text-marca-texto">
+                <Leaf aria-hidden="true" className="size-3 shrink-0" />
+                {ROTULO_DIETA[dieta]}
+              </span>
+            ))}
+            {dietas.length > 2 && (
+              <span className="rounded-full bg-marca-superficie-2 px-2 py-0.5 text-xs font-semibold">
+                <span aria-hidden="true">+{dietas.length - 2}</span>
+                <span className="sr-only">Mais {dietas.length - 2} {dietas.length === 3 ? "dieta" : "dietas"}</span>
+              </span>
+            )}
+          </div>
+        )}
       </div>
     </Link>
   );

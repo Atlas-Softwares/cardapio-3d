@@ -510,3 +510,51 @@ describe("operações do cadastro", () => {
     }
   });
 });
+
+describe("dietas e alergênicos", () => {
+  const base = {
+    categoriaId: "", slug: "salada-verde", nome: "Salada verde", descricao: "Folhas da estação", precoCentavos: 2500, fotoUrl: "/foto.png",
+  };
+
+  it("grava a seleção normalizada e devolve no cardápio público", async () => {
+    await criarSessao(adminA);
+    const criado = await salvarProduto("casa-a", {
+      ...base, categoriaId: categoriaA, publicado: true, dietas: ["sem-gluten", "vegano"], alergenos: ["soja"],
+    });
+    expect(criado).toMatchObject({ dietas: ["vegano", "sem-gluten"], alergenos: ["soja"] });
+    await expect(obterProduto("casa-a", "salada-verde")).resolves.toMatchObject({ dietas: ["vegano", "sem-gluten"], alergenos: ["soja"] });
+    await expect(obterProduto("casa-a", "prato")).resolves.toMatchObject({ dietas: [], alergenos: [] });
+
+    // Sem os campos, a edição mantém o que já estava declarado e ainda confere a combinação.
+    await expect(salvarProduto("casa-a", { ...base, categoriaId: categoriaA, alergenos: ["ovo"] }, criado.id))
+      .rejects.toThrow("Selecione dietas compatíveis com os alergênicos marcados em Contém.");
+    await expect(salvarProduto("casa-a", { ...base, categoriaId: categoriaA, nome: "Salada da casa" }, criado.id))
+      .resolves.toMatchObject({ nome: "Salada da casa", dietas: ["vegano", "sem-gluten"], alergenos: ["soja"] });
+  });
+
+  it("recusa opções desconhecidas e combinações incompatíveis sem gravar", async () => {
+    await criarSessao(adminA);
+    const novo = { ...base, categoriaId: categoriaA, slug: "peixe-grelhado", nome: "Peixe grelhado" };
+    await expect(salvarProduto("casa-a", { ...novo, dietas: ["paleo"] as never }))
+      .rejects.toThrow("Selecione apenas as opções disponíveis em Dietas e Contém.");
+    await expect(salvarProduto("casa-a", { ...novo, dietas: ["vegetariano"], alergenos: ["peixe"] }))
+      .rejects.toThrow("Selecione dietas compatíveis com os alergênicos marcados em Contém.");
+    await expect(obterProduto("casa-a", "peixe-grelhado")).resolves.toBeNull();
+  });
+
+  it("a ação do painel devolve a mensagem para o formulário", async () => {
+    await criarSessao(adminA);
+    const valor = {
+      restauranteSlug: "casa-a", categoriaSlug: "pratos", slug: "prato", nome: "Prato",
+      descricao: "Prato da casa", precoCentavos: 100, foto: { url: "/foto.png", descricao: "", ilustrativa: false },
+      dimensoes: { larguraCm: 28, profundidadeCm: 28, alturaCm: 2.5 },
+      dietas: ["sem-gluten" as const], alergenos: ["gluten" as const],
+    };
+    await expect(editarPainel("casa-a", { tipo: "produto", id: produtoA, valor })).resolves.toEqual({
+      erro: "Selecione dietas compatíveis com os alergênicos marcados em Contém.",
+    });
+    await expect(editarPainel("casa-a", { tipo: "produto", id: produtoA, valor: { ...valor, alergenos: ["leite" as const] } }))
+      .resolves.toMatchObject({ dados: expect.anything() });
+    await expect(obterProduto("casa-a", "prato")).resolves.toMatchObject({ dietas: ["sem-gluten"], alergenos: ["leite"] });
+  });
+});

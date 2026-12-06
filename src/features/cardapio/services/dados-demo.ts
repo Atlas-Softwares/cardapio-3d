@@ -85,6 +85,7 @@ export const PRODUTOS_DEMO: readonly Produto[] = [
     id: "demo-abacate",
     restauranteSlug: "demo",
     slug: "abacate-demonstrativo",
+    dietas: ["vegano", "vegetariano", "sem-gluten", "sem-lactose"],
     categoriaSlug: "entradas",
     nome: "Abacate (modelo demonstrativo)",
     descricao:
@@ -110,6 +111,7 @@ export const PRODUTOS_DEMO: readonly Produto[] = [
     id: "demo-pao-de-queijo",
     restauranteSlug: "demo",
     slug: "pao-de-queijo",
+    alergenos: ["leite", "ovo"],
     categoriaSlug: "entradas",
     nome: "Pão de queijo (porção)",
     descricao: "Porção com 6 unidades. Produto sem modelo 3D: aparece só com foto.",
@@ -138,6 +140,7 @@ export const PRODUTOS_DEMO: readonly Produto[] = [
     id: "aurora-risoto",
     restauranteSlug: "bistro-aurora",
     slug: "risoto-de-cogumelos",
+    alergenos: ["leite"],
     categoriaSlug: "pratos",
     nome: "Risoto de cogumelos",
     descricao: "Arroz arbóreo, cogumelos frescos e parmesão.",

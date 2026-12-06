@@ -1,0 +1,99 @@
+# Deploy na Vercel
+
+Guia para colocar o Cardápio 3D no ar. A produção atual é `https://cardapio-3d-theta.vercel.app`, publicada a partir da branch `main`.
+
+Você vai precisar de três coisas na Vercel: um banco Postgres (Neon), um armazenamento de arquivos (Vercel Blob) e algumas variáveis de ambiente. O resto o próprio app faz.
+
+## 1. Banco de dados (Neon)
+
+1. No projeto da Vercel, abra **Storage → Create Database → Neon (Postgres)** e ligue o banco ao projeto.
+2. A integração cria a variável **`DATABASE_URL`** sozinha. Confira em **Settings → Environment Variables** que ela existe para **Production** (e para **Preview**, se for usar).
+
+**Tabelas:** você não precisa criar nada à mão. Na **primeira conexão**, o app aplica as migrations da pasta `drizzle/` (com uma trava no banco, para duas funções não migrarem ao mesmo tempo). As próximas versões também migram sozinhas.
+
+Sem `DATABASE_URL`, o app em produção para com a mensagem *"Configure DATABASE_URL em produção ou habilite CARDAPIO_BANCO_LOCAL=1…"*. Não use `CARDAPIO_BANCO_LOCAL` na Vercel: ele é só para a demonstração no computador.
+
+## 2. Arquivos (Vercel Blob)
+
+O disco das funções da Vercel não guarda arquivos. Por isso fotos, logos e modelos 3D vão para o Vercel Blob.
+
+1. Em **Storage → Create → Blob**, crie um store e ligue-o ao projeto.
+2. A integração cria a variável **`BLOB_READ_WRITE_TOKEN`**. Com ela, o app passa a usar o Blob sozinho; sem ela, usa o disco, o que só serve no computador.
+
+**Tipo de acesso: o store precisa ser privado.** O código grava e lê com `access: "private"`. Um store público não serve.
+
+- Nenhum endereço do Blob chega ao navegador. Quem entrega os arquivos é a rota `/arquivos/...`: ela confere se o arquivo está publicado ou se quem pede é admin do restaurante, lê o Blob com o token do servidor e repassa o conteúdo em fluxo.
+- A política de segurança (CSP) só libera `https://vercel.com/api/blob`, que é por onde o painel envia os arquivos.
+
+### Como funciona o envio direto
+
+As funções da Vercel aceitam no máximo 4,5 MB por requisição, e um modelo 3D pode ter até 15 MB. Por isso o painel envia o arquivo **direto do navegador para o Blob**:
+
+1. **Token** (`src/app/api/uploads/route.ts`): o navegador pede um token de envio. O servidor só emite o token para um admin logado do restaurante e para a pasta `temporarios/<slug>/`, com tipo e tamanho fixos pela extensão (15 MB para GLB/USDZ, 5 MB para imagens). O token vale 10 minutos.
+2. **Envio** (`src/features/admin/services/envio-direto.ts`): o navegador sobe o arquivo como privado; acima de 4 MB, em partes.
+3. **Conferência ao salvar** (`src/server/armazenamento/temporarios.ts`):
+   - Ao salvar o cadastro, a ação do painel baixa o temporário e confere de novo tipo, tamanho e conteúdo (a mesma validação do envio pelo servidor).
+   - Grava a versão definitiva com `src/server/armazenamento/blob.ts`, com chave `<restauranteId>/<produtoId>/<sha256>.<ext>`.
+   - Apaga o temporário. O que sobrar some sozinho em **1 dia** (TTL do envio).
+4. **Leitura:** fotos, logos, GLB e USDZ passam pela rota `/arquivos/...`. Ela entrega o arquivo em fluxo, sem carregá-lo inteiro na memória da função, com `Content-Length` e cache longo para arquivos publicados.
+
+> **A confirmar em produção:** a Vercel limita a resposta de uma função a 4,5 MB. Um GLB maior que isso (o limite de envio é 15 MB) entregue em fluxo pela rota pode esbarrar nesse limite. Depois do deploy, abra no celular um prato com um GLB acima de 4,5 MB e confira se o 3D carrega. Se não carregar, a entrega dos modelos grandes precisa de outro caminho, por exemplo uma URL assinada de curta duração.
+
+## 3. Variáveis de ambiente
+
+Em **Settings → Environment Variables**, para **Production**:
+
+| Variável | Valor | Para quê |
+|---|---|---|
+| `DATABASE_URL` | criada pelo Neon | Banco. Obrigatória. |
+| `BLOB_READ_WRITE_TOKEN` | criada pelo Blob | Fotos, logos e modelos 3D. Obrigatória para o painel funcionar. |
+| `NEXT_PUBLIC_SITE_URL` | `https://cardapio-3d-theta.vercel.app` (ou o domínio definitivo) | Endereço que vai no **QR das mesas**. Use o domínio final antes de imprimir os QRs. |
+| `LOGIN_IP_HEADER` | `x-real-ip` | Cabeçalho que a Vercel preenche com o IP real do visitante. Sem ele, todos os logins dividem o mesmo contador por IP (30 tentativas a cada 15 minutos) e o painel pode travar para todo mundo. |
+
+**Depois de criar ou mudar uma variável, faça um novo deploy** (**Deployments → ⋯ → Redeploy**): as variáveis só valem para deploys novos. As que começam com `NEXT_PUBLIC_` entram no build.
+
+Não configure `CARDAPIO_BANCO_LOCAL` nem `CARDAPIO_PGLITE_DIR` na Vercel: são só para o banco local.
+
+## 4. Primeiros dados
+
+Os comandos abaixo rodam **no seu computador**, apontando para o banco de produção:
+
+1. Copie a `DATABASE_URL` de produção para um `.env.local` na raiz do projeto. Pode ser com `vercel env pull .env.local`. **Não faça commit desse arquivo.**
+2. Se quiser restaurantes de exemplo na página inicial, rode `npm run db:vitrine`:
+   - Grava a vitrine pública: os restaurantes, categorias e pratos de demonstração.
+   - **Não cria nenhuma conta**, então não existe senha conhecida em produção.
+   - Pode rodar mais de uma vez.
+3. Para criar a primeira conta da plataforma, rode `npm run db:criar-plataforma -- voce@exemplo.com`:
+   - A senha é gerada na hora e **aparece uma única vez** no terminal. Guarde-a num gerenciador de senhas; o banco só guarda o hash.
+   - Se o e-mail já existir, nada é alterado.
+   - Entre em `/painel/entrar` com essa conta. Pela `/plataforma`, crie os restaurantes e convide os administradores.
+4. Apague a `DATABASE_URL` de produção do `.env.local` quando terminar.
+
+`npm run db:semear` (contas `.test` com senha fixa) **recusa rodar** com `DATABASE_URL` ou em produção, de propósito.
+
+## 5. Conferir depois do deploy
+
+- `/` lista os restaurantes publicados. Com o banco vazio, a lista fica vazia, e isso é normal.
+- `/painel/entrar` aceita a conta da plataforma.
+- No painel de um restaurante, salve um produto com foto e GLB. Depois:
+  - O cardápio público mostra a foto.
+  - "Girar em 3D" carrega o modelo.
+- `/painel/qr-mesas` mostra o endereço de `NEXT_PUBLIC_SITE_URL`.
+- O AR na mesa só vale depois do **teste físico** no celular (HTTPS já vem pronto na Vercel). O roteiro está em `docs/VALIDACAO.md`.
+
+## 6. Se o deploy não sair ou algo falhar
+
+| Sintoma | O que fazer |
+|---|---|
+| Build falha | Abra **Deployments → o deploy → Build Logs**. O build consulta o banco para gerar as páginas dos restaurantes: confira que `DATABASE_URL` existe para o ambiente do deploy (Production ou Preview) e que o Neon está ativo. |
+| Erro *"Configure DATABASE_URL em produção…"* | A variável não chegou ao ambiente. Crie-a no escopo certo e faça **Redeploy**. |
+| O site novo não aparece | Em **Settings → Git**, confira que a **Production Branch** é `main` e que o último commit da `main` gerou um deploy. |
+| Painel: *"Envio direto indisponível"* ou foto/modelo não sobe | Falta `BLOB_READ_WRITE_TOKEN` (ou o deploy é anterior a ela). Ligue o Blob ao projeto e faça **Redeploy**. |
+| Envio falha com erro de acesso do Blob, ou fotos e modelos dão 404 | O store tem de ser **privado** (seção 2). Se foi criado público, crie um privado, ligue-o ao projeto (o `BLOB_READ_WRITE_TOKEN` muda) e faça **Redeploy**. |
+| Foto aparece, mas o 3D de um prato grande não carrega | Pode ser o limite de 4,5 MB de resposta das funções (seção 2, "A confirmar em produção"). Confira o tamanho do GLB e avise quem mantém o código. |
+| *"Envie o arquivo de novo: o envio anterior não foi encontrado…"* | O temporário expirou (mais de 1 dia) ou veio de outro restaurante. Envie o arquivo de novo e salve. |
+| Ninguém consegue entrar (*"Limite de tentativas atingido"*) | Falta `LOGIN_IP_HEADER=x-real-ip`. Configure, faça **Redeploy** e espere 15 minutos para o bloqueio vencer. |
+| QR das mesas com o endereço errado | Ajuste `NEXT_PUBLIC_SITE_URL` e faça **Redeploy** (ela entra no build). |
+| Página de um restaurante dá 404 | O restaurante não está publicado. Publique em `/plataforma`. |
+
+Ainda deu errado? Para voltar à versão anterior, use **Deployments → o deploy anterior → ⋯ → Promote to Production** e depois investigue com calma.
