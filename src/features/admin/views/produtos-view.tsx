@@ -4,7 +4,7 @@
 // situação de cada prato e o cadastro em etapas (Foto e dados → Medidas do prato →
 // Modelo 3D → Testar no celular), com confirmação antes de excluir.
 import { ArrowLeft, ArrowRight, Ban, Check, Plus, Smartphone, Star, Trash2 } from "lucide-react";
-import type { Traducoes } from "@/features/idiomas/models/idiomas";
+import { idiomasAtivos, type Traducoes } from "@/features/idiomas/models/idiomas";
 import { CamposTraducao } from "@/features/idiomas/views/campos-traducao";
 import Image from "next/image";
 import { useCallback, useDeferredValue, useEffect, useRef, useState, ViewTransition, type ComponentType, type FormEvent } from "react";
@@ -160,7 +160,8 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
   const { dados, editar, carregarImagem, salvando } = usePainel();
   // Traduções do nome e da descrição; as de idiomas desligados ficam guardadas como estão.
   const [traducoes, setTraducoes] = useState<Traducoes>(produto?.traducoes ?? {});
-  const habilitados = dados.restaurante.idiomas ?? [];
+  // Sem idiomas ativos (MVP só em português) os campos somem e as traduções salvas não são enviadas nem apagadas.
+  const habilitados = idiomasAtivos(dados.restaurante.idiomas);
   const [nome, setNome] = useState(produto?.nome ?? "");
   const [dimensoes, setDimensoes] = useState(produto?.dimensoes ?? medidasVazias);
   const [foto, setFoto] = useState(produto?.foto);

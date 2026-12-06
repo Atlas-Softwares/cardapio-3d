@@ -2,7 +2,7 @@
 
 import { useDeferredValue, useRef, useState, ViewTransition, type FormEvent } from "react";
 import { ordenarCategorias } from "@/features/cardapio/models/categoria";
-import type { Traducoes } from "@/features/idiomas/models/idiomas";
+import { idiomasAtivos, type Traducoes } from "@/features/idiomas/models/idiomas";
 import { CamposTraducao } from "@/features/idiomas/views/campos-traducao";
 import { DialogoConfirmacao, useConfirmacao } from "../view-models/use-confirmacao";
 import { usePainel } from "../view-models/painel-store";
@@ -14,7 +14,8 @@ export function CategoriasView() {
   const { dados, editar, salvando } = usePainel();
   const [nome, setNome] = useState("");
   const [traducoes, setTraducoes] = useState<Traducoes>({});
-  const habilitados = dados.restaurante.idiomas ?? [];
+  // Sem idiomas ativos (MVP só em português) os campos somem e as traduções salvas não são enviadas nem apagadas.
+  const habilitados = idiomasAtivos(dados.restaurante.idiomas);
   const [id, setId] = useState<string>();
   const [mensagem, setMensagem] = useState<{ texto: string; erro: boolean }>();
   const linhas = useDeferredValue(dados.categorias);
