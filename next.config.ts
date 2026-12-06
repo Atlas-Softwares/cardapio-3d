@@ -3,6 +3,10 @@ import { montarCabecalhosSeguranca } from "./src/shared/config/seguranca";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  // Sem este valor, depois de um updateTag (qualquer edição no painel) a navegação pelo
+  // card para um prato quebrava com React #412: o RSC chegava só com a casca, sem a página.
+  // O Next 16 recomenda ligar junto com cacheComponents (guia adopting-partial-prefetching).
+  partialPrefetching: true,
   reactCompiler: true,
   poweredByHeader: false,
   // PGlite carrega os binários WASM e o pacote de dados pelo Node.
