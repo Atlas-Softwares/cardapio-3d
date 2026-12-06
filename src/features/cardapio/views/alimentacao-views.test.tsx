@@ -93,8 +93,9 @@ describe("CardapioView — filtros de dieta", () => {
     const usuario = renderDemo();
     await usuario.type(screen.getByRole("searchbox"), "suco");
 
-    expect(screen.getByRole("heading", { level: 2, name: "Nenhum prato para as dietas selecionadas" })).toBeInTheDocument();
-    expect(screen.getByText("Altere os filtros ou veja o cardápio completo.")).toBeInTheDocument();
+    // Busca e dieta ao mesmo tempo: o título cita as duas causas (O3 do roteiro 5).
+    expect(screen.getByRole("heading", { level: 2, name: "Nenhum prato com “suco” nas dietas selecionadas" })).toBeInTheDocument();
+    expect(screen.getByText("Confira a escrita, altere os filtros ou veja o cardápio completo.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Vegano" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("navigation", { name: "Categorias" })).not.toBeInTheDocument();
 
