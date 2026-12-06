@@ -65,24 +65,31 @@ Cardápio digital white-label com realidade aumentada. Outros documentos:
 | `src/features/saude/` | **Diagnóstico do deploy** (`GET /api/saude`): `models/saude.ts` (versão, migration pela data do diário, status) e `services/verificacoes.ts` (banco, head no Blob numa chave inexistente, prazo de 8 s, motivo só no log com a URL do banco mascarada). |
 | `src/features/modelos-3d/models/` | Medição, conferência por eixo (tolerância de 2%), escala uniforme, base em Y = 0, validação do arquivo e prato procedural. |
 | `scripts/navegador/fumaca.mjs` | **Teste de fumaça no navegador, sob demanda** (`npm run test:navegador`). Fica fora do `npm test` e não sobe servidor: roda no Chrome instalado (`playwright-core`) contra um `next start` em `CARDAPIO_URL_TESTE`. São 7 casos: cards, Destaque no painel e navegação de novo (o #412, só com credenciais ou no servidor local), `?lang=en`, QR da mesa (com o segredo, ou como teste de segurança no site hospedado), imagens de compartilhamento, acesso sem sessão e login errado, e `/api/saude`. Sem credenciais, contra o site hospedado, é somente leitura. Como rodar: `docs/VALIDACAO.md`. |
-| `scripts/modelos/`, `scripts/db/` | **Scripts:**<br>• `npm run modelos:*`.<br>• `npm run db:gerar`, `db:migrar` e `db:semear`. A semente é só local: recusa rodar com `DATABASE_URL` ou em produção.<br>• `db:vitrine`: restaurantes e pratos de demonstração em qualquer banco, sem criar contas.<br>• `db:criar-plataforma -- <email>`: primeira conta da plataforma; a senha é gerada e mostrada uma vez.<br>• Todos leem os `.env*` como o Next. |
+| `scripts/modelos/`, `scripts/db/` | **Scripts:**<br>• `npm run modelos:*`.<br>• `npm run db:gerar`, `db:migrar` e `db:semear`. A semente é só local: recusa rodar com `DATABASE_URL` ou em produção.<br>• `db:vitrine`: o restaurante `demo` e os pratos dele em qualquer banco, sem criar contas.<br>• `db:criar-plataforma -- <email>`: primeira conta da plataforma; a senha é gerada e mostrada uma vez.<br>• Todos leem os `.env*` como o Next. |
 | `src/features/estatisticas/` | **Estatísticas (onda 6):**<br>• Eventos anônimos enviados por `sendBeacon` (`enviar-evento.ts`, `use-eventos-produto.ts`, `evento-de-vista.tsx`).<br>• `models/evento.ts` valida o evento e calcula o dia no horário de Brasília.<br>• Tela "Estatísticas" do painel; pratos sem uso aparecem com zero.<br>• Repositório `server/repositorios/estatisticas.ts` com upsert e teto diário de 2.000 por prato e tipo (DECISÃO). |
 | `src/shared/config/seguranca.ts` | Cabeçalhos aplicados pelo `next.config.ts`: CSP (sem `eval`, `wasm-unsafe-eval` para o 3D), HSTS, `X-Frame-Options: DENY`, `Permissions-Policy` (câmera e `xr-spatial-tracking` só em `self`). |
 | `src/shared/types/modelo-3d.ts` | Contrato `Modelo3D`, `DimensoesFisicas`, `ValidacaoEscala`, `OrigemModelo`. |
-| `public/modelos/<restaurante>/` | GLB, capas, logo e fotos da semente, por restaurante. |
+| `public/modelos/demo/` | GLB, capas, logo e fotos da semente (só o restaurante `demo`). |
 | `docs/design/`, `docs/validacao/` | Protótipo e referências do design; material dos testes no navegador. |
 
 ## Dados de demonstração (banco local)
 
-`npm run db:semear` grava 3 restaurantes publicados:
+**MVP com um restaurante de teste** (`chore/um-restaurante`): `npm run db:semear` e `npm run db:vitrine` gravam só o `demo`. Ele vem publicado, com:
 
-- `demo`, com os modelos do prato de teste e do abacate, **12 mesas com chamados ligados** e **inglês e espanhol** (categorias e 4 pratos traduzidos; o pão de queijo só tem o nome traduzido);
-- `bistro-aurora`, tema escuro e sem link de avaliação;
-- `cantina-da-praca`, com o próprio prato de teste.
+- os modelos do prato de teste e do abacate;
+- **12 mesas com chamados ligados**;
+- **inglês e espanhol**: categorias e 4 pratos traduzidos; o pão de queijo só tem o nome traduzido.
 
-Os dois últimos têm 12 mesas, com os chamados desligados, e só português.
+O admin local é `admin@demo.test`. O usuário da plataforma é `plataforma@cardapio.test`. As senhas de desenvolvimento estão em `scripts/db/`.
 
-Cada restaurante tem um admin `admin@<slug>.test`. O usuário da plataforma é `plataforma@cardapio.test`. As senhas de desenvolvimento estão em `scripts/db/`.
+Para um segundo restaurante no navegador, crie-o pela `/plataforma`.
+
+Nos testes, quem precisa de um segundo restaurante usa a fixture `src/test/restaurante-extra.ts`:
+
+- `casa-noturna`, com tema escuro, sem link de avaliação e sem 3D;
+- `src/test/semear-restaurante-extra.ts` grava e apaga essa fixture no PGlite do arquivo de teste.
+
+O Bistrô Aurora e a Cantina da Praça saíram da semente e de `public/modelos`. Para tirá-los de um banco que já os tem: `docs/DEPLOY.md`, seção "Tirar do ar os exemplos antigos".
 
 | Arquivo | Medidas (L × P × A) | Tamanho | Situação |
 |---|---|---|---|

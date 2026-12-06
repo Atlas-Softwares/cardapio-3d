@@ -56,10 +56,10 @@ describe("desempenho — imagens", () => {
   });
 
   it("só os 2 primeiros cards carregam já; os outros ficam lazy; todos com sizes", () => {
-    render(<CardapioView nomeRestaurante="Cantina" secoes={montarCardapio("cantina-da-praca", CATEGORIAS_DEMO, PRODUTOS_DEMO)} />);
+    render(<CardapioView nomeRestaurante="Demo" secoes={montarCardapio("demo", CATEGORIAS_DEMO, PRODUTOS_DEMO)} />);
     const fotos = screen.getAllByRole("listitem").flatMap((item) => within(item).queryAllByRole("img"));
-    expect(fotos).toHaveLength(6);
-    expect(fotos.map((foto) => foto.getAttribute("loading"))).toEqual(["eager", "lazy", "lazy", "lazy", "lazy", "lazy"]);
+    expect(fotos).toHaveLength(4);
+    expect(fotos.map((foto) => foto.getAttribute("loading"))).toEqual(["eager", "lazy", "lazy", "lazy"]);
     expect(fotos.filter((foto) => foto.getAttribute("fetchpriority") === "high")).toEqual([fotos[0]]);
     for (const foto of fotos) expect(foto).toHaveAttribute("sizes", "112px");
   });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Restaurante } from "../models/restaurante";
+import { RESTAURANTE_EXTRA } from "@/test/restaurante-extra";
 import { PRODUTOS_DEMO, RESTAURANTES_DEMO } from "../services/dados-demo";
 import { encurtarDescricao, LIMITE_DESCRICAO, metadadosProduto, metadadosRestaurante } from "./metadados-view-model";
 
@@ -27,19 +28,20 @@ describe("encurtarDescricao", () => {
 
 describe("metadados por restaurante", () => {
   it("cada restaurante tem título, descrição e prévia próprios", () => {
-    const [demo, aurora, cantina] = RESTAURANTES_DEMO.map(metadadosRestaurante);
-    expect(cantina).toEqual({
-      title: "Cardápio — Cantina da Praça (exemplo)",
-      description: "Cantina fictícia de exemplo: massas caseiras e bebidas geladas.",
+    const [demo, extra] = [RESTAURANTES_DEMO[0], RESTAURANTE_EXTRA].map(metadadosRestaurante);
+    expect(demo).toEqual({
+      title: "Cardápio — Restaurante Demonstração (exemplo)",
+      description: "Cardápio de demonstração com pratos em 3D e realidade aumentada.",
       openGraph: {
-        title: "Cardápio — Cantina da Praça (exemplo)",
-        description: "Cantina fictícia de exemplo: massas caseiras e bebidas geladas.",
-        siteName: "Cantina da Praça (exemplo)",
+        title: "Cardápio — Restaurante Demonstração (exemplo)",
+        description: "Cardápio de demonstração com pratos em 3D e realidade aumentada.",
+        siteName: "Restaurante Demonstração (exemplo)",
         locale: "pt_BR",
         type: "website",
       },
     });
-    expect(new Set([demo.title, aurora.title, cantina.title]).size).toBe(3);
+    expect(extra.title).toBe("Cardápio — Casa Noturna (teste)");
+    expect(extra.title).not.toBe(demo.title);
   });
 
   it("sem descrição cadastrada usa um texto padrão com o nome", () => {
@@ -49,10 +51,10 @@ describe("metadados por restaurante", () => {
   });
 
   it("produto usa o próprio nome e descrição", () => {
-    const lasanha = PRODUTOS_DEMO.find((p) => p.id === "cantina-lasanha")!;
-    const metadados = metadadosProduto(RESTAURANTES_DEMO[2], lasanha);
-    expect(metadados.title).toBe("Lasanha da casa — Cantina da Praça (exemplo)");
-    expect(metadados.description).toBe("Camadas de massa, molho de tomate, presunto e queijo gratinado.");
-    expect(metadados.openGraph).toMatchObject({ siteName: "Cantina da Praça (exemplo)" });
+    const paoDeQueijo = PRODUTOS_DEMO.find((p) => p.slug === "pao-de-queijo")!;
+    const metadados = metadadosProduto(RESTAURANTES_DEMO[0], paoDeQueijo);
+    expect(metadados.title).toBe("Pão de queijo (porção) — Restaurante Demonstração (exemplo)");
+    expect(metadados.description).toBe("Porção com 6 unidades. Produto sem modelo 3D: aparece só com foto.");
+    expect(metadados.openGraph).toMatchObject({ siteName: "Restaurante Demonstração (exemplo)" });
   });
 });

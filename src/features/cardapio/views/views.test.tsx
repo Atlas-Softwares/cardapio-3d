@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { RESTAURANTE_EXTRA } from "@/test/restaurante-extra";
 import { CATEGORIAS_DEMO, PRODUTOS_DEMO, RESTAURANTES_DEMO } from "../services/dados-demo";
 import { montarCardapio } from "../view-models/cardapio-view-model";
 import { montarListaRestaurantes } from "../view-models/lista-restaurantes-view-model";
@@ -140,8 +141,8 @@ describe("ProdutoView", () => {
 
 describe("ListaRestaurantesView", () => {
   it("lista os restaurantes de demonstração com link", () => {
-    render(<ListaRestaurantesView restaurantes={montarListaRestaurantes(RESTAURANTES_DEMO)} />);
+    render(<ListaRestaurantesView restaurantes={montarListaRestaurantes([...RESTAURANTES_DEMO, RESTAURANTE_EXTRA])} />);
     expect(screen.getByRole("link", { name: /Restaurante Demonstração/ })).toHaveAttribute("href", "/demo");
-    expect(screen.getByRole("link", { name: /Bistrô Aurora/ })).toHaveAttribute("href", "/bistro-aurora");
+    expect(screen.getByRole("link", { name: /Casa Noturna/ })).toHaveAttribute("href", "/casa-noturna");
   });
 });

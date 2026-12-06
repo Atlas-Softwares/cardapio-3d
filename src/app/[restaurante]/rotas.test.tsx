@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { obterBanco } from "@/server/db/cliente";
 import { categorias, produtos, restaurantes } from "@/server/db/schema";
+import { RESTAURANTE_EXTRA } from "@/test/restaurante-extra";
+import { removerRestauranteExtra, semearRestauranteExtra } from "@/test/semear-restaurante-extra";
 
 import ProdutoPage, {
   generateMetadata as metadataProduto,
@@ -44,15 +46,19 @@ beforeEach(() => {
   sessionStorage.clear();
 });
 
+// A semente só cria o demo; o segundo restaurante (tema escuro, sem link de avaliação) é do teste.
+beforeAll(semearRestauranteExtra);
+afterAll(removerRestauranteExtra);
+
 /** Params no formato do Next 16 (Promise). */
 function params<T>(valor: T): Promise<T> {
   return Promise.resolve(valor);
 }
 
 describe("layout /[restaurante]", () => {
-  it("pré-gera os três restaurantes de demonstração", async () => {
+  it("pré-gera os restaurantes publicados: o demo da semente e o de teste", async () => {
     const rotas = await generateStaticParams();
-    expect(rotas.map(({ restaurante }) => restaurante).sort()).toEqual(["bistro-aurora", "cantina-da-praca", "demo"]);
+    expect(rotas.map(({ restaurante }) => restaurante).sort()).toEqual(["casa-noturna", "demo"]);
   });
 
   it("aplica o tema e mostra o QR de avaliação clicável", async () => {
@@ -70,7 +76,7 @@ describe("layout /[restaurante]", () => {
   });
 
   it("restaurante sem link de avaliação não tem QR e usa o próprio tema", async () => {
-    render(await RestauranteLayout({ params: params({ restaurante: "bistro-aurora" }), children: null }));
+    render(await RestauranteLayout({ params: params({ restaurante: RESTAURANTE_EXTRA.slug }), children: null }));
     expect(screen.getByTestId("tema-restaurante").style.getPropertyValue("--marca-fundo")).toBe("#1c1917");
     expect(screen.queryByRole("button", { name: /Avalie no Google/ })).not.toBeInTheDocument();
   });
@@ -96,10 +102,10 @@ describe("layout /[restaurante]", () => {
 
 describe("página /[restaurante]", () => {
   it("mostra as categorias e os produtos do restaurante", async () => {
-    render(await CardapioPage({ params: params({ restaurante: "bistro-aurora" }) }));
+    render(await CardapioPage({ params: params({ restaurante: RESTAURANTE_EXTRA.slug }) }));
     const nav = screen.getByRole("navigation", { name: "Categorias" });
     expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Pratos principais", "Sobremesas"]);
-    expect(screen.getByRole("link", { name: /Pudim de leite/ })).toHaveAttribute("href", "/bistro-aurora/pudim");
+    expect(screen.getByRole("link", { name: /Pudim de leite/ })).toHaveAttribute("href", "/casa-noturna/pudim");
     expect(screen.queryByText(/Abacate/)).not.toBeInTheDocument();
   });
 
@@ -110,8 +116,8 @@ describe("página /[restaurante]", () => {
 
 describe("página /[restaurante]/[produto]", () => {
   it("pré-gera só os produtos do restaurante pedido", async () => {
-    const rotas = await paramsProduto({ params: { restaurante: "bistro-aurora" } });
-    expect(rotas.map(({ produto }) => produto).sort()).toEqual(["file-ao-molho", "pudim", "risoto-de-cogumelos"]);
+    const rotas = await paramsProduto({ params: { restaurante: RESTAURANTE_EXTRA.slug } });
+    expect(rotas.map(({ produto }) => produto).sort()).toEqual(["pudim", "risoto-de-cogumelos"]);
   });
 
   it("produto com modelo mostra o encaixe do visualizador e as medidas", async () => {
@@ -123,7 +129,7 @@ describe("página /[restaurante]/[produto]", () => {
   });
 
   it("produto sem modelo mostra só a foto", async () => {
-    render(await ProdutoPage({ params: params({ restaurante: "bistro-aurora", produto: "pudim" }) }));
+    render(await ProdutoPage({ params: params({ restaurante: RESTAURANTE_EXTRA.slug, produto: "pudim" }) }));
     expect(screen.getByRole("img", { name: "Ilustração de uma fatia de pudim" })).toBeInTheDocument();
     expect(document.querySelector('[data-slot="visualizador-3d"]')).not.toBeInTheDocument();
   });
@@ -132,14 +138,14 @@ describe("página /[restaurante]/[produto]", () => {
     await expect(ProdutoPage({ params: params({ restaurante: "demo", produto: "nao-existe" }) })).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
-    await expect(ProdutoPage({ params: params({ restaurante: "bistro-aurora", produto: "abacate-demonstrativo" }) })).rejects.toThrow(
+    await expect(ProdutoPage({ params: params({ restaurante: RESTAURANTE_EXTRA.slug, produto: "abacate-demonstrativo" }) })).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
   });
 
   it("exclui rascunhos da pré-geração e responde 404 na rota", async () => {
     const banco = await obterBanco();
-    const [restaurante] = await banco.select().from(restaurantes).where(eq(restaurantes.slug, "cantina-da-praca"));
+    const [restaurante] = await banco.select().from(restaurantes).where(eq(restaurantes.slug, "demo"));
     const [categoria] = await banco.select().from(categorias).where(eq(categorias.restauranteId, restaurante.id));
     await banco.insert(produtos).values({
       restauranteId: restaurante.id, categoriaId: categoria.id, slug: "rascunho", nome: "Rascunho",
@@ -192,21 +198,21 @@ describe("compartilhar o prato", () => {
   });
 
   it("imagem de prévia do prato: foto, nome, preço e restaurante, em 1200×630", async () => {
-    const resposta = (await ImagemPreviaProduto({ params: params({ restaurante: "cantina-da-praca", produto: "prato-referencia-28cm" }) })) as unknown as {
+    const resposta = (await ImagemPreviaProduto({ params: params({ restaurante: "demo", produto: "prato-referencia-28cm" }) })) as unknown as {
       elemento: React.ReactElement; opcoes: object;
     };
     expect(resposta.opcoes).toEqual(tamanhoPreviaProduto);
     const { container } = render(resposta.elemento);
-    expect(container).toHaveTextContent("Cantina da Praça (exemplo)");
+    expect(container).toHaveTextContent("Restaurante Demonstração (exemplo)");
     expect(container).toHaveTextContent(/Prato de referência/);
     expect(container).toHaveTextContent("Veja em 3D na sua mesa");
     expect(container.querySelector("img")?.getAttribute("src")).toContain("data:image/jpeg;base64,");
   });
 
   it("imagem de prévia do restaurante com o logo", async () => {
-    const resposta = (await ImagemPreviaRestaurante({ params: params({ restaurante: "bistro-aurora" }) })) as unknown as { elemento: React.ReactElement };
+    const resposta = (await ImagemPreviaRestaurante({ params: params({ restaurante: RESTAURANTE_EXTRA.slug }) })) as unknown as { elemento: React.ReactElement };
     const { container } = render(resposta.elemento);
-    expect(container).toHaveTextContent("Bistrô Aurora (exemplo)");
+    expect(container).toHaveTextContent("Casa Noturna (teste)");
     expect(container).toHaveTextContent("Cardápio digital");
     expect(container.querySelector("img")?.getAttribute("src")).toContain("data:image/jpeg;base64,");
   });
@@ -243,28 +249,28 @@ describe("QR de avaliação em todas as telas do restaurante (ESCOPO item 7)", (
     expect(qr.querySelector("svg")).toBeInTheDocument();
     fireEvent.click(qr);
     const link = within(cabecalho).getByRole("link", { name: /Abrir avaliação no Google/, hidden: true });
-    expect(link).toHaveAttribute("href", "https://g.page/r/EXEMPLO-CANTINA-DA-PRACA/review");
+    expect(link).toHaveAttribute("href", "https://search.google.com/local/writereview?placeid=EXEMPLO-DEMONSTRACAO");
     expect(link).toHaveAttribute("target", "_blank");
   }
 
   it("aparece no cardápio", async () => {
-    const pagina = await CardapioPage({ params: params({ restaurante: "cantina-da-praca" }) });
-    render(await RestauranteLayout({ params: params({ restaurante: "cantina-da-praca" }), children: pagina }));
+    const pagina = await CardapioPage({ params: params({ restaurante: "demo" }) });
+    render(await RestauranteLayout({ params: params({ restaurante: "demo" }), children: pagina }));
     expect(screen.getByRole("navigation", { name: "Categorias" })).toBeInTheDocument();
     conferirQr();
   });
 
   it("aparece na página do produto com modelo 3D (de onde se abre o AR)", async () => {
     const pagina = await ProdutoPage({
-      params: params({ restaurante: "cantina-da-praca", produto: "prato-referencia-28cm" }),
+      params: params({ restaurante: "demo", produto: "prato-referencia-28cm" }),
     });
-    render(await RestauranteLayout({ params: params({ restaurante: "cantina-da-praca" }), children: pagina }));
+    render(await RestauranteLayout({ params: params({ restaurante: "demo" }), children: pagina }));
     expect(document.querySelector('[data-slot="visualizador-3d"]')).toBeInTheDocument();
     conferirQr();
   });
 
   it("aparece na página de produto não encontrado", async () => {
-    render(await RestauranteLayout({ params: params({ restaurante: "cantina-da-praca" }), children: <ProdutoNaoEncontrado /> }));
+    render(await RestauranteLayout({ params: params({ restaurante: "demo" }), children: <ProdutoNaoEncontrado /> }));
     conferirQr();
   });
 });
