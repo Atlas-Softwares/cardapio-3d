@@ -1,10 +1,12 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { obterBanco } from "@/server/db/cliente";
 import { membros, restaurantes, usuarios } from "@/server/db/schema";
+import { RESTAURANTE_EXTRA } from "@/test/restaurante-extra";
+import { removerRestauranteExtra, semearRestauranteExtra } from "@/test/semear-restaurante-extra";
 import { semearDemo } from "../../../../scripts/db/semear-demo";
 
 import { validarLinkAvaliacao } from "../models/avaliacao";
@@ -28,16 +30,15 @@ describe("cardapio-service", () => {
       slug: restaurantes.slug, email: usuarios.email, papel: membros.papel,
     }).from(membros).innerJoin(usuarios, eq(usuarios.id, membros.usuarioId))
       .innerJoin(restaurantes, eq(restaurantes.id, membros.restauranteId)).orderBy(restaurantes.slug);
-    expect(vinculos).toEqual(["bistro-aurora", "cantina-da-praca", "demo"].map((slug) => ({
-      slug, email: `admin@${slug}.test`, papel: "admin",
-    })));
+    expect(vinculos).toEqual([{ slug: "demo", email: "admin@demo.test", papel: "admin" }]);
   });
 
-  it("tem três restaurantes de demonstração com slugs únicos, não reservados, e temas diferentes", async () => {
-    const restaurantes = await listarRestaurantes();
-    expect(restaurantes.map((r) => r.slug).sort()).toEqual(["bistro-aurora", "cantina-da-praca", "demo"]);
-    expect(restaurantes.some((r) => slugReservado(r.slug))).toBe(false);
-    expect(new Set(restaurantes.map((r) => JSON.stringify(r.tema))).size).toBe(3);
+  it("a semente cria um único restaurante, o demo, com slug não reservado e chamados ligados", async () => {
+    const publicados = await listarRestaurantes();
+    expect(publicados.map((r) => r.slug)).toEqual(["demo"]);
+    expect(slugReservado("demo")).toBe(false);
+    const [demo] = await (await obterBanco()).select().from(restaurantes).where(eq(restaurantes.slug, "demo"));
+    expect(demo).toMatchObject({ publicado: true, quantidadeMesas: 12, chamadosHabilitados: true });
   });
 
   it("slug reservado nunca vira restaurante", async () => {
@@ -48,16 +49,8 @@ describe("cardapio-service", () => {
     await expect(obterProduto("painel", "prato")).resolves.toBeNull();
   });
 
-  it("a cantina tem o próprio arquivo do prato de teste, idêntico ao conferido na demo", async () => {
-    const prato = await obterProduto("cantina-da-praca", "prato-referencia-28cm");
-    expect(prato?.modelo?.glbUrl).toBe("/modelos/cantina-da-praca/prato-teste-28cm.glb");
-    const copia = readFileSync(join(PASTA_PUBLIC, "modelos/cantina-da-praca/prato-teste-28cm.glb"));
-    const original = readFileSync(join(PASTA_PUBLIC, "modelos/demo/prato-teste-28cm.glb"));
-    expect(copia.equals(original)).toBe(true);
-
-    const produtos = await listarProdutos("cantina-da-praca");
-    expect(produtos.length).toBeGreaterThanOrEqual(6);
-    expect(produtos.filter((p) => p.modelo)).toHaveLength(1);
+  it("public/modelos só guarda a pasta do restaurante da semente", () => {
+    expect(readdirSync(join(PASTA_PUBLIC, "modelos"))).toEqual(["demo"]);
   });
 
   it("todo modelo aponta para um GLB que existe em public/", async () => {
@@ -91,14 +84,25 @@ describe("cardapio-service", () => {
   });
 
   it("isola os produtos por restaurante", async () => {
-    const produtosDemo = await listarProdutos("demo");
-    const produtosAurora = await listarProdutos("bistro-aurora");
-    expect(produtosDemo.every((p) => p.restauranteSlug === "demo")).toBe(true);
-    expect(produtosAurora.every((p) => p.restauranteSlug === "bistro-aurora")).toBe(true);
-    // Produto de um restaurante não abre pela URL de outro.
-    expect(await obterProduto("bistro-aurora", "abacate-demonstrativo")).toBeNull();
-    expect(await obterProduto("demo", "pudim")).toBeNull();
-    expect((await obterProduto("demo", "abacate-demonstrativo"))?.nome).toBe("Abacate (modelo demonstrativo)");
+    // A semente só cria o demo; o segundo restaurante é criado (e apagado) por este teste.
+    await semearRestauranteExtra();
+    try {
+      const produtosDemo = await listarProdutos("demo");
+      const produtosExtra = await listarProdutos(RESTAURANTE_EXTRA.slug);
+      expect(produtosDemo.every((p) => p.restauranteSlug === "demo")).toBe(true);
+      expect(produtosExtra.map((p) => p.slug).sort()).toEqual(["pudim", "risoto-de-cogumelos"]);
+      expect(produtosExtra.every((p) => p.restauranteSlug === RESTAURANTE_EXTRA.slug)).toBe(true);
+      expect((await listarCategorias(RESTAURANTE_EXTRA.slug)).map((c) => c.slug)).toEqual(["pratos", "sobremesas"]);
+      // Produto de um restaurante não abre pela URL de outro.
+      expect(await obterProduto(RESTAURANTE_EXTRA.slug, "abacate-demonstrativo")).toBeNull();
+      expect(await obterProduto("demo", "pudim")).toBeNull();
+      expect((await obterProduto(RESTAURANTE_EXTRA.slug, "pudim"))?.nome).toBe("Pudim de leite");
+      expect((await obterProduto("demo", "abacate-demonstrativo"))?.nome).toBe("Abacate (modelo demonstrativo)");
+      // Restaurante sem link de avaliação fica sem o campo (o QR some na tela).
+      expect((await obterRestaurante(RESTAURANTE_EXTRA.slug))?.avaliacaoGoogleUrl).toBeUndefined();
+    } finally {
+      await removerRestauranteExtra();
+    }
   });
 
   it("cada restaurante só referencia arquivos da própria pasta /modelos/<slug>/", async () => {
@@ -164,12 +168,7 @@ describe("cardapio-service", () => {
     }
   });
 
-  it("links de avaliação cadastrados passam na validação; o segundo restaurante não tem link", async () => {
-    const [demo, aurora, cantina] = await Promise.all([
-      obterRestaurante("demo"), obterRestaurante("bistro-aurora"), obterRestaurante("cantina-da-praca"),
-    ]);
-    expect(validarLinkAvaliacao(demo?.avaliacaoGoogleUrl)).not.toBeNull();
-    expect(validarLinkAvaliacao(cantina?.avaliacaoGoogleUrl)).not.toBeNull();
-    expect(aurora?.avaliacaoGoogleUrl).toBeUndefined();
+  it("o link de avaliação do demo passa na validação", async () => {
+    expect(validarLinkAvaliacao((await obterRestaurante("demo"))?.avaliacaoGoogleUrl)).not.toBeNull();
   });
 });

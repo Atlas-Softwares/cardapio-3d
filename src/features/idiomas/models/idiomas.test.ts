@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ehIdioma, ehIdiomaExtra, escolherIdioma, lerIdioma, traduzirCampo, validarIdiomasHabilitados, validarTraducoes,
+  ehIdioma, ehIdiomaExtra, escolherIdioma, IDIOMAS_LIGADOS, idiomasAtivos, lerIdioma, traduzirCampo, validarIdiomasHabilitados, validarTraducoes,
 } from "./idiomas";
 
 describe("identificação do idioma", () => {
@@ -118,5 +118,22 @@ describe("validarIdiomasHabilitados", () => {
     expect(() => validarIdiomasHabilitados(["pt"])).toThrow("Idioma inválido.");
     expect(() => validarIdiomasHabilitados(["fr"])).toThrow("Idioma inválido.");
     expect(() => validarIdiomasHabilitados("en")).toThrow("Idioma inválido.");
+  });
+});
+
+describe("MVP só em português", () => {
+  it("a chave geral está desligada e nenhum idioma extra vale, mesmo ligado pelo restaurante", () => {
+    expect(IDIOMAS_LIGADOS).toBe(false);
+    expect(idiomasAtivos(["en", "es"])).toEqual([]);
+    expect(idiomasAtivos(undefined)).toEqual([]);
+  });
+
+  it("com ?lang=en, aba e navegador em inglês, o cardápio fica em português", () => {
+    expect(escolherIdioma({ parametro: "en", guardado: "es", preferidos: ["en-US"], habilitados: idiomasAtivos(["en", "es"]) })).toBe("pt");
+  });
+
+  it("ligar a chave de novo devolve os idiomas do restaurante (reversível)", () => {
+    expect(idiomasAtivos(["en"], true)).toEqual(["en"]);
+    expect(idiomasAtivos(undefined, true)).toEqual([]);
   });
 });

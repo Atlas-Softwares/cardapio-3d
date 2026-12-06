@@ -79,8 +79,8 @@ Não configure `CARDAPIO_BANCO_LOCAL` nem `CARDAPIO_PGLITE_DIR` na Vercel: são 
 Os comandos abaixo rodam **no seu computador**, apontando para o banco de produção:
 
 1. Copie a `DATABASE_URL` de produção para um `.env.local` na raiz do projeto. Pode ser com `vercel env pull .env.local`. **Não faça commit desse arquivo.**
-2. Se quiser restaurantes de exemplo na página inicial, rode `npm run db:vitrine`:
-   - Grava a vitrine pública: os restaurantes, categorias e pratos de demonstração.
+2. Se quiser o restaurante de teste na página inicial, rode `npm run db:vitrine`:
+   - Grava a vitrine pública: **um único restaurante, o `demo`** ("Restaurante Demonstração (exemplo)"), com categorias e pratos.
    - **Não cria nenhuma conta**, então não existe senha conhecida em produção.
    - Pode rodar mais de uma vez.
 3. Para criar a primeira conta da plataforma, rode `npm run db:criar-plataforma -- voce@exemplo.com`:
@@ -90,6 +90,37 @@ Os comandos abaixo rodam **no seu computador**, apontando para o banco de produ�
 4. Apague a `DATABASE_URL` de produção do `.env.local` quando terminar.
 
 `npm run db:semear` (contas `.test` com senha fixa) **recusa rodar** com `DATABASE_URL` ou em produção, de propósito.
+
+### Tirar do ar os exemplos antigos (Bistrô Aurora e Cantina da Praça)
+
+Até a branch `chore/um-restaurante`, a vitrine gravava três restaurantes. Num banco que já recebeu a vitrine antiga, `bistro-aurora` e `cantina-da-praca` continuam lá: rodar `db:vitrine` de novo **não** os apaga.
+
+Para tirá-los do site, use a plataforma. Não precisa de comando nem de acesso ao banco:
+
+1. Entre em `/painel/entrar` com a conta da plataforma e abra `/plataforma`.
+2. Na linha **Bistrô Aurora (exemplo)**, clique em **Despublicar cardápio**. Espere a mensagem *"Cardápio despublicado."*.
+3. Faça o mesmo na linha **Cantina da Praça (exemplo)**.
+
+Depois disso:
+
+- os dois somem da página inicial;
+- `/bistro-aurora` e `/cantina-da-praca`, com os pratos e as prévias de compartilhamento, respondem 404;
+- as visitas e os chamados de garçom desses endereços são ignorados;
+- os dados ficam no banco, mas nenhuma conta tem acesso a eles (a vitrine nunca criou contas).
+
+**Não publique os dois de novo.** O logo e as fotos deles ficavam em `public/modelos/<slug>/`, que saiu do código: o cardápio voltaria sem imagens.
+
+Para apagar de vez, é opcional. Despublicar já basta. Se quiser apagar:
+
+- rode no **SQL Editor** do Neon:
+
+  ```sql
+  delete from restaurantes where slug in ('bistro-aurora', 'cantina-da-praca');
+  ```
+
+- categorias, pratos, modelos, estatísticas, mesas e chamados desses dois vão junto (`on delete cascade`);
+- não há arquivos deles no Blob para apagar: os arquivos estavam no próprio código, e sem contas ninguém enviou arquivos para eles;
+- confira o slug antes de rodar; o comando não pede confirmação.
 
 ## 5. Conferir o deploy
 

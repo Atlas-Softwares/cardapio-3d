@@ -188,21 +188,34 @@ async function casoDestaque(navegador) {
   }
 }
 
-/** Caso 3: ?lang=en troca os textos do cardápio. */
+/**
+ * Caso 3: MVP só em português (IDIOMAS_LIGADOS = false). Mesmo com ?lang=en, aba e navegador em
+ * inglês, o cardápio continua em português e não mostra o seletor de idioma.
+ */
 async function casoIdioma(navegador) {
-  const contexto = await navegador.newContext({ locale: "pt-BR" });
+  const contexto = await navegador.newContext({ locale: "en-US" });
   const erros = [];
   try {
     const pagina = vigiar(await contexto.newPage(), erros);
-    await pagina.goto(`${BASE}/${SLUG}`);
-    await pagina.getByRole("searchbox", { name: "Buscar prato ou bebida" }).waitFor({ timeout: PRAZO });
     await pagina.goto(`${BASE}/${SLUG}?lang=en`);
-    await pagina.getByRole("searchbox", { name: "Search dishes or drinks" }).waitFor({ timeout: PRAZO }).catch(() => {
-      throw new Falha("com ?lang=en a busca não ficou \"Search dishes or drinks\"");
+    await pagina.getByRole("searchbox", { name: "Buscar prato ou bebida" }).waitFor({ timeout: PRAZO }).catch(() => {
+      throw new Falha("com ?lang=en a busca não ficou em português (\"Buscar prato ou bebida\")");
     });
-    await pagina.getByRole("group", { name: "Diets" }).waitFor({ timeout: PRAZO });
+    // Depois da hidratação o idioma seria trocado no cliente: espera a rede assentar e confere de novo.
+    await pagina.waitForLoadState("networkidle");
+    if (await pagina.getByRole("searchbox", { name: "Search dishes or drinks" }).count()) {
+      throw new Falha("com ?lang=en o cardápio trocou para inglês; o MVP é só em português");
+    }
+    if (await pagina.getByRole("group", { name: "Dietas" }).count() === 0) {
+      throw new Falha("com ?lang=en o filtro de dietas não ficou em português");
+    }
+    if (await pagina.getByLabel(/^(Idioma|Language)$/).count()) {
+      throw new Falha("o seletor de idioma apareceu no cabeçalho; o MVP é só em português");
+    }
+    const lang = await pagina.evaluate(() => document.documentElement.lang);
+    if (lang !== "pt-BR") throw new Falha(`com ?lang=en o <html lang> ficou "${lang}", esperado "pt-BR"`);
     await conferirSemErro(pagina, erros, "?lang=en");
-    return "busca e dietas em inglês com ?lang=en (pt sem o parâmetro)";
+    return "?lang=en e navegador em inglês continuam em português, sem seletor de idioma";
   } finally {
     await contexto.close();
   }
