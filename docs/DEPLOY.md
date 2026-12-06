@@ -46,6 +46,17 @@ As funções da Vercel aceitam no máximo 4,5 MB por requisição, e um modelo 3
 >
 > Se o Blob recusar o `fetch` de outra origem (CORS), anote o erro e avise quem mantém o código.
 
+### Luz do 3D (opcional: ambiente HDR)
+
+O palco do 3D usa por padrão o ambiente `neutral`, gerado pelo próprio model-viewer (sem arquivo).
+Para uma luz de interior mais realista:
+
+1. Baixe um HDR de interior **CC0** em 1k (ex.: Poly Haven, formato `.hdr`). CC0 não exige atribuição, mas anote aqui o nome e o link da página do HDR.
+2. Salve em `public/ambientes/` com um nome novo a cada troca (ex.: `restaurante-1k.hdr`): `/ambientes` é servido com cache de 1 ano.
+3. Troque `AMBIENTE_PALCO` em `src/features/visualizador-3d/models/palco.ts` pelo caminho (`/ambientes/restaurante-1k.hdr`).
+
+O fundo continua o da marca (não há skybox), e o arquivo só é baixado quando a pessoa abre o 3D.
+
 ## 3. Variáveis de ambiente
 
 Em **Settings → Environment Variables**, para **Production**:

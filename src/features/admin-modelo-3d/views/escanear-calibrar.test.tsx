@@ -63,6 +63,8 @@ it("abre o guia de escaneamento com apps, dicas e o QR do painel, avisando do lo
   expect(guia).toHaveTextContent("Scaniverse");
   expect(guia).toHaveTextContent("Polycam");
   expect(guia).toHaveTextContent("60 a 80 fotos");
+  expect(guia).toHaveTextContent("Para ficar mais realista");
+  expect(guia).toHaveTextContent("Não reduza demais os polígonos");
   expect(guia).toHaveTextContent("No celular, entre no painel com o mesmo e-mail e senha");
   expect(guia).toHaveTextContent("Risoto");
   expect(screen.getByRole("img", { name: "QR Code do painel para abrir no celular" })).toBeInTheDocument();

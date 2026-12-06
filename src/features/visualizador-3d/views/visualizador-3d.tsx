@@ -15,6 +15,7 @@ import { useIdioma } from "@/features/idiomas/view-models/contexto-idioma";
 import type { Modelo3D } from "@/shared/types/modelo-3d";
 
 import { atributosAr, podeOferecerAr } from "../models/atributos-ar";
+import { ATRIBUTOS_PALCO } from "../models/palco";
 import { situacaoVerNaMesa } from "../models/como-funciona-ar";
 import { useDicaGesto } from "../view-models/use-dica-gesto";
 import { useAnteciparGlb } from "../view-models/use-antecipar-glb";
@@ -154,6 +155,7 @@ function Visualizador({
             reveal="auto"
             camera-controls
             touch-action="pan-y"
+            {...ATRIBUTOS_PALCO}
             ar={arPermitido}
             {...(arPermitido ? atributosAr(modelo) : {})}
             className="block h-full w-full"
