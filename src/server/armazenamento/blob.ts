@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { BlobNotFoundError, get, put } from "@vercel/blob";
+import { BlobNotFoundError, del, get, put } from "@vercel/blob";
 import { lerFluxo } from "./fluxo";
 import { interpretarChave, tiposArquivo, type Armazenamento } from "./local";
 
@@ -64,6 +64,16 @@ export function criarArmazenamentoBlob(token = process.env.BLOB_READ_WRITE_TOKEN
     url(chave) {
       conferir(chave);
       return `/arquivos/${chave}`;
+    },
+    async remover(chaves) {
+      chaves.forEach(conferir);
+      if (!chaves.length) return;
+      try {
+        // Uma chamada para o lote inteiro; o provedor não reclama de chave já apagada.
+        await del(chaves, { token });
+      } catch (erro) {
+        if (!(erro instanceof BlobNotFoundError)) throw erro;
+      }
     },
     abrir,
   };
