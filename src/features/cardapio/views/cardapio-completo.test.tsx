@@ -90,6 +90,8 @@ describe("CardapioView — busca e filtro", () => {
 
     await usuario.click(screen.getByRole("button", { name: "Ver cardápio completo" }));
     expect(screen.getByRole("searchbox")).toHaveValue("");
+    // O botão some com o estado vazio: o foco vai para a busca, não para o <body>.
+    expect(screen.getByRole("searchbox")).toHaveFocus();
     expect(categoriasNaNavegacao()).toHaveLength(3);
   });
 

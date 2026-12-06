@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const sdk = vi.hoisted(() => {
   class BlobNotFoundError extends Error {}
-  return { BlobNotFoundError, put: vi.fn(), get: vi.fn() };
+  return { BlobNotFoundError, put: vi.fn(), get: vi.fn(), del: vi.fn() };
 });
 vi.mock("@vercel/blob", () => sdk);
 
@@ -22,6 +22,7 @@ const encontrado = (bytes: number[]) => ({ statusCode: 200, stream: new Response
 beforeEach(() => {
   sdk.put.mockReset().mockResolvedValue({});
   sdk.get.mockReset();
+  sdk.del.mockReset().mockResolvedValue(undefined);
 });
 
 describe("criarArmazenamentoBlob (store privado)", () => {
@@ -53,6 +54,24 @@ describe("criarArmazenamentoBlob (store privado)", () => {
     expect(await blob.abrir(chave)).toBeNull();
     sdk.get.mockRejectedValueOnce(new Error("rede"));
     await expect(blob.abrir(chave)).rejects.toThrow("rede");
+  });
+
+  it("remove o lote numa chamada só, com o token, e trata ausência como sucesso", async () => {
+    const outra = chave.replace("a".repeat(64), "b".repeat(64)).replace(".glb", ".usdz");
+    await blob.remover([chave, outra]);
+    expect(sdk.del).toHaveBeenCalledTimes(1);
+    expect(sdk.del).toHaveBeenCalledWith([chave, outra], { token: "token-teste" });
+    await blob.remover([]);
+    expect(sdk.del).toHaveBeenCalledTimes(1);
+    sdk.del.mockRejectedValueOnce(new sdk.BlobNotFoundError());
+    await expect(blob.remover([chave])).resolves.toBeUndefined();
+    sdk.del.mockRejectedValueOnce(new Error("rede"));
+    await expect(blob.remover([chave])).rejects.toThrow("rede");
+  });
+
+  it("recusa o lote inteiro se alguma chave estiver fora do formato", async () => {
+    await expect(blob.remover([chave, "temporarios/casa-a/x.glb"])).rejects.toThrow("Chave de arquivo inválida.");
+    expect(sdk.del).not.toHaveBeenCalled();
   });
 
   it("não aceita chaves fora do formato emitido", async () => {

@@ -15,6 +15,14 @@ const restaurantes = [
   { id: "r2", slug: "casa-nova", nome: "Casa Nova", publicado: false },
 ];
 
+/**
+ * Espera das buscas assíncronas deste arquivo.
+ * O padrão do Testing Library (1 s) estourou uma vez no reenvio, na suíte inteira com cobertura
+ * e um worker (máquina carregada): cada envio passa por duas transições do React ("Enviando…" e a resposta).
+ * 5 s fica bem abaixo do limite de 15 s por teste do vitest.config e não atrasa quando o teste passa.
+ */
+const espera = { timeout: 5000 };
+
 beforeEach(() => vi.mocked(convidarAdmin).mockReset());
 
 describe("PlataformaView", () => {
@@ -49,7 +57,7 @@ describe("PlataformaView", () => {
     fireEvent.click(resumo);
     fireEvent.change(screen.getByLabelText("E-mail do administrador"), { target: { value: "dono@casa.test" } });
     fireEvent.click(screen.getByRole("button", { name: "Enviar convite" }));
-    await waitFor(() => expect(screen.getByText("senha-provisoria-123")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("senha-provisoria-123")).toBeInTheDocument(), espera);
     expect(convidarAdmin).toHaveBeenCalledWith("r2", expect.any(FormData));
     expect(screen.getByText("Acesso liberado para dono@casa.test.")).toHaveAttribute("role", "status");
     fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
@@ -68,8 +76,8 @@ describe("PlataformaView", () => {
     fireEvent.change(screen.getByLabelText("E-mail do administrador"), { target: { value: email } });
     for (const senha of ["primeira-provisoria", "nova-provisoria"]) {
       // O reenvio usa o e-mail que ficou no campo, sem digitar de novo.
-      fireEvent.click(await screen.findByRole("button", { name: "Enviar convite" }));
-      expect(await screen.findByText(senha)).toBeInTheDocument();
+      fireEvent.click(await screen.findByRole("button", { name: "Enviar convite" }, espera));
+      expect(await screen.findByText(senha, undefined, espera)).toBeInTheDocument();
       expect(screen.getByLabelText("E-mail do administrador")).toHaveValue(email);
     }
     expect(screen.getByText(`Nova senha provisória gerada para ${email}.`)).toBeInTheDocument();
@@ -86,7 +94,7 @@ describe("PlataformaView", () => {
     fireEvent.click(screen.getByText("Convidar administrador"));
     fireEvent.change(screen.getByLabelText("E-mail do administrador"), { target: { value: "x@y.test" } });
     fireEvent.click(screen.getByRole("button", { name: "Enviar convite" }));
-    expect(await screen.findByText(/Esse administrador já ativou a senha./)).toBeInTheDocument();
+    expect(await screen.findByText(/Esse administrador já ativou a senha./, undefined, espera)).toBeInTheDocument();
   });
 
   it("liga o erro de e-mail inválido ao campo", async () => {
@@ -95,7 +103,7 @@ describe("PlataformaView", () => {
     fireEvent.click(screen.getByText("Convidar administrador"));
     fireEvent.change(screen.getByLabelText("E-mail do administrador"), { target: { value: "x@y.test" } });
     fireEvent.click(screen.getByRole("button", { name: "Enviar convite" }));
-    expect(await screen.findByText("Informe um e-mail válido.")).toHaveAttribute("role", "alert");
+    expect(await screen.findByText("Informe um e-mail válido.", undefined, espera)).toHaveAttribute("role", "alert");
     expect(screen.getByLabelText("E-mail do administrador")).toHaveAccessibleDescription("Informe um e-mail válido.");
     expect(screen.getByLabelText("E-mail do administrador")).toBeInvalid();
   });
@@ -107,12 +115,12 @@ describe("PlataformaView", () => {
     const endereco = screen.getByLabelText("Endereço do cardápio");
     fireEvent.change(endereco, { target: { value: "painel" } });
     fireEvent.click(screen.getByRole("button", { name: "Criar restaurante" }));
-    expect(await screen.findByText("Este endereço é reservado.")).toHaveAttribute("role", "alert");
+    expect(await screen.findByText("Este endereço é reservado.", undefined, espera)).toHaveAttribute("role", "alert");
     expect(endereco).toHaveAccessibleDescription("Este endereço é reservado.");
     expect(endereco).toBeInvalid();
     expect(screen.getByLabelText("Nome")).toBeValid();
     fireEvent.click(screen.getByRole("button", { name: "Publicar cardápio de Casa Nova" }));
-    expect(await screen.findByText("Cardápio publicado.")).toHaveAttribute("role", "status");
+    expect(await screen.findByText("Cardápio publicado.", undefined, espera)).toHaveAttribute("role", "status");
     expect(alterarPublicacao).toHaveBeenCalledWith("r2", true, expect.anything(), expect.any(FormData));
   });
 });
