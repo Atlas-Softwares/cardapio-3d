@@ -8,6 +8,7 @@ import { consultarEstatisticas } from "../../features/estatisticas/services/acoe
 import { TEMA_PADRAO } from "../../features/cardapio/models/restaurante";
 import { fecharBanco, obterBanco } from "../db/cliente";
 import { categorias, estatisticasDiarias, produtos, restaurantes } from "../db/schema";
+import { diaNoBrasil } from "../../features/estatisticas/models/evento";
 import { listarEstatisticas, registrarEvento } from "./estatisticas";
 
 const sessao = vi.hoisted(() => ({ restauranteId: "", negar: false }));
@@ -167,7 +168,8 @@ describe("POST /api/eventos", () => {
     const resposta = await POST(beacon(evento));
     expect(resposta.status).toBe(204);
     expect(await resposta.text()).toBe("");
-    expect(await total(prato, "ver-produto")).toBeGreaterThan(0);
+    // A rota grava no dia de hoje (Brasília), não no "agora" fixo dos outros testes.
+    expect(await total(prato, "ver-produto", diaNoBrasil(new Date()))).toBeGreaterThan(0);
   });
 
   it("responde igual para prato inexistente, sem revelar o cadastro", async () => {
