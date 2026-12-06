@@ -13,7 +13,8 @@ import { conferirDimensoes } from "../../features/modelos-3d/models/escala";
 import { LIMITE_GLB_BYTES } from "../../features/modelos-3d/models/arquivo";
 import type { DimensoesFisicas, OrigemModelo, ValidacaoEscala } from "../../shared/types/modelo-3d";
 import { prepararImagem } from "../armazenamento/imagem";
-import { armazenamento, interpretarChave } from "../armazenamento/local";
+import { descartarArquivos, gravarComDescarte, novoDescarte, type Descarte } from "../armazenamento/limpeza";
+import { armazenamento, interpretarChave, type ExtensaoArquivo } from "../armazenamento/local";
 import { exigirAdminDe } from "../auth/sessao";
 import { obterBanco } from "../db/cliente";
 import { categorias, modelos3d, produtos, restaurantes } from "../db/schema";
@@ -49,6 +50,18 @@ type IdentidadeEditavel = {
 /** Invalida as leituras públicas do restaurante após uma mutação. */
 function invalidar(slug: string) {
   updateTag(`restaurante:${slug}`);
+}
+
+/** Arquivos referenciados por um modelo, para conferir o descarte depois da gravação. */
+function arquivosDoModelo(modelo?: Pick<typeof modelos3d.$inferSelect, "glbChave" | "usdzChave" | "posterUrl">) {
+  return modelo ? [modelo.glbChave, modelo.usdzChave, modelo.posterUrl] : [];
+}
+
+/** Salva um arquivo e o anota como novo, para sair do armazenamento se a gravação for desfeita. */
+async function salvarNovo(descarte: Descarte, restauranteId: string, produtoId: string, extensao: ExtensaoArquivo, bytes: Uint8Array) {
+  const chave = await armazenamento.salvar(restauranteId, produtoId, extensao, bytes);
+  descarte.novas.push(chave);
+  return chave;
 }
 
 /** Valida o slug usado nas rotas, consultas e tags de cache. */
@@ -142,13 +155,18 @@ export async function excluirCategoria(slug: string, id: string) {
 export async function salvarProduto(slug: string, entrada: ProdutoEditavel, id?: string) {
   const { restauranteId } = await exigirAdminDe(slug);
   const textos = validarTextosProduto(entrada);
-  const produto = await (await obterBanco()).transaction((tx) => gravarProduto(tx, restauranteId, { ...entrada, ...textos }, id));
+  const descarte = novoDescarte();
+  const produto = await (await obterBanco()).transaction((tx) =>
+    gravarProduto(tx, restauranteId, { ...entrada, ...textos }, descarte, id));
   invalidar(slug);
+  await descartarArquivos(descarte.anteriores);
   return produto;
 }
 
 /** Grava os campos de um produto dentro de uma transação do restaurante. */
-async function gravarProduto(tx: Transacao, restauranteId: string, entrada: ProdutoEditavel, id?: string, novoId?: string) {
+async function gravarProduto(
+  tx: Transacao, restauranteId: string, entrada: ProdutoEditavel, descarte: Descarte, id?: string, novoId?: string,
+) {
   validarSlug(entrada.slug);
   if (!Number.isInteger(entrada.precoCentavos) || entrada.precoCentavos < 0) throw new Error("Preço inválido.");
   const medidas = entrada.dimensoes;
@@ -174,6 +192,7 @@ async function gravarProduto(tx: Transacao, restauranteId: string, entrada: Prod
   const filtro = and(eq(produtos.id, id), eq(produtos.restauranteId, restauranteId));
   const [atual] = await tx.select().from(produtos).where(filtro).for("update");
   if (!atual) throw new Error("Produto não encontrado.");
+  descarte.anteriores.push(atual.fotoUrl);
   validarDeclaracoes(valores.dietas ?? atual.dietas, valores.alergenos ?? atual.alergenos);
   const [salvo] = await tx.update(produtos).set(valores).where(filtro).returning();
   if (atual.larguraCm !== salvo.larguraCm || atual.profundidadeCm !== salvo.profundidadeCm || atual.alturaCm !== salvo.alturaCm) {
@@ -193,10 +212,17 @@ async function gravarProduto(tx: Transacao, restauranteId: string, entrada: Prod
 /** Exclui o produto e retira as referências públicas aos arquivos associados. */
 export async function excluirProduto(slug: string, id: string) {
   const { restauranteId } = await exigirAdminDe(slug);
-  const [excluido] = await (await obterBanco()).delete(produtos)
-    .where(and(eq(produtos.id, id), eq(produtos.restauranteId, restauranteId))).returning();
-  if (!excluido) throw new Error("Produto não encontrado.");
+  const anteriores = await (await obterBanco()).transaction(async (tx) => {
+    // O modelo sai em cascata com o produto: guarda os arquivos dele antes.
+    const [modelo] = await tx.select().from(modelos3d)
+      .where(and(eq(modelos3d.produtoId, id), eq(modelos3d.restauranteId, restauranteId))).for("update");
+    const [excluido] = await tx.delete(produtos)
+      .where(and(eq(produtos.id, id), eq(produtos.restauranteId, restauranteId))).returning();
+    if (!excluido) throw new Error("Produto não encontrado.");
+    return [excluido.fotoUrl, ...arquivosDoModelo(modelo)];
+  });
   invalidar(slug);
+  await descartarArquivos(anteriores);
 }
 
 /** Atualiza a identidade e valida o link de avaliação no servidor. */
@@ -211,13 +237,22 @@ export async function salvarIdentidade(slug: string, entrada: IdentidadeEditavel
     fundo: normalizarCor(entrada.tema.fundo, TEMA_PADRAO.fundo),
     texto: normalizarCor(entrada.tema.texto, TEMA_PADRAO.texto),
   };
-  const logoUrl = logo ? armazenamento.url(await armazenamento.salvar(restauranteId, restauranteId, "webp", await prepararImagem(logo)))
-    : validarUrlImagem(entrada.logoUrl, restauranteId);
-  await (await obterBanco()).update(restaurantes).set({
-    nome, logoUrl, tema, avaliacaoGoogleUrl, publicado: entrada.publicado,
-  }).where(eq(restaurantes.id, restauranteId));
+  const descarte = novoDescarte();
+  await gravarComDescarte(descarte, async () => {
+    const logoUrl = logo ? armazenamento.url(await salvarNovo(descarte, restauranteId, restauranteId, "webp", await prepararImagem(logo)))
+      : validarUrlImagem(entrada.logoUrl, restauranteId);
+    await (await obterBanco()).transaction(async (tx) => {
+      const [atual] = await tx.select({ logoUrl: restaurantes.logoUrl }).from(restaurantes)
+        .where(eq(restaurantes.id, restauranteId)).for("update");
+      descarte.anteriores.push(atual?.logoUrl);
+      await tx.update(restaurantes).set({
+        nome, logoUrl, tema, avaliacaoGoogleUrl, publicado: entrada.publicado,
+      }).where(eq(restaurantes.id, restauranteId));
+    });
+  });
   invalidar(slug);
   updateTag("restaurantes");
+  await descartarArquivos(descarte.anteriores);
 }
 
 /** Metadados editáveis do modelo enviado pelo painel. */
@@ -284,32 +319,36 @@ export async function salvarProdutoComArquivos(slug: string, entrada: ProdutoEdi
     lerArquivoModelo(arquivos.modelo?.usdz),
   ]);
   if (usdz) validarUploadUsdz(usdz);
-  await (await obterBanco()).transaction(async (tx) => {
+  const descarte = novoDescarte();
+  await gravarComDescarte(descarte, () => obterBanco().then((banco) => banco.transaction(async (tx) => {
     if (id !== undefined) {
       const [atual] = await tx.select({ id: produtos.id }).from(produtos)
         .where(and(eq(produtos.id, id), eq(produtos.restauranteId, restauranteId))).for("update");
       if (!atual) throw new Error("Produto não encontrado.");
     }
-    const fotoUrl = imagem ? armazenamento.url(await armazenamento.salvar(restauranteId, destino, "webp", imagem)) : entrada.fotoUrl;
-    const salvo = await gravarProduto(tx, restauranteId, { ...entrada, ...textos, fotoUrl }, id, destino);
+    const fotoUrl = imagem ? armazenamento.url(await salvarNovo(descarte, restauranteId, destino, "webp", imagem)) : entrada.fotoUrl;
+    const salvo = await gravarProduto(tx, restauranteId, { ...entrada, ...textos, fotoUrl }, descarte, id, destino);
     if (arquivos.modelo) {
-      await gravarModeloDaFicha(tx, restauranteId, usuarioId, salvo, arquivos.modelo, glb, usdz);
+      await gravarModeloDaFicha(tx, restauranteId, usuarioId, salvo, arquivos.modelo, descarte, glb, usdz);
     }
-  });
+  })));
   invalidar(slug);
+  await descartarArquivos(descarte.anteriores);
 }
 
 /** Atualiza o modelo e trata confirmações de escala somente com as medidas validadas no servidor. */
 async function gravarModeloDaFicha(
   tx: Transacao, restauranteId: string, usuarioId: string, produto: typeof produtos.$inferSelect,
-  edicao: EdicaoModelo, glb?: Uint8Array, usdz?: Uint8Array,
+  edicao: EdicaoModelo, descarte: Descarte, glb?: Uint8Array, usdz?: Uint8Array,
 ) {
   const filtro = and(eq(modelos3d.produtoId, produto.id), eq(modelos3d.restauranteId, restauranteId));
   if (!edicao.presente) {
-    await tx.delete(modelos3d).where(filtro);
+    const removidos = await tx.delete(modelos3d).where(filtro).returning();
+    descarte.anteriores.push(...removidos.flatMap((modelo) => arquivosDoModelo(modelo)));
     return;
   }
   const [anterior] = await tx.select().from(modelos3d).where(filtro);
+  descarte.anteriores.push(...arquivosDoModelo(anterior));
   if (!glb && !anterior) throw new Error("Envie o GLB do produto.");
   const { larguraCm, profundidadeCm, alturaCm } = produto;
   if (larguraCm === null || profundidadeCm === null || alturaCm === null) throw new Error("Cadastre as medidas do produto.");
@@ -324,8 +363,8 @@ async function gravarModeloDaFicha(
     temUsdz && resultado === "validada-arquivo" ? "pendente" : resultado;
   const arHabilitado = edicao.arHabilitado === true &&
     (validacaoEscala === "validada-arquivo" || validacaoEscala === "validada-aparelho");
-  const glbChave = glb ? await armazenamento.salvar(restauranteId, produto.id, "glb", glb) : anterior.glbChave;
-  const usdzChave = usdz ? await armazenamento.salvar(restauranteId, produto.id, "usdz", usdz) : usdzExistente ?? null;
+  const glbChave = glb ? await salvarNovo(descarte, restauranteId, produto.id, "glb", glb) : anterior.glbChave;
+  const usdzChave = usdz ? await salvarNovo(descarte, restauranteId, produto.id, "usdz", usdz) : usdzExistente ?? null;
   const agora = new Date();
   const mesmoArquivoConfirmado = confirmado && !glb && !usdz && usdzChave === anterior?.usdzChave;
   const valores = {
@@ -351,7 +390,8 @@ export async function salvarModelo(slug: string, produtoId: string, entrada: Mod
   const posterUrl = validarUrlImagem(entrada.posterUrl, restauranteId);
   if (usdz) validarUploadUsdz(usdz);
   const banco = await obterBanco();
-  await banco.transaction(async (tx) => {
+  const descarte = novoDescarte();
+  await gravarComDescarte(descarte, () => banco.transaction(async (tx) => {
     const [produto] = await tx.select().from(produtos)
       .where(and(eq(produtos.id, produtoId), eq(produtos.restauranteId, restauranteId))).for("update");
     if (!produto) throw new Error("Produto não encontrado.");
@@ -362,8 +402,11 @@ export async function salvarModelo(slug: string, produtoId: string, entrada: Mod
     if (entrada.arHabilitado && (usdz || conferido.validacaoEscala === "reprovada")) {
       throw new Error("AR exige escala conferida em todos os arquivos.");
     }
-    const glbChave = await armazenamento.salvar(restauranteId, produtoId, "glb", glb);
-    const usdzChave = usdz ? await armazenamento.salvar(restauranteId, produtoId, "usdz", usdz) : null;
+    const [anterior] = await tx.select().from(modelos3d)
+      .where(and(eq(modelos3d.produtoId, produtoId), eq(modelos3d.restauranteId, restauranteId)));
+    descarte.anteriores.push(...arquivosDoModelo(anterior));
+    const glbChave = await salvarNovo(descarte, restauranteId, produtoId, "glb", glb);
+    const usdzChave = usdz ? await salvarNovo(descarte, restauranteId, produtoId, "usdz", usdz) : null;
     // DECISÃO: com USDZ, a equivalência só é confirmada pela validação física explícita.
     const validacaoEscala: ValidacaoEscala =
       usdz && conferido.validacaoEscala === "validada-arquivo" ? "pendente" : conferido.validacaoEscala;
@@ -373,8 +416,9 @@ export async function salvarModelo(slug: string, produtoId: string, entrada: Mod
     };
     await tx.insert(modelos3d).values({ ...valores, produtoId, restauranteId })
       .onConflictDoUpdate({ target: modelos3d.produtoId, set: valores, setWhere: eq(modelos3d.restauranteId, restauranteId) });
-  });
+  }));
   invalidar(slug);
+  await descartarArquivos(descarte.anteriores);
 }
 
 /** Liga ou desliga AR sobre um modelo previamente validado pelo servidor. */

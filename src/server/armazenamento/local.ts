@@ -26,6 +26,8 @@ export interface Armazenamento {
   ler(chave: string): Promise<Uint8Array<ArrayBuffer>>;
   /** Monta uma URL de entrega pública para a chave. */
   url(chave: string): string;
+  /** Apaga chaves emitidas pelo adaptador; chave já ausente não é erro. */
+  remover(chaves: string[]): Promise<void>;
 }
 
 const uuid = "[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}";
@@ -67,6 +69,11 @@ export function criarArmazenamentoLocal(raiz = resolve(".dados/arquivos")): Arma
     url(chave) {
       if (!interpretarChave(chave)) throw new Error("Chave de arquivo inválida.");
       return `/arquivos/${chave}`;
+    },
+    async remover(chaves) {
+      // Confere todas antes de apagar qualquer uma.
+      const caminhos = chaves.map(caminho);
+      await Promise.all(caminhos.map((destino) => rm(destino, { force: true })));
     },
   };
 }

@@ -40,3 +40,15 @@ it("recusa chaves inválidas antes de ler ou gravar", async () => {
   await expect(disco.salvar("invalido", produtoId, "glb", Uint8Array.of(1))).rejects.toThrow("Chave de arquivo inválida.");
   expect(await readdir(raiz)).toEqual([]);
 });
+
+it("remove em lote, ignora chave já ausente e recusa o lote com chave inválida", async () => {
+  const disco = criarArmazenamentoLocal(raiz);
+  const fica = await disco.salvar(restauranteId, produtoId, "glb", Uint8Array.of(1));
+  const sai = await disco.salvar(restauranteId, produtoId, "png", Uint8Array.of(2));
+  const ausente = `${restauranteId}/${produtoId}/${"f".repeat(64)}.webp`;
+  await expect(disco.remover(["../fora", sai])).rejects.toThrow("Chave de arquivo inválida.");
+  expect((await readdir(join(raiz, restauranteId, produtoId))).length).toBe(2);
+  await disco.remover([sai, ausente]);
+  await disco.remover([]);
+  expect(await readdir(join(raiz, restauranteId, produtoId))).toEqual([fica.split("/").at(-1)]);
+});
