@@ -44,12 +44,16 @@ export type Dicionario = {
     nenhumParaDietas: string;
     /** Título sem resultado para a busca. */
     nenhumComBusca: (busca: string) => string;
+    /** Título sem resultado para a busca dentro das dietas selecionadas. */
+    nenhumComBuscaEDietas: (busca: string) => string;
     /** Título sem resultado só com o filtro 3D. */
     nenhumEm3d: string;
     /** Dica com dietas selecionadas. */
     dicaDietas: string;
     /** Dica com texto na busca. */
     dicaBusca: string;
+    /** Dica com texto na busca e dietas selecionadas. */
+    dicaBuscaEDietas: string;
     /** Dica só com o filtro 3D. */
     dicaCompleto: string;
     /** Botão que limpa busca e filtros. */
@@ -227,9 +231,11 @@ const PT: Dicionario = {
     emPreparacao: "Cardápio em preparação. Volte em breve.",
     nenhumParaDietas: "Nenhum prato para as dietas selecionadas",
     nenhumComBusca: (busca) => `Nenhum prato com “${busca}”`,
+    nenhumComBuscaEDietas: (busca) => `Nenhum prato com “${busca}” nas dietas selecionadas`,
     nenhumEm3d: "Nenhum prato em 3D",
     dicaDietas: "Altere os filtros ou veja o cardápio completo.",
     dicaBusca: "Confira a escrita ou veja o cardápio completo.",
+    dicaBuscaEDietas: "Confira a escrita, altere os filtros ou veja o cardápio completo.",
     dicaCompleto: "Veja o cardápio completo.",
     verCompleto: "Ver cardápio completo",
   },
@@ -336,9 +342,11 @@ const EN: Dicionario = {
     emPreparacao: "Menu coming soon. Please check back later.",
     nenhumParaDietas: "No dishes for the selected diets",
     nenhumComBusca: (busca) => `No dishes matching “${busca}”`,
+    nenhumComBuscaEDietas: (busca) => `No dishes matching “${busca}” for the selected diets`,
     nenhumEm3d: "No dishes in 3D",
     dicaDietas: "Change the filters or see the full menu.",
     dicaBusca: "Check the spelling or see the full menu.",
+    dicaBuscaEDietas: "Check the spelling, change the filters or see the full menu.",
     dicaCompleto: "See the full menu.",
     verCompleto: "See full menu",
   },
@@ -445,9 +453,11 @@ const ES: Dicionario = {
     emPreparacao: "Menú en preparación. Vuelve pronto.",
     nenhumParaDietas: "Ningún plato para las dietas seleccionadas",
     nenhumComBusca: (busca) => `Ningún plato con “${busca}”`,
+    nenhumComBuscaEDietas: (busca) => `Ningún plato con “${busca}” en las dietas seleccionadas`,
     nenhumEm3d: "Ningún plato en 3D",
     dicaDietas: "Cambia los filtros o mira el menú completo.",
     dicaBusca: "Revisa la escritura o mira el menú completo.",
+    dicaBuscaEDietas: "Revisa la escritura, cambia los filtros o mira el menú completo.",
     dicaCompleto: "Mira el menú completo.",
     verCompleto: "Ver menú completo",
   },

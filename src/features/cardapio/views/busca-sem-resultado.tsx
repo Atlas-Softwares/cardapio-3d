@@ -15,12 +15,17 @@ type BuscaSemResultadoProps = {
 /**
  * Ícone, título com o termo buscado, uma dica e a saída "Ver cardápio completo".
  * DECISÃO: sem texto na busca (só o filtro "Em 3D" ligado), o título vira
- * "Nenhum prato em 3D" e a dica não fala de escrita.
+ * "Nenhum prato em 3D" e a dica não fala de escrita. Com busca e dietas ao mesmo tempo,
+ * o título cita as duas causas (O3 do roteiro 5): "Nenhum prato com “suco” nas dietas selecionadas".
  */
 export function BuscaSemResultado({ busca, comDietas = false, aoVerTudo }: BuscaSemResultadoProps) {
   const { t } = useIdioma();
-  const titulo = comDietas ? t.cardapio.nenhumParaDietas : busca ? t.cardapio.nenhumComBusca(busca) : t.cardapio.nenhumEm3d;
-  const dica = comDietas ? t.cardapio.dicaDietas : busca ? t.cardapio.dicaBusca : t.cardapio.dicaCompleto;
+  const titulo = comDietas
+    ? busca ? t.cardapio.nenhumComBuscaEDietas(busca) : t.cardapio.nenhumParaDietas
+    : busca ? t.cardapio.nenhumComBusca(busca) : t.cardapio.nenhumEm3d;
+  const dica = comDietas
+    ? busca ? t.cardapio.dicaBuscaEDietas : t.cardapio.dicaDietas
+    : busca ? t.cardapio.dicaBusca : t.cardapio.dicaCompleto;
   return (
     <div className="flex flex-col items-center gap-3 px-4 pt-12 pb-4 text-center">
       <span aria-hidden="true" className="flex size-16 items-center justify-center rounded-full bg-marca-superficie-2">

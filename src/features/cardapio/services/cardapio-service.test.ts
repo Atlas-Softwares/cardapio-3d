@@ -68,6 +68,16 @@ describe("cardapio-service", () => {
     }
   });
 
+  it("foto ilustrativa não traz o aviso dentro do SVG: a legenda traduzida da página já diz isso", async () => {
+    for (const restaurante of await listarRestaurantes()) {
+      for (const produto of await listarProdutos(restaurante.slug)) {
+        if (!produto.foto.ilustrativa || !produto.foto.url.endsWith(".svg")) continue;
+        const svg = readFileSync(join(PASTA_PUBLIC, produto.foto.url), "utf8");
+        expect(svg, produto.foto.url).not.toMatch(/ilustrativa/i);
+      }
+    }
+  });
+
   it("busca restaurante pelo slug", async () => {
     expect((await obterRestaurante("demo"))?.nome).toBe("Restaurante Demonstração (exemplo)");
     expect(await obterRestaurante("nao-existe")).toBeNull();
