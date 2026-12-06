@@ -78,7 +78,18 @@ describe("Visualizador3D", () => {
     const activateAR = permitirAr(elemento);
     fireEvent.load(elemento);
     expect(elemento).toHaveAttribute("ar-scale", "fixed");
+    expect(elemento).toHaveAttribute("xr-environment");
     expect(elemento).toHaveAttribute("camera-controls");
+    // Palco realista: luz embutida, cor fiel, sombra de contato e câmera de quem está sentado.
+    expect(elemento).toHaveAttribute("environment-image", "neutral");
+    expect(elemento).toHaveAttribute("tone-mapping", "neutral");
+    expect(elemento).toHaveAttribute("exposure", "1");
+    expect(elemento).toHaveAttribute("shadow-intensity", "1");
+    expect(elemento).toHaveAttribute("shadow-softness", "0.9");
+    expect(elemento).toHaveAttribute("camera-orbit", "0deg 55deg auto");
+    expect(elemento).toHaveAttribute("min-camera-orbit", "auto 15deg auto");
+    expect(elemento).toHaveAttribute("max-camera-orbit", "auto 80deg auto");
+    expect(elemento).not.toHaveAttribute("skybox-image");
     expect(elemento.querySelector('[slot="ar-button"]')).toHaveAttribute("hidden");
     fireEvent.click(botaoMesa()!);
     expect(activateAR).toHaveBeenCalledOnce();

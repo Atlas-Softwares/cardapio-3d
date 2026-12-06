@@ -23,6 +23,7 @@ describe("atributosAr", () => {
       "ar-modes": "webxr scene-viewer quick-look",
       "ar-scale": "fixed",
       "ar-placement": "floor",
+      "xr-environment": true,
     });
     expect(atributosAr({ ...modelo, usdzUrl: "/prato.usdz" })["ios-src"]).toBe("/prato.usdz");
   });
