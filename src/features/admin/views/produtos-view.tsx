@@ -40,10 +40,14 @@ export type PropsEditorModeloPainel = {
   onChange: (modelo?: Modelo3D) => void;
   /** Volta à etapa das medidas ("Corrigir as medidas"). */
   aoCorrigirMedidas?: () => void;
+  /** Recebe as medidas do prato depois de calibrar o modelo escaneado. */
+  aoCalibrar?: (dimensoes: DimensoesFisicas) => void;
+  /** Nome do prato, mostrado no guia de escaneamento. */
+  nomeProduto?: string;
 };
 
 /** Contrato da etapa 4, "Testar no celular". */
-export type PropsTesteModeloPainel = Omit<PropsEditorModeloPainel, "posterUrl" | "aoCorrigirMedidas"> & {
+export type PropsTesteModeloPainel = Omit<PropsEditorModeloPainel, "posterUrl" | "aoCorrigirMedidas" | "aoCalibrar" | "nomeProduto"> & {
   /** Se o produto já foi salvo (só então a página pública existe). */
   publicado: boolean;
 };
@@ -399,7 +403,8 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
           {etapa === 2 && <p ref={(elemento) => { tituloEtapa.current = elemento; }} tabIndex={-1} className="sr-only">Etapa 3 de 4: modelo 3D</p>}
           <div data-slot="editor-modelo-3d">{editorVisitado && EditorModelo3D &&
             <EditorModelo3D restauranteSlug={restauranteSlug} produtoSlug={produtoSlug} posterUrl={foto?.url}
-              dimensoes={dimensoes} valor={modelo} onChange={alterarModelo} aoCorrigirMedidas={() => irPara(1)} />}
+              dimensoes={dimensoes} valor={modelo} onChange={alterarModelo} aoCorrigirMedidas={() => irPara(1)}
+              aoCalibrar={setDimensoes} nomeProduto={nome} />}
           </div>
         </fieldset>
 

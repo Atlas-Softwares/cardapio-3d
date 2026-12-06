@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Modelo3D } from "@/shared/types/modelo-3d";
+import { calcularCalibracao, medidasDoProduto } from "../models/calibracao";
 import { atualizarModelo, conferirGlb, medidasValidas } from "../models/conferencia-escala";
 import type { PropsEditorModelo3D } from "../models/editor-modelo-3d";
 import { consultarArquivo, guardarArquivo } from "../services/arquivos-sessao";
 
 /** Coordena a edição de arquivos, a conferência e o valor controlado pelo formulário. */
-export function useEditorModelo3D({ restauranteSlug, dimensoes, valor, onChange, posterUrl }: PropsEditorModelo3D) {
+export function useEditorModelo3D({ restauranteSlug, dimensoes, valor, onChange, posterUrl, aoCalibrar }: PropsEditorModelo3D) {
   const [erro, setErro] = useState<string>();
   const [lendo, setLendo] = useState(false);
   const operacao = useRef(0);
@@ -79,6 +80,44 @@ export function useEditorModelo3D({ restauranteSlug, dimensoes, valor, onChange,
     }
   }
 
+  /**
+   * Calibra o GLB enviado agora: reescala o arquivo para o diâmetro real do prato, mede de novo e
+   * passa as medidas novas ao produto (o AR usa o tamanho do próprio arquivo).
+   * DECISÃO: só o GLB é calibrado; um USDZ enviado sai do produto, porque a escala dele não é
+   * conferida no navegador (o iPhone passa a usar o USDZ gerado a partir do GLB calibrado).
+   */
+  async function calibrar(diametroRealCm: number) {
+    if (!glb?.medidas) return false;
+    const id = ++operacao.current;
+    setLendo(true);
+    setErro(undefined);
+    try {
+      const { fator } = calcularCalibracao(glb.medidas, diametroRealCm);
+      const [{ escalarGlb }, { lerGlb }] = await Promise.all([import("../services/escalar-glb"), import("../services/leitor-modelo")]);
+      const arquivo = await escalarGlb(glb.arquivo, fator);
+      const medidas = await lerGlb(arquivo);
+      if (id !== operacao.current) return false;
+      const { posterUrl: capa } = atual.current;
+      const novas = medidasDoProduto(medidas);
+      const novo: Modelo3D = {
+        glbUrl: guardarArquivo(restauranteSlug, arquivo, medidas),
+        posterUrl: capa ?? modelo?.posterUrl ?? "",
+        dimensoes: novas,
+        validacaoEscala: "pendente",
+        arHabilitado: false,
+        origem: "restaurante",
+      };
+      aoCalibrar?.(novas);
+      onChange(atualizarModelo(novo, novas, medidas));
+      return true;
+    } catch (falha) {
+      if (id === operacao.current) setErro(falha instanceof Error ? falha.message : "Não foi possível calibrar o modelo.");
+      return false;
+    } finally {
+      if (id === operacao.current) setLendo(false);
+    }
+  }
+
   /** Remove o modelo associado ao produto, incluindo seu USDZ. */
   function removerModelo() {
     operacao.current += 1;
@@ -107,6 +146,6 @@ export function useEditorModelo3D({ restauranteSlug, dimensoes, valor, onChange,
   return {
     modelo, glb, usdz, glbExpirado, usdzExpirado, conferencia, motivoAr,
     medidasPreenchidas: medidasValidas(dimensoes),
-    erro, lendo, selecionar, removerModelo, removerUsdz, alterarAr,
+    erro, lendo, selecionar, removerModelo, removerUsdz, alterarAr, calibrar,
   };
 }
