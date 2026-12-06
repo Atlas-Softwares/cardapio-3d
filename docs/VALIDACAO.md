@@ -268,9 +268,9 @@ Prints: `C:/Users/cicer/cardapio-wt/validacao-navegador-2/*.png` (relatório com
 **Observações (não bloqueiam):**
 - **O1:** no passo 1 do cadastro não há "Salvar produto" ("Fechar formulário" e "Continuar: medidas"). Para mudar só uma dieta de um prato pronto, é preciso ir até "Medidas do prato" para salvar.
 - **O2:** para conferir "prato com tudo zero" numa próxima rodada, rode o roteiro de estatísticas logo depois do `db:semear`, antes de abrir qualquer produto (o pão de queijo começa com 0 em tudo).
-- **O3 (texto):** com busca e dieta ligadas ao mesmo tempo, o estado vazio diz só "Nenhum prato para as dietas selecionadas", mesmo quando a busca também é a causa (ex.: "suco" com Vegano e Em 3D).
+- **O3 (texto):** com busca e dieta ligadas ao mesmo tempo, o estado vazio diz só "Nenhum prato para as dietas selecionadas", mesmo quando a busca também é a causa (ex.: "suco" com Vegano e Em 3D). **Corrigida em `fix/observacoes-teste-5`:** com busca e dieta, o título vira "Nenhum prato com “suco” nas dietas selecionadas" e a dica fala de escrita e filtros, em pt, en e es.
 - **O4:** em 390 e 320 px, "(exemplo)" não aparece no cabeçalho do demo (o nome é cortado em 2 linhas). Se for importante ali, trocar o nome por um mais curto, como "Demonstração (exemplo)".
-- **O5 (já existia):** no produto sem modelo, "Imagem ilustrativa" aparece duas vezes: dentro do próprio SVG de demonstração e na legenda.
+- **O5 (já existia):** no produto sem modelo, "Imagem ilustrativa" aparece duas vezes: dentro do próprio SVG de demonstração e na legenda. **Corrigida em `fix/observacoes-teste-5`:** o texto saiu dos 13 SVGs de demonstração; fica só a legenda da página, que é lida pelo leitor de tela e traduzida.
 
 **Dados de teste no banco do `teste5`:** os admins da Cantina `teste5-320@`, `teste5-390@`, `teste5-1280@` e `teste5b-1280@cantina.test`, e as visitas extras somadas às estatísticas.
 

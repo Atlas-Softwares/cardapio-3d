@@ -15,6 +15,7 @@ import { montarCardapio, traduzirSecoes } from "../view-models/cardapio-view-mod
 import { montarDetalheProduto } from "../view-models/produto-view-model";
 import { AvisoCarregando } from "./aviso-carregando";
 import { AvisoEsgotado } from "./aviso-esgotado";
+import { BuscaSemResultado } from "./busca-sem-resultado";
 import { CardapioView } from "./cardapio-view";
 import { ProdutoView } from "./produto-view";
 
@@ -82,6 +83,21 @@ describe("cardápio em inglês", () => {
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "xyz" } });
     expect(screen.getByText("No dishes matching “xyz”")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "See full menu" })).toBeInTheDocument();
+  });
+
+  it("o estado vazio com busca e dietas cita as duas causas em cada idioma", () => {
+    const { unmount } = noIdioma("en", <BuscaSemResultado busca="suco" comDietas aoVerTudo={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: "No dishes matching “suco” for the selected diets" })).toBeInTheDocument();
+    expect(screen.getByText("Check the spelling, change the filters or see the full menu.")).toBeInTheDocument();
+    unmount();
+    const espanhol = noIdioma("es", <BuscaSemResultado busca="suco" comDietas aoVerTudo={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: "Ningún plato con “suco” en las dietas seleccionadas" })).toBeInTheDocument();
+    expect(screen.getByText("Revisa la escritura, cambia los filtros o mira el menú completo.")).toBeInTheDocument();
+    espanhol.unmount();
+    // Só dietas, sem texto na busca: o título de antes.
+    noIdioma("pt", <BuscaSemResultado busca="" comDietas aoVerTudo={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: "Nenhum prato para as dietas selecionadas" })).toBeInTheDocument();
+    expect(screen.getByText("Altere os filtros ou veja o cardápio completo.")).toBeInTheDocument();
   });
 
   it("destaques e selo de esgotado também mudam de idioma", () => {
