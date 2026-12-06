@@ -8,7 +8,7 @@ import { BotaoImprimir } from "./botao-imprimir";
 export type CartaoMesa = {
   /** Número da mesa (1 a 999). */
   mesa: number;
-  /** Endereço público do cardápio com `?mesa=N`, codificado no QR e escrito por extenso. */
+  /** Endereço público do cardápio com `?mesa=N&t=...` (assinatura da mesa), codificado no QR e escrito por extenso. */
   url: string;
   /** SVG do QR gerado no servidor (só retângulos e caminhos, sem scripts). */
   qrSvg: string;
@@ -26,6 +26,8 @@ type QrMesasViewProps = {
   cartoes: CartaoMesa[];
   /** Cartões por folha escolhidos. */
   copias: CopiasPorFolha;
+  /** Produção sem CARDAPIO_SEGREDO_QR: os QRs saem sem assinatura e não chamam o garçom. */
+  semAssinatura?: boolean;
 };
 
 /** Grade de cada opção de cartões por folha: 1 ocupa a folha, 2 empilha, 4 em 2 × 2. */
@@ -50,7 +52,7 @@ const TAMANHO_NUMERO: Record<CopiasPorFolha, string> = {
 };
 
 /** Controles (escondidos na impressão) e os cartões das mesas, separados por folha. */
-export function QrMesasView({ restauranteSlug, restauranteNome, url, cartoes, copias }: QrMesasViewProps) {
+export function QrMesasView({ restauranteSlug, restauranteNome, url, cartoes, copias, semAssinatura = false }: QrMesasViewProps) {
   const base = `/painel/qr-mesas?restaurante=${encodeURIComponent(restauranteSlug)}`;
   const folhas = agruparEmFolhas(cartoes, copias);
   return (
@@ -87,7 +89,14 @@ export function QrMesasView({ restauranteSlug, restauranteNome, url, cartoes, co
           <p className={css.mensagem}>
             {cartoes.length} {cartoes.length === 1 ? "mesa" : "mesas"} em {folhas.length} {folhas.length === 1 ? "folha" : "folhas"}.
             {" "}A quantidade de mesas e o botão &quot;Chamar garçom&quot; ficam em Chamados, no painel.
+            {" "}Cada QR leva a assinatura da mesa: QRs impressos antes desta versão não chamam o garçom.
           </p>
+          {semAssinatura && (
+            <p role="alert" className={css.erro}>
+              Os QRs estão sem assinatura e não vão chamar o garçom. Peça à equipe técnica para configurar
+              CARDAPIO_SEGREDO_QR e gere os cartões de novo.
+            </p>
+          )}
         </div>
 
         <section aria-label="Cartões para imprimir" className="grid gap-6 print:block">
