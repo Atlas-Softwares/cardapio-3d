@@ -191,7 +191,8 @@ describe("telas do painel", () => {
     expect(slot).toBeEmptyDOMElement();
     expect(screen.queryByText("Teste com um prato de verdade")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Modelo 3D" }));
-    expect(await within(slot).findByText("Selecionar arquivo GLB")).toBeInTheDocument();
+    // O guia de escanear também cita o texto; basta haver o campo de envio.
+    expect((await within(slot).findAllByText("Selecionar arquivo GLB")).length).toBeGreaterThan(0);
     expect(screen.queryByText("Teste com um prato de verdade")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Testar no celular" }));
     expect(await screen.findByRole("heading", { name: "Teste com um prato de verdade" })).toBeVisible();
