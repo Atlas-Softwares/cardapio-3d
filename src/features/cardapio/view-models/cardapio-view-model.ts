@@ -1,6 +1,7 @@
 // Dados prontos para a página do cardápio: seções por categoria com os cards.
 import type { Dieta } from "../models/alimentacao";
 import { ancoraDaCategoria, ordenarCategorias, type Categoria } from "../models/categoria";
+import { estaEsgotado } from "../models/disponibilidade";
 import { formatarPreco } from "../models/preco";
 import { temModeloUtilizavel, type FotoProduto, type Produto } from "../models/produto";
 
@@ -28,6 +29,12 @@ export type CardProdutoViewModel = {
    * com 3D e AR desligado gira na página, então também está "disponível em 3D".
    */
   tem3d: boolean;
+  /** Dia (Brasília) da marcação de esgotado que o servidor entregou; ausente se disponível. */
+  esgotadoEm?: string;
+  /** Marcado pelo restaurante para a seção "Destaques". */
+  destaque?: boolean;
+  /** Esgotado no dia do aparelho; preenchido por aplicarDisponibilidade. */
+  esgotado?: boolean;
 };
 
 /** Seção do cardápio (uma categoria). */
@@ -53,6 +60,8 @@ export function montarCardProduto(restauranteSlug: string, produto: Produto): Ca
     href: `/${restauranteSlug}/${produto.slug}`,
     tem3d: temModeloUtilizavel(produto),
     dietas: produto.dietas,
+    esgotadoEm: produto.esgotadoEm,
+    destaque: produto.destaque,
   };
 }
 
@@ -76,6 +85,31 @@ export function montarCardapio(
         .map((p) => montarCardProduto(restauranteSlug, p)),
     }))
     .filter((secao) => secao.produtos.length > 0);
+}
+
+/** Seções do dia e a seção "Destaques" do topo. */
+export type CardapioDoDia = {
+  /** Seções com os esgotados marcados e no fim de cada categoria. */
+  secoes: SecaoCardapioViewModel[];
+  /** Pratos em destaque disponíveis hoje, na ordem do cardápio. */
+  destaques: CardProdutoViewModel[];
+};
+
+/**
+ * Aplica o dia atual ao cardápio: marca os esgotados, leva-os para o fim da categoria
+ * (mantendo a ordem dos demais) e separa os destaques.
+ * `hoje` null = ainda no servidor; vale a marcação que veio da consulta.
+ * DECISÃO: prato esgotado continua aparecendo na busca e nos filtros (o cliente vê que
+ * existe e que acabou hoje), mas sai da seção Destaques: destacar o que não tem não ajuda.
+ * DECISÃO: o destaque também fica na categoria dele; a seção Destaques é um atalho.
+ */
+export function aplicarDisponibilidade(secoes: readonly SecaoCardapioViewModel[], hoje: string | null): CardapioDoDia {
+  const doDia = secoes.map((secao) => {
+    const produtos = secao.produtos.map((produto) => ({ ...produto, esgotado: estaEsgotado(produto.esgotadoEm, hoje) }));
+    return { ...secao, produtos: [...produtos.filter((p) => !p.esgotado), ...produtos.filter((p) => p.esgotado)] };
+  });
+  const destaques = doDia.flatMap((secao) => secao.produtos.filter((p) => p.destaque && !p.esgotado));
+  return { secoes: doDia, destaques };
 }
 
 /** Critérios de filtro escolhidos pelo cliente na página do cardápio. */

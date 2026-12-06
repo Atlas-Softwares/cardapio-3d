@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { cacheTag } from "next/cache";
 import type { Categoria } from "../../features/cardapio/models/categoria";
+import { hojeNoBrasil } from "../../features/cardapio/models/disponibilidade";
 import type { Produto } from "../../features/cardapio/models/produto";
 import type { Restaurante } from "../../features/cardapio/models/restaurante";
 import { urlModelo } from "../armazenamento/url-modelo";
@@ -58,6 +59,9 @@ async function consultarProdutos(restauranteSlug: string, produtoSlug?: string):
       eq(categorias.publicado, true), eq(produtos.publicado, true),
       produtoSlug === undefined ? undefined : eq(produtos.slug, produtoSlug)))
     .orderBy(categorias.ordem, produtos.slug);
+  // Chamado dentro de "use cache": a data fica guardada junto com a lista. O navegador
+  // confere de novo com o dia dele, então a marcação de ontem some mesmo com o cache antigo.
+  const hoje = hojeNoBrasil();
   return linhas.map(({ produto: p, categoriaSlug, modelo: m }) => ({
     id: p.id,
     restauranteSlug,
@@ -69,6 +73,8 @@ async function consultarProdutos(restauranteSlug: string, produtoSlug?: string):
     dietas: p.dietas,
     alergenos: p.alergenos,
     foto: { url: p.fotoUrl, descricao: p.fotoDescricao, ilustrativa: p.fotoIlustrativa },
+    esgotadoEm: p.esgotadoEm === hoje ? p.esgotadoEm : undefined,
+    destaque: p.destaque,
     modelo: m && p.larguraCm !== null && p.profundidadeCm !== null && p.alturaCm !== null ? {
       glbUrl: urlModelo(m.glbChave, restauranteSlug, "glb"),
       usdzUrl: m.usdzChave ? urlModelo(m.usdzChave, restauranteSlug, "usdz") : undefined,

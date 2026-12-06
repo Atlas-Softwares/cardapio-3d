@@ -1,7 +1,10 @@
 "use server";
 
 import "server-only";
-import { excluirCategoria, excluirProduto, lerPainel, moverCategoria, salvarCategoria, salvarIdentidade, salvarProdutoComArquivos } from "@/server/repositorios/painel";
+import {
+  excluirCategoria, excluirProduto, lerPainel, marcarDestaque, marcarEsgotado, moverCategoria, salvarCategoria, salvarIdentidade,
+  salvarProdutoComArquivos,
+} from "@/server/repositorios/painel";
 import { apagarTemporarios, receberArquivos } from "@/server/armazenamento/temporarios";
 import { obterDadosPainel } from "./dados-iniciais";
 import type { ArquivoPainel } from "../models/envio";
@@ -46,6 +49,12 @@ export async function editarPainel(slug: string, pedido: EdicaoPainel<ArquivoPai
       case "ordenar-categoria":
         await moverCategoria(slug, edicao.id, edicao.sentido);
         break;
+      case "esgotado":
+        await marcarEsgotado(slug, edicao.id, edicao.esgotado === true);
+        break;
+      case "destaque":
+        await marcarDestaque(slug, edicao.id, edicao.destaque === true);
+        break;
       case "excluir-produto":
         await excluirProduto(slug, edicao.id);
         break;
@@ -80,7 +89,7 @@ export async function editarPainel(slug: string, pedido: EdicaoPainel<ArquivoPai
       const causa = erro.cause as { code?: string } | undefined;
       if (causa?.code === "23505") return { erro: "Já existe um cadastro com esse nome." };
       if (causa?.code === "23503") return { erro: "Este registro ainda está vinculado a outro cadastro." };
-      if (/^(?:Acesso administrativo|Categoria não encontrada|Produto não encontrado|Mova ou exclua|Selecione|Informe|Envie|Cadastre|GLB |USDZ |O GLB|O conteúdo|O arquivo|O modelo|Use um GLB|Use arquivos|Textura |Diretório USDZ|Entrada USDZ|Cabeçalho USDZ|Caminho ou conteúdo USDZ|Conteúdo USDZ|Preço inválido)/.test(erro.message)) {
+      if (/^(?:Acesso administrativo|Categoria não encontrada|Produto não encontrado|Mova ou exclua|Selecione|Informe|Envie|Cadastre|GLB |USDZ |O GLB|O conteúdo|O arquivo|O modelo|Use um GLB|Use arquivos|Textura |Diretório USDZ|Entrada USDZ|Cabeçalho USDZ|Caminho ou conteúdo USDZ|Conteúdo USDZ|Preço inválido|Limite de [0-9]+ destaques)/.test(erro.message)) {
         return { erro: erro.message };
       }
     }

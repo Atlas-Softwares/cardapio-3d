@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { lerCopias, origemDoSite, urlDoCardapio } from "./qr-mesas";
+import { agruparEmFolhas, lerCopias, numerosDasMesas, origemDoSite, urlDaMesa, urlDoCardapio } from "./qr-mesas";
 
 /** Cabeçalhos de pedido a partir de um objeto simples. */
 const cab = (valores: Record<string, string>) => new Headers(valores);
@@ -46,5 +46,18 @@ describe("origemDoSite", () => {
 describe("urlDoCardapio", () => {
   it("monta o endereço público do restaurante", () => {
     expect(urlDoCardapio("https://cardapio.test", "bistro-aurora")).toBe("https://cardapio.test/bistro-aurora");
+  });
+});
+
+describe("cartões por mesa", () => {
+  it("monta a URL com a mesa e numera de 1 até a quantidade", () => {
+    expect(urlDaMesa("https://cardapio.test", "bistrô aurora", 12)).toBe("https://cardapio.test/bistr%C3%B4%20aurora?mesa=12");
+    expect(numerosDasMesas(3)).toEqual([1, 2, 3]);
+  });
+
+  it("agrupa os cartões em folhas, com a última incompleta", () => {
+    expect(agruparEmFolhas([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    expect(agruparEmFolhas([1, 2, 3], 4)).toEqual([[1, 2, 3]]);
+    expect(agruparEmFolhas([1, 2], 1)).toEqual([[1], [2]]);
   });
 });

@@ -1,6 +1,6 @@
 import "server-only";
 import { sql } from "drizzle-orm";
-import { boolean, check, date, doublePrecision, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, doublePrecision, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { ALERGENOS, DIETAS } from "../../features/cardapio/models/alimentacao";
 import type { TemaRestaurante } from "../../features/cardapio/models/restaurante";
 import { TIPOS_EVENTO } from "../../features/estatisticas/models/evento";
@@ -29,7 +29,27 @@ export const restaurantes = pgTable("restaurantes", {
   tema: jsonb().$type<TemaRestaurante>().notNull(),
   avaliacaoGoogleUrl: text("avaliacao_google_url"),
   publicado: boolean().default(false).notNull(),
-});
+  /** Quantidade de mesas com QR numerado. */
+  quantidadeMesas: integer("quantidade_mesas").default(1).notNull(),
+  /** Aceita solicitações de atendimento das mesas. */
+  chamadosHabilitados: boolean("chamados_habilitados").default(false).notNull(),
+}, (t) => [check("restaurantes_quantidade_mesas_valida", sql`${t.quantidadeMesas} between 1 and 999`)]);
+
+/** Solicitações anônimas de atendimento. */
+export const chamadosMesa = pgTable("chamados_mesa", {
+  id: uuid().defaultRandom().primaryKey(),
+  restauranteId: uuid("restaurante_id").notNull().references(() => restaurantes.id, { onDelete: "cascade" }),
+  mesa: integer().notNull(),
+  motivo: text().$type<"garcom" | "conta">().notNull(),
+  criado: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  atendido: timestamp({ withTimezone: true }),
+}, (t) => [
+  check("chamados_mesa_numero_valido", sql`${t.mesa} between 1 and 999`),
+  check("chamados_mesa_motivo_valido", sql`${t.motivo} in ('garcom', 'conta')`),
+  uniqueIndex("chamados_mesa_aberto_unico").on(t.restauranteId, t.mesa, t.motivo).where(sql`${t.atendido} is null`),
+  index("chamados_mesa_intervalo").on(t.restauranteId, t.mesa, t.criado),
+  index("chamados_mesa_fila").on(t.restauranteId, t.criado).where(sql`${t.atendido} is null`),
+]);
 
 /** Credenciais e identificação dos administradores. */
 export const usuarios = pgTable("usuarios", {
@@ -103,6 +123,13 @@ export const produtos = pgTable("produtos", {
   larguraCm: doublePrecision("largura_cm"),
   profundidadeCm: doublePrecision("profundidade_cm"),
   alturaCm: doublePrecision("altura_cm"),
+  /**
+   * Dia (horário de Brasília) em que o prato foi marcado como esgotado.
+   * Guarda a data, não um booleano: no dia seguinte o prato volta sozinho.
+   */
+  esgotadoEm: date("esgotado_em", { mode: "string" }),
+  /** Aparece na seção "Destaques" do topo do cardápio (até 3 por restaurante, conferido no servidor). */
+  destaque: boolean().default(false).notNull(),
 }, (t) => [
   unique().on(t.restauranteId, t.slug),
   unique().on(t.restauranteId, t.id),

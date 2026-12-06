@@ -8,10 +8,13 @@ import { LinkVoltarCardapio as Link } from "../view-models/link-voltar-cardapio"
 import { Visualizador3D } from "@/features/visualizador-3d/views/visualizador-3d";
 import type { ProdutoDoEvento } from "@/features/estatisticas/models/evento";
 import { EventoDeVista } from "@/features/estatisticas/views/evento-de-vista";
+import type { DadosCompartilhamento } from "@/features/compartilhar/models/compartilhamento";
+import { BotaoCompartilhar } from "@/features/compartilhar/views/botao-compartilhar";
 
 import type { FotoProduto } from "../models/produto";
 import { ROTULO_ALERGENO, ROTULO_DIETA } from "../models/alimentacao";
 import type { DetalheProdutoViewModel, ModeloProdutoViewModel } from "../view-models/produto-view-model";
+import { AvisoEsgotado } from "./aviso-esgotado";
 import { TituloProduto } from "./titulo-produto";
 import { CapaEmTransicao, TransicaoCardapio } from "./transicoes-cardapio";
 
@@ -19,6 +22,8 @@ import { CapaEmTransicao, TransicaoCardapio } from "./transicoes-cardapio";
 type ProdutoViewProps = {
   /** Dados prontos do produto. */
   produto: DetalheProdutoViewModel;
+  /** Título, texto e link do botão "Compartilhar"; sem ele o botão não aparece. */
+  compartilhamento?: DadosCompartilhamento;
 };
 
 /** Props da seção 3D. */
@@ -83,7 +88,7 @@ function SecaoModelo({ nome, foto, modelo, contextoEvento }: SecaoModeloProps) {
 }
 
 /** Página do produto; sem modelo utilizável, mostra só a foto. */
-export function ProdutoView({ produto }: ProdutoViewProps) {
+export function ProdutoView({ produto, compartilhamento }: ProdutoViewProps) {
   const conteudo = (
     <main className="mx-auto flex max-w-3xl flex-col gap-5 px-4 pt-4 pb-10">
       <EventoDeVista contexto={produto.contextoEvento} />
@@ -102,7 +107,10 @@ export function ProdutoView({ produto }: ProdutoViewProps) {
       <div className="flex flex-col gap-2">
         <TituloProduto>{produto.nome}</TituloProduto>
         <p className="text-lg font-bold">{produto.preco}</p>
+        <AvisoEsgotado esgotadoEm={produto.esgotadoEm} />
         <p className="leading-relaxed text-marca-texto-suave">{produto.descricao}</p>
+        {/* Logo abaixo do texto: quem quer mandar o prato a alguém decide depois de ler. */}
+        {compartilhamento && <div className="pt-1"><BotaoCompartilhar dados={compartilhamento} /></div>}
       </div>
 
       {produto.modelo ? (

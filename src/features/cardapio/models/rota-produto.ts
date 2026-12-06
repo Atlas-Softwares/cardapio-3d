@@ -5,6 +5,14 @@ import { slugReservado } from "./restaurante";
 /** Formato de slug aceito nas URLs do cardápio: minúsculas, números e hífens. */
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+/**
+ * Arquivos de metadata do Next que vivem em /<restaurante>/<arquivo> (prévia do cardápio
+ * ao compartilhar). Não são pratos: o proxy não pode responder 404 para eles.
+ * DECISÃO: um prato com esse slug ficaria escondido atrás do arquivo; o risco é aceito
+ * (nenhum nome de prato vira "opengraph-image").
+ */
+const ARQUIVOS_DO_RESTAURANTE = new Set(["opengraph-image", "twitter-image", "icon", "apple-icon"]);
+
 /** Restaurante e produto lidos da URL. */
 export type RotaProduto = {
   /** Slug do restaurante (primeiro segmento). */
@@ -23,5 +31,6 @@ export function extrairRotaProduto(caminho: string): RotaProduto | null {
   if (segmentos.length !== 2) return null;
   const [restauranteSlug, produtoSlug] = segmentos;
   if (!SLUG.test(restauranteSlug) || !SLUG.test(produtoSlug) || slugReservado(restauranteSlug)) return null;
+  if (ARQUIVOS_DO_RESTAURANTE.has(produtoSlug)) return null;
   return { restauranteSlug, produtoSlug };
 }
