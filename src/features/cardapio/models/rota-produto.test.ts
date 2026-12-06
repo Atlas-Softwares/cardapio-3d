@@ -29,4 +29,11 @@ describe("extrairRotaProduto", () => {
     expect(extrairRotaProduto("/demo/logo.svg")).toBeNull();
     expect(extrairRotaProduto("/Demo/Prato")).toBeNull();
   });
+
+  it("deixa passar a prévia do cardápio ao compartilhar (não é prato)", () => {
+    expect(extrairRotaProduto("/demo/opengraph-image")).toBeNull();
+    expect(extrairRotaProduto("/demo/twitter-image")).toBeNull();
+    expect(extrairRotaProduto("/demo/icon")).toBeNull();
+    expect(extrairRotaProduto("/demo/opengraph-imagem")).toEqual({ restauranteSlug: "demo", produtoSlug: "opengraph-imagem" });
+  });
 });
