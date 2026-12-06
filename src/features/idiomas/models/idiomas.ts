@@ -10,6 +10,14 @@ export type Idioma = (typeof IDIOMAS)[number];
 /** Idiomas que o restaurante pode ligar além do português. */
 export const IDIOMAS_EXTRAS = ["en", "es"] as const;
 
+/**
+ * Chave geral dos idiomas extras.
+ * DECISÃO (usuário, 06/12): o MVP sai só em português. Com false, o cardápio ignora ?lang=, a aba
+ * e o navegador, o seletor some e o painel esconde a configuração e os campos de tradução.
+ * Reversível: dicionário, traduções e colunas do banco continuam; basta voltar para true.
+ */
+export const IDIOMAS_LIGADOS = false;
+
 /** Inglês ou espanhol. */
 export type IdiomaExtra = (typeof IDIOMAS_EXTRAS)[number];
 
@@ -89,6 +97,11 @@ export function escolherIdioma({ parametro, guardado, preferidos = [], habilitad
     if (valido(idioma)) return idioma;
   }
   return "pt";
+}
+
+/** Idiomas extras que valem agora: os ligados pelo restaurante, ou nenhum com IDIOMAS_LIGADOS desligado. */
+export function idiomasAtivos(ligados: readonly IdiomaExtra[] | undefined, chave: boolean = IDIOMAS_LIGADOS): IdiomaExtra[] {
+  return chave ? [...(ligados ?? [])] : [];
 }
 
 /** Texto de um campo no idioma; sem tradução (ou em português) devolve o original. */

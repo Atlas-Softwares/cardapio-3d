@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { MesaNoCardapio } from "@/features/mesa-garcom/views/mesa-no-cardapio";
 
 import type { CabecalhoViewModel } from "../view-models/cabecalho-view-model";
+import { IDIOMAS_LIGADOS } from "@/features/idiomas/models/idiomas";
 import { SeletorIdioma } from "@/features/idiomas/views/seletor-idioma";
 import { QrAvaliacao } from "./qr-avaliacao";
 
@@ -41,7 +42,8 @@ export function CabecalhoRestaurante({ cabecalho }: CabecalhoRestauranteProps) {
           <span className="line-clamp-2 text-base leading-[22px] font-semibold break-words">{cabecalho.nome}</span>
         </Link>
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          <SeletorIdioma />
+          {/* MVP só em português: o seletor volta quando IDIOMAS_LIGADOS for true. */}
+          {IDIOMAS_LIGADOS && <SeletorIdioma />}
           <Suspense fallback={null}><MesaNoCardapio slug={cabecalho.hrefCardapio.slice(1)} /></Suspense>
           {cabecalho.avaliacao && <QrAvaliacao avaliacao={cabecalho.avaliacao} />}
         </div>

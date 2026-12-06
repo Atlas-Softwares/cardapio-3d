@@ -11,6 +11,7 @@ import { metadadosNaoEncontrado, metadadosRestaurante } from "@/features/cardapi
 import { comCompartilhamento } from "@/features/compartilhar/view-models/metadados-compartilhamento";
 import { CabecalhoRestaurante } from "@/features/cardapio/views/cabecalho-restaurante";
 import { TemaRestaurante } from "@/features/cardapio/views/tema-restaurante";
+import { idiomasAtivos } from "@/features/idiomas/models/idiomas";
 import { ProvedorIdioma } from "@/features/idiomas/view-models/contexto-idioma";
 
 /** Parâmetros da rota /[restaurante]. */
@@ -54,8 +55,9 @@ export default async function RestauranteLayout({ children, params }: Restaurant
 
   return (
     <TemaRestaurante estilo={estiloDoTema(restaurante)}>
-      {/* Idioma escolhido no cliente (?lang, aba, navegador); o HTML pré-renderizado sai em português. */}
-      <ProvedorIdioma habilitados={restaurante.idiomas ?? []}>
+      {/* Idioma escolhido no cliente (?lang, aba, navegador); o HTML pré-renderizado sai em português.
+          Com IDIOMAS_LIGADOS desligado (MVP só em português), nenhum extra vale e ?lang= é ignorado. */}
+      <ProvedorIdioma habilitados={idiomasAtivos(restaurante.idiomas)}>
         <CabecalhoRestaurante cabecalho={montarCabecalho(restaurante, qrSvg)} />
         {children}
       </ProvedorIdioma>

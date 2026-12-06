@@ -11,6 +11,13 @@ vi.mock("../services/acoes-sessao", () => ({
   sairDoPainel: vi.fn(async () => {}),
 }));
 vi.mock("../services/acoes-painel", () => ({ editarPainel: vi.fn() }));
+// O MVP sai só em português (IDIOMAS_LIGADOS = false). Estes testes ligam a chave para continuar
+// conferindo a configuração de idiomas e as traduções, que voltam ao trocar a constante para true.
+// O comportamento padrão, sem idiomas, está em so-portugues-painel.test.tsx.
+vi.mock("@/features/idiomas/models/idiomas", async (original) => {
+  const modulo = await original<typeof import("@/features/idiomas/models/idiomas")>();
+  return { ...modulo, IDIOMAS_LIGADOS: true, idiomasAtivos: (ligados?: readonly IdiomaExtra[]) => modulo.idiomasAtivos(ligados, true) };
+});
 
 /** Dados do painel com os idiomas ligados pedidos. */
 function dados(idiomas: IdiomaExtra[] = []): DadosPainel {
