@@ -11,7 +11,11 @@ import { consumirFoco } from "../view-models/foco-navegacao";
 export function TituloProduto({ children }: { /** Nome do produto. */ children: ReactNode }) {
   const titulo = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (consumirFoco("produto")) titulo.current?.focus({ preventScroll: true });
+    if (!consumirFoco("produto")) return;
+    // Achado A2 (teste 5): vindo do fim de uma lista longa, o roteador às vezes não rola
+    // (o topo da página nova já está visível) e o link "Cardápio" fica sob o cabeçalho fixo.
+    window.scrollTo(0, 0);
+    titulo.current?.focus({ preventScroll: true });
   }, []);
   return (
     <h1 ref={titulo} tabIndex={-1}
