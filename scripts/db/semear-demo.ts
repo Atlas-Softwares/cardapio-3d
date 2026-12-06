@@ -71,7 +71,7 @@ export async function semearDemo({ administradores = true, estatisticas = true }
     await banco.transaction(async (tx) => {
       const [restaurante] = await tx.insert(restaurantes).values({
         slug: demo.slug, nome: demo.nome, descricao: demo.descricao, logoUrl: demo.logo,
-        tema: demo.tema, avaliacaoGoogleUrl: demo.avaliacaoGoogleUrl, publicado: true,
+        tema: demo.tema, avaliacaoGoogleUrl: demo.avaliacaoGoogleUrl, publicado: true, idiomas: demo.idiomas ?? [],
         ...mesasDemo(demo.slug),
       }).onConflictDoNothing({ target: restaurantes.slug }).returning();
       if (!restaurante) {
@@ -92,6 +92,7 @@ export async function semearDemo({ administradores = true, estatisticas = true }
       for (const categoria of CATEGORIAS_DEMO.filter((item) => item.restauranteSlug === demo.slug)) {
         await tx.insert(categorias).values({
           restauranteId: restaurante.id, slug: categoria.slug, nome: categoria.nome, ordem: categoria.ordem, publicado: true,
+          traducoes: categoria.traducoes ?? {},
         });
       }
       const listaCategorias = await tx.select().from(categorias).where(eq(categorias.restauranteId, restaurante.id));
@@ -105,7 +106,7 @@ export async function semearDemo({ administradores = true, estatisticas = true }
           fotoDescricao: item.foto.descricao, fotoIlustrativa: item.foto.ilustrativa, publicado: true,
           larguraCm: modelo?.dimensoes.larguraCm, alturaCm: modelo?.dimensoes.alturaCm,
           profundidadeCm: modelo?.dimensoes.profundidadeCm,
-          dietas: item.dietas, alergenos: item.alergenos,
+          dietas: item.dietas, alergenos: item.alergenos, traducoes: item.traducoes ?? {},
         }).returning();
         if (!modelo) continue;
         const glb = await lerModeloDemo(modelo.glbUrl, demo.slug, "glb");
