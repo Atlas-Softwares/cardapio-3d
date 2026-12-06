@@ -72,7 +72,45 @@ Os comandos abaixo rodam **no seu computador**, apontando para o banco de produ�
 
 `npm run db:semear` (contas `.test` com senha fixa) **recusa rodar** com `DATABASE_URL` ou em produção, de propósito.
 
-## 5. Conferir depois do deploy
+## 5. Conferir o deploy
+
+### Diagnóstico em `/api/saude`
+
+Depois de cada deploy, rode (troque pelo seu domínio):
+
+```bash
+curl -i https://cardapio-3d-theta.vercel.app/api/saude
+```
+
+Com tudo certo, a resposta é **200** e parecida com esta:
+
+```json
+{
+  "ok": true,
+  "versao": "7b71baa",
+  "banco": { "situacao": "ok", "ultimaMigration": "0009_idiomas", "migrationDoCodigo": "0009_idiomas" },
+  "armazenamento": { "tipo": "blob", "situacao": "ok" },
+  "segredoQrConfigurado": true,
+  "siteUrlConfigurada": true
+}
+```
+
+A rota não mostra segredos, endereços do banco nem dados de restaurantes, e nunca fica em cache (cada chamada verifica de novo).
+
+| Campo | O que significa | Se estiver errado |
+|---|---|---|
+| status HTTP | **200**: o banco responde. **503**: o banco falhou (o site não funciona). | 503: veja `banco` abaixo. |
+| `ok` | `true` quando banco e armazenamento estão ok. | `false` com status 200: o problema está no armazenamento. |
+| `versao` | Os 7 primeiros caracteres do commit que a Vercel publicou. `"local"` fora da Vercel. | Compare com o último commit da `main` (`git log -1 --format=%h origin/main`). Se for outro (ou a página nem existir, como no deploy do *Initial commit*), o deploy de produção não é o da `main`: veja **Settings → Git → Production Branch** e a lista de **Deployments**. |
+| `banco.situacao` | `"ok"`: conectou, aplicou as migrations e respondeu. | `"erro"`: confira `DATABASE_URL` no ambiente certo e se o Neon está ativo. O motivo aparece em **Logs** do deploy, numa linha que começa com `[saude] banco:` (com a URL do banco escondida). |
+| `banco.ultimaMigration` | Última migration aplicada no banco (o nome do arquivo em `drizzle/`). | Diferente de `migrationDoCodigo`: o banco está atrasado em relação ao código. `"desconhecida (…)"`: o banco tem uma migration que este código não conhece (deploy mais antigo que o banco). |
+| `banco.migrationDoCodigo` | Última migration que o código publicado traz. | Só serve para comparar com a anterior. |
+| `armazenamento.tipo` | `"blob"` com `BLOB_READ_WRITE_TOKEN`; `"local"` sem ele (disco). | `"local"` na Vercel: falta ligar o Blob ao projeto (seção 2). Sem ele, fotos e modelos enviados se perdem. |
+| `armazenamento.situacao` | `"ok"`: o Blob respondeu e aceitou o token (a rota consulta uma chave que não existe, sem gravar nada). | `"erro"`: token inválido, store apagado ou fora do ar. Detalhe em **Logs**, linha `[saude] armazenamento:`. |
+| `segredoQrConfigurado` | `CARDAPIO_SEGREDO_QR` existe (o valor nunca aparece). | `false`: o botão **Chamar garçom** não aparece. Configure e faça **Redeploy**. |
+| `siteUrlConfigurada` | `NEXT_PUBLIC_SITE_URL` existia no build. | `false`: os QRs das mesas usam o endereço errado. Configure e faça **Redeploy** (ela entra no build). |
+
+### Depois, no navegador
 
 - `/` lista os restaurantes publicados. Com o banco vazio, a lista fica vazia, e isso é normal.
 - `/painel/entrar` aceita a conta da plataforma.
@@ -86,6 +124,7 @@ Os comandos abaixo rodam **no seu computador**, apontando para o banco de produ�
 
 | Sintoma | O que fazer |
 |---|---|
+| Não sabe por onde começar | Abra `/api/saude` (seção 5): ela diz qual commit está no ar e se banco, Blob e variáveis estão certos. |
 | Build falha | Abra **Deployments → o deploy → Build Logs**. O build consulta o banco para gerar as páginas dos restaurantes: confira que `DATABASE_URL` existe para o ambiente do deploy (Production ou Preview) e que o Neon está ativo. |
 | Erro *"Configure DATABASE_URL em produção…"* | A variável não chegou ao ambiente. Crie-a no escopo certo e faça **Redeploy**. |
 | O site novo não aparece | Em **Settings → Git**, confira que a **Production Branch** é `main` e que o último commit da `main` gerou um deploy. |
