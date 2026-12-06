@@ -37,8 +37,8 @@ export function CabecalhoRestaurante({ cabecalho }: CabecalhoRestauranteProps) {
         >
           {/* Logo sempre visível no cabeçalho fixo: carrega já, sem esperar o lazy. */}
           <Image src={cabecalho.logo} alt="" width={40} height={40} loading="eager" className="size-10 shrink-0 rounded-full" />
-          {/* Até 2 linhas antes de cortar (16/22: 2 linhas = 44 px cabem nos 64 px). */}
-          <span className="line-clamp-2 text-base leading-[22px] font-semibold break-words">{cabecalho.nome}</span>
+          {/* Até 2 linhas antes de cortar (18/22 condensada: 2 linhas = 44 px cabem nos 64 px). */}
+          <span className="line-clamp-2 font-letreiro text-lg leading-[22px] break-words">{cabecalho.nome}</span>
         </Link>
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <SeletorIdioma />

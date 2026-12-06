@@ -51,7 +51,7 @@ function SeloEsgotado() {
 }
 
 /**
- * Card inteiro clicável (mín. 120 px de altura): foto de 112 px à esquerda; nome em
+ * Card inteiro clicável (mín. 144 px de altura): foto de 128 px (144 px em telas largas) à esquerda; nome em
  * até 2 linhas, descrição em 1, preço e o selo à direita.
  */
 export function CardProduto({ produto, href = produto.href, prioritario = false, primeiraFoto = false, aoAbrir }: CardProdutoProps) {
@@ -64,30 +64,30 @@ export function CardProduto({ produto, href = produto.href, prioritario = false,
       prefetch={href === produto.href ? undefined : false}
       transitionTypes={["abrir-produto"]}
       data-esgotado={produto.esgotado || undefined}
-      className="flex min-h-30 overflow-hidden rounded-cartao border border-marca-borda bg-marca-superficie shadow-cartao focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"
+      className="flex min-h-36 overflow-hidden rounded-cartao border border-marca-borda bg-marca-superficie focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"
     >
       <FotoEmTransicao href={produto.href}>
-        <div className="relative w-28 shrink-0 self-stretch bg-marca-superficie-2">
+        <div className="relative w-32 shrink-0 self-stretch bg-marca-superficie-2 sm:w-36">
           <Image
             src={produto.foto.url}
             alt={produto.foto.descricao}
             fill
             loading={prioritario ? "eager" : "lazy"}
             fetchPriority={primeiraFoto ? "high" : undefined}
-            // A foto ocupa sempre 112 px de largura (w-28), em qualquer tela.
-            sizes="112px"
+            // A foto ocupa 128 px (w-32) no celular e 144 px (sm:w-36) a partir de 640 px.
+            sizes="(min-width: 640px) 144px, 128px"
             // Esgotado hoje: foto esmaecida e em tons de cinza; o texto mantém o contraste.
             className={`object-cover ${produto.esgotado ? "opacity-50 grayscale" : ""}`}
           />
         </div>
       </FotoEmTransicao>
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 p-3">
-        <h3 className="line-clamp-2 text-base leading-[22px] font-semibold">{produto.nome}</h3>
+        <h3 className="line-clamp-2 font-letreiro text-xl leading-6">{produto.nome}</h3>
         {produto.descricao && (
           <p className="truncate text-sm leading-5 text-marca-texto-suave">{produto.descricao}</p>
         )}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-lg leading-6 font-bold whitespace-nowrap">{produto.preco}</p>
+          <p className="font-letreiro text-xl leading-6 whitespace-nowrap">{produto.preco}</p>
           {/* DECISÃO: esgotado hoje troca o selo 3D (um selo por card); o filtro "Em 3D" continua valendo. */}
           {produto.esgotado ? <SeloEsgotado /> : produto.tem3d && <Selo3D />}
         </div>
