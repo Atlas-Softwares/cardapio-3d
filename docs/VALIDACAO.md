@@ -222,6 +222,58 @@ Prints: `C:/Users/cicer/cardapio-wt/validacao-navegador-2/*.png` (relatório com
 
 **Dados de teste no banco local do worktree `teste4`:** os admins do Bistrô `teste4-1280@bistro.test`, `teste4b-1280@bistro.test` e `teste4b-390@bistro.test`, além das visitas extras ao abacate (somam nas estatísticas).
 
+### Roteiro 5 de 05/12/2026 (`502de64`, develop, Claude Code to design)
+
+- **Ambiente:** worktree `cardapio-wt/teste5`, branch `docs/validacao-5b` em `origin/develop` `502de64`.
+  - Banco PGlite novo fora do OneDrive: `CARDAPIO_PGLITE_DIR=C:/Users/cicer/cardapio-wt/dados-teste5/pglite`, com `db:migrar` e `db:semear`.
+  - Servidor: `next build` e depois `next start -p 3001`.
+- **Método:** o mesmo do roteiro 4 (Edge headless pelo DevTools Protocol, roteiro em Node, sem dependências).
+  - Tamanhos: 390×844 móvel com toque e 1280×900; O6 também em 320 px.
+  - Teclado: eventos de tecla reais (`rawKeyDown`/`char`/`keyUp`), então Enter ativa links e Shift+Tab move o foco como num teclado físico.
+  - Foco: `document.activeElement` e `:focus-visible`.
+  - Nomes acessíveis lidos do DOM. Não houve leitor de tela de verdade.
+- **Prints:** `docs/validacao/navegador-5/01–15`. A senha temporária aparece borrada.
+
+**Nada aqui valida câmera, AR, ancoragem ou escala real.**
+
+| # | O que | Resultado | Print |
+|---|---|---|---|
+| 1a | Selos de dieta no card | OK: o abacate mostra "Vegano", "Vegetariano" e "+2". O "+2" tem `aria-hidden` e o leitor ouve "Mais 2 dietas". Quem não tem dieta não mostra selo | 01 |
+| 1b | Chips de dieta | OK: grupo "Dietas" com 4 chips de 44 px, depois de "Em 3D" e antes das categorias, todos com `aria-pressed` | 01 |
+| 1c | Filtro `?dieta=` com busca e 3D | OK: "Vegano" gera `?dieta=vegano` e anuncia "1 produto encontrado". Somando "Em 3D" e a busca "abac", a URL fica `?dieta=vegano&3d=1&q=abac` e o link do card leva os três filtros | 02 |
+| 1d | Estado vazio | OK: "Nenhum prato para as dietas selecionadas" e "Altere os filtros ou veja o cardápio completo.". Os chips continuam à vista; a navegação de categorias some. "Ver cardápio completo" limpa tudo, inclusive a dieta. Ver **A3** (foco) e **O3** | 03 |
+| 1e | Seção do produto | OK: "Dietas e alergênicos" com o aviso "Informação do restaurante. Em caso de alergia, confirme com a equipe." em todos os pratos. Mostra "Leite, Ovo" no pão de queijo, as 4 dietas no abacate e "Não informadas" / "Alergênicos não informados" no suco | 04, 05 |
+| 1f | Caixas no cadastro (painel) | OK: "Dietas" (4) e "Contém" (8, em 2 colunas), cada rótulo com 44 px e marcadas conforme o cadastro. Marcar "Leite" num prato vegano e salvar dá o alerta "Selecione dietas compatíveis…" e volta à etapa 1 com o foco no título "Foto e dados". Sem rolagem horizontal. Ver **O1** | 11, 12 |
+| 2a | A1: abrir pelo card | OK com mouse e teclado, em 390 e 1280: o foco vai para o `h1`. Pelo teclado (Enter no card), o anel de foco aparece; pelo mouse, não, como deve ser. Aberto direto pelo endereço (como pelo QR), o foco fica no `body` | 06 |
+| 2b | A1: voltar ao card | OK: do `h1`, Shift+Tab chega a "Voltar ao cardápio" e Enter volta. O foco cai no link do card de origem, com anel no teclado; o nome acessível é o card inteiro (nome, descrição, preço, selos) | 07 |
+| 2c | O1: mesma posição | OK: o card volta exatamente ao mesmo lugar, nos dois modos e nas duas larguras (em 390, `scrollY` 108 e topo 314/508 px antes e depois) | 07 |
+| 2d | Produto aberto da lista rolada | **FALHA (A2)**: em 390 px, o produto abre rolado, com o link "Cardápio" sob o cabeçalho fixo | 08 |
+| 3a | Estatísticas: horário | OK: "Uso do cardápio e do 3D, por dia no horário de Brasília." | 09 |
+| 3b | Totais (7 e 30 dias) | OK: a soma dos pratos bate. 7 dias: 176 visualizações, 58 aberturas do 3D, 34 toques, 33% (58/176). 30 dias: 347 / 124 / 76, 35,7%. Os números incluem as visitas deste roteiro (eventos reais) | 09, 10 |
+| 3c | Pratos com zero | OK: o pão de queijo aparece com 0 abertura e 0 toque. Não deu para ver um prato com **todas** as colunas em zero, porque as visitas deste roteiro contaram para todos (ver **O2**) | 09 |
+| 3d | Ordenação com o 3º prato | OK: os 5 critérios dão ordens diferentes, com desempate por nome. Visualizações: Abacate > Suco > Prato de referência > Pão. Aberturas: Abacate > Prato > Pão = Suco (por nome). Toques e taxa: **Prato de referência (42; 85,2%) > Abacate** > Pão > Suco. Nome: Abacate > Pão > Prato > Suco | — |
+| 4 | O5 (etapa 3) | OK: entre "Selecionar USDZ opcional" e "Remover modelo" não sobra espaço além das áreas de toque de 44 px (0 px entre elas), em 390 e 1280 | 13 |
+| 5a | O6: e-mail do convite | OK em 320, 390 e 1280: o campo mantém o e-mail depois do envio, e reenviar sem digitar dá "Nova senha provisória gerada para …" | 15 |
+| 5b | O6: senha em 320 px | OK: bloco próprio de 214 px, quebra em 2 linhas sem estourar a tela (documento = 320 px) | 15 |
+| 5c | O8: nome de exemplo | OK na home (os 3 com "(exemplo)"), no título da aba e para o leitor. No cabeçalho, em 390 e 320 px, o nome é cortado em "Demonstração…" (`line-clamp-2`, DECISÃO da correção). Em 1280 aparece inteiro | 14 |
+| 6 | Console | OK: nenhuma exceção de JavaScript | — |
+
+**Achados:**
+
+| Achado | Severidade | Onde | Status |
+|---|---|---|---|
+| A2: em 390 px, o produto aberto de uma lista rolada até o fim abre com `scrollY` 49, e o link "Cardápio" fica coberto pelo cabeçalho fixo: topo do link em 31 px, cabeçalho até 64 px, e `elementFromPoint` no centro do link devolve o cabeçalho. Quem toca no topo para voltar acerta o link do cabeçalho (vai para `/demo` sem a busca e sem a posição). Acontece na 1ª e na 2ª abertura. **Passo a passo:** em 390×844, abra `/demo`, role até o fim (`scrollY` 108), toque no card "Pão de queijo". O produto (893 px de altura) abre em `scrollY` 49. **Causa provável:** o roteador só rola até a nova página quando o topo dela não está visível; como o produto é curto, a rolagem da lista é limitada a 49 px e o topo do `main` continua visível. Em 1280 não ocorre, porque a lista não rola. **Sugestão:** no `TituloProduto`, quando o foco vem do card (`consumirFoco("produto")`), rolar para o topo (`scrollTo(0, 0)`) antes de focar o `h1` | Média | `features/cardapio/views/titulo-produto.tsx` | Aberto |
+| A3: "Ver cardápio completo" (no estado vazio) some ao ser ativado, e o foco cai no `<body>`. **Passo a passo:** em `/demo?dieta=vegano`, busque "suco", ative "Ver cardápio completo"; `activeElement` = `BODY`. O "×" da busca já devolve o foco ao campo; sugestão: fazer o mesmo aqui | Baixa | `features/cardapio/views/cardapio-interativo.tsx` | Aberto |
+
+**Observações (não bloqueiam):**
+- **O1:** no passo 1 do cadastro não há "Salvar produto" ("Fechar formulário" e "Continuar: medidas"). Para mudar só uma dieta de um prato pronto, é preciso ir até "Medidas do prato" para salvar.
+- **O2:** para conferir "prato com tudo zero" numa próxima rodada, rode o roteiro de estatísticas logo depois do `db:semear`, antes de abrir qualquer produto (o pão de queijo começa com 0 em tudo).
+- **O3 (texto):** com busca e dieta ligadas ao mesmo tempo, o estado vazio diz só "Nenhum prato para as dietas selecionadas", mesmo quando a busca também é a causa (ex.: "suco" com Vegano e Em 3D).
+- **O4:** em 390 e 320 px, "(exemplo)" não aparece no cabeçalho do demo (o nome é cortado em 2 linhas). Se for importante ali, trocar o nome por um mais curto, como "Demonstração (exemplo)".
+- **O5 (já existia):** no produto sem modelo, "Imagem ilustrativa" aparece duas vezes: dentro do próprio SVG de demonstração e na legenda.
+
+**Dados de teste no banco do `teste5`:** os admins da Cantina `teste5-320@`, `teste5-390@`, `teste5-1280@` e `teste5b-1280@cantina.test`, e as visitas extras somadas às estatísticas.
+
 ## Testes físicos realizados
 
 | Data | Aparelho / SO / navegador | Modo de AR (WebXR, Scene Viewer, Quick Look) | Modelo | Medida real × virtual | Ancorado? | Observações |
