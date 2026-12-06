@@ -3,13 +3,14 @@
 // Produtos do painel (Figma 10:28 e 10:193; docs/DESIGN.md, seção 7): lista com a
 // situação de cada prato e o cadastro em etapas (Foto e dados → Medidas do prato →
 // Modelo 3D → Testar no celular), com confirmação antes de excluir.
-import { ArrowLeft, ArrowRight, Check, Plus, Smartphone, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Ban, Check, Plus, Smartphone, Star, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useCallback, useDeferredValue, useEffect, useRef, useState, ViewTransition, type ComponentType, type FormEvent } from "react";
 
 import { consultarArquivo } from "@/features/admin-modelo-3d/services/arquivos-sessao";
 import { ALERGENOS, DIETAS, ROTULO_ALERGENO, ROTULO_DIETA, opcoesAlimentares } from "@/features/cardapio/models/alimentacao";
 import type { Categoria } from "@/features/cardapio/models/categoria";
+import { LIMITE_DESTAQUES, TEXTO_ESGOTADO } from "@/features/cardapio/models/disponibilidade";
 import { formatarPreco } from "@/features/cardapio/models/preco";
 import type { DimensoesFisicas, Modelo3D } from "@/shared/types/modelo-3d";
 
@@ -431,6 +432,9 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
   );
 }
 
+/** Botão ligado (aria-pressed): borda e texto na cor principal do painel. */
+const classeAlternar = "aria-pressed:border-marca-primaria aria-pressed:bg-marca-superficie-2 aria-pressed:text-marca-primaria";
+
 /** Lista os produtos com a situação e abre o cadastro para inclusão ou edição. */
 export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho }: PropsProdutos) {
   const { dados, editar, salvando } = usePainel();
@@ -447,6 +451,7 @@ export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho }: PropsP
     (testar ? dados.produtos.find(({ slug }) => slug === testar.slug) : undefined);
   const abrindoTeste = Boolean(testar && produto?.slug === testar.slug);
   const resumo = resumoDasSituacoes(dados.produtos);
+  const totalDestaques = dados.produtos.filter(({ destaque }) => destaque).length;
   const nomeCategoria = new Map(dados.categorias.map(({ slug, nome }) => [slug, nome]));
   const tituloLista = useRef<HTMLHeadingElement>(null);
   const voltarFoco = useRef(false);
@@ -490,6 +495,46 @@ export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho }: PropsP
     if (!erro && selecionado === item.id) fechar();
   }
 
+  /** Pede confirmação e marca o prato como esgotado só hoje, ou o devolve ao cardápio. */
+  async function alternarEsgotado(item: ProdutoPainel) {
+    const esgotado = !item.esgotadoHoje;
+    const confirmado = await confirmar(esgotado ? {
+      titulo: `Marcar “${item.nome}” como esgotado hoje?`,
+      texto: "No cardápio ele aparece como esgotado, no fim da categoria. Amanhã volta sozinho.",
+      confirmar: "Marcar esgotado", tom: "neutro",
+    } : {
+      titulo: `“${item.nome}” voltou hoje?`,
+      texto: "Ele sai do fim da categoria e volta a aparecer como disponível no cardápio.",
+      confirmar: "Disponível de novo", tom: "neutro",
+    });
+    if (!confirmado) return;
+    const erro = await editar({ tipo: "esgotado", id: item.id, esgotado });
+    setMensagem({
+      texto: erro ?? (esgotado ? `“${item.nome}” marcado como esgotado hoje.` : `“${item.nome}” disponível de novo.`),
+      erro: Boolean(erro),
+    });
+  }
+
+  /** Pede confirmação e coloca ou tira o prato da seção "Destaques" do cardápio. */
+  async function alternarDestaque(item: ProdutoPainel) {
+    const destaque = !item.destaque;
+    const confirmado = await confirmar(destaque ? {
+      titulo: `Destacar “${item.nome}”?`,
+      texto: `Ele aparece na seção Destaques, no topo do cardápio. Cabem até ${LIMITE_DESTAQUES} pratos.`,
+      confirmar: "Destacar", tom: "neutro",
+    } : {
+      titulo: `Tirar “${item.nome}” dos destaques?`,
+      texto: "Ele continua na categoria dele, só sai da seção Destaques.",
+      confirmar: "Tirar destaque", tom: "neutro",
+    });
+    if (!confirmado) return;
+    const erro = await editar({ tipo: "destaque", id: item.id, destaque });
+    setMensagem({
+      texto: erro ?? (destaque ? `“${item.nome}” em destaque.` : `“${item.nome}” saiu dos destaques.`),
+      erro: Boolean(erro),
+    });
+  }
+
   if (produto || adicionando) {
     return <FormularioProduto key={produto ? `${produto.id}:${abrindoTeste ? testar?.vez : 0}` : "novo"} produto={produto}
       categorias={dados.categorias} EditorModelo3D={EditorModelo3D} TesteModelo3D={TesteModelo3D} rascunho={rascunho}
@@ -503,6 +548,7 @@ export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho }: PropsP
       <div>
         <h2 ref={tituloLista} tabIndex={-1} className={classesPainel.titulo} id="produtos-lista">Produtos</h2>
         {resumo && <p className="mt-1 text-marca-texto-suave">{resumo}</p>}
+        <p className="mt-1 text-sm text-marca-texto-suave">Destaques: {totalDestaques} de {LIMITE_DESTAQUES}</p>
       </div>
       <button className={classesPainel.botao} disabled={dados.categorias.length === 0}
         onClick={() => { fechar(); setAdicionando(true); setMensagem(undefined); }}>
@@ -524,7 +570,8 @@ export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho }: PropsP
             <div className="min-w-0 wrap-anywhere">
               <p className="font-semibold">{item.nome}</p>
               <p className="text-sm text-marca-texto-suave">
-                {[nomeCategoria.get(item.categoriaSlug), formatarPreco(item.precoCentavos)].filter(Boolean).join(" · ")}
+                {[nomeCategoria.get(item.categoriaSlug), formatarPreco(item.precoCentavos),
+                  item.esgotadoHoje && TEXTO_ESGOTADO, item.destaque && "Em destaque"].filter(Boolean).join(" · ")}
               </p>
             </div>
             <div className="col-start-2 md:col-start-auto"><SeloSituacao situacao={situacaoDoProduto(item)} /></div>
@@ -535,6 +582,17 @@ export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho }: PropsP
                 setSelecionado(item.id);
                 setMensagem(undefined);
               }}>Editar</button>
+              {/* Rótulo acessível começa pelo texto visível (WCAG 2.5.3); aria-pressed diz se está ligado. */}
+              <button className={`${classesPainel.secundario} ${classeAlternar}`} aria-pressed={Boolean(item.esgotadoHoje)}
+                aria-label={`${TEXTO_ESGOTADO}: ${item.nome}`} disabled={salvando} onClick={() => void alternarEsgotado(item)}>
+                <Ban aria-hidden="true" className="size-5" />
+                {TEXTO_ESGOTADO}
+              </button>
+              <button className={`${classesPainel.secundario} ${classeAlternar}`} aria-pressed={Boolean(item.destaque)}
+                aria-label={`Destaque: ${item.nome}`} disabled={salvando} onClick={() => void alternarDestaque(item)}>
+                <Star aria-hidden="true" className={`size-5 ${item.destaque ? "fill-current" : ""}`} />
+                Destaque
+              </button>
               <button className={`${classesPainel.excluir} px-3`} aria-label={`Excluir ${item.nome}`} disabled={salvando}
                 onClick={() => void excluir(item)}>
                 <Trash2 aria-hidden="true" className="size-5" />

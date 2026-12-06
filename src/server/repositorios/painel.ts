@@ -7,6 +7,7 @@ import { updateTag } from "next/cache";
 import { validarNomeCategoria, validarNomeRestaurante, validarTextosProduto } from "../../features/admin/models/painel";
 import { ALERGENOS, DIETAS, validarDeclaracoes, validarOpcoesAlimentares } from "../../features/cardapio/models/alimentacao";
 import { validarLinkAvaliacao } from "../../features/cardapio/models/avaliacao";
+import { hojeNoBrasil, LIMITE_DESTAQUES } from "../../features/cardapio/models/disponibilidade";
 import type { TemaRestaurante } from "../../features/cardapio/models/restaurante";
 import { normalizarCor, TEMA_PADRAO } from "../../features/cardapio/models/restaurante";
 import { conferirDimensoes } from "../../features/modelos-3d/models/escala";
@@ -122,6 +123,39 @@ export async function lerPainel(slug: string) {
     .leftJoin(modelos3d, and(eq(modelos3d.produtoId, produtos.id), eq(modelos3d.restauranteId, restauranteId)))
     .where(eq(produtos.restauranteId, restauranteId));
   return { identidade, categorias: listaCategorias, produtos: listaProdutos };
+}
+
+/**
+ * Marca o prato como esgotado hoje (horário de Brasília) ou o devolve ao cardápio.
+ * Guarda o dia da marcação: no dia seguinte o prato volta sozinho.
+ */
+export async function marcarEsgotado(slug: string, id: string, esgotado: boolean) {
+  const { restauranteId } = await exigirAdminDe(slug);
+  const [salvo] = await (await obterBanco()).update(produtos).set({ esgotadoEm: esgotado ? hojeNoBrasil() : null })
+    .where(and(eq(produtos.id, id), eq(produtos.restauranteId, restauranteId))).returning();
+  if (!salvo) throw new Error("Produto não encontrado.");
+  invalidar(slug);
+}
+
+/** Destaca o prato no topo do cardápio (até LIMITE_DESTAQUES por restaurante) ou tira o destaque. */
+export async function marcarDestaque(slug: string, id: string, destaque: boolean) {
+  const { restauranteId } = await exigirAdminDe(slug);
+  await (await obterBanco()).transaction(async (tx) => {
+    // Trava o restaurante: dois pedidos ao mesmo tempo não passam juntos do limite.
+    await tx.select({ id: restaurantes.id }).from(restaurantes).where(eq(restaurantes.id, restauranteId)).for("update");
+    const filtro = and(eq(produtos.id, id), eq(produtos.restauranteId, restauranteId));
+    const [atual] = await tx.select({ destaque: produtos.destaque }).from(produtos).where(filtro).for("update");
+    if (!atual) throw new Error("Produto não encontrado.");
+    if (destaque && !atual.destaque) {
+      const destacados = await tx.select({ id: produtos.id }).from(produtos)
+        .where(and(eq(produtos.restauranteId, restauranteId), eq(produtos.destaque, true)));
+      if (destacados.length >= LIMITE_DESTAQUES) {
+        throw new Error(`Limite de ${LIMITE_DESTAQUES} destaques atingido. Tire o destaque de outro prato antes.`);
+      }
+    }
+    await tx.update(produtos).set({ destaque }).where(filtro);
+  });
+  invalidar(slug);
 }
 
 /** Cria ou atualiza uma categoria do restaurante autorizado. */
