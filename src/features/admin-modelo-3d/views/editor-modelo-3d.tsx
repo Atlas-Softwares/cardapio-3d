@@ -136,29 +136,35 @@ function Editor(props: PropsEditorModelo3D) {
             </div>
           )}
 
-          {modelo && (
-            <div className="grid gap-1 text-sm">
-              <p id={`${id}-usdz`} className="wrap-anywhere text-marca-texto-suave">
-                {vm.usdzExpirado ? "O arquivo do iPhone expirou ou pertence a outro restaurante. Troque ou remova o arquivo."
-                  : vm.usdz ? `iPhone: ${vm.usdz.nome}. A escala do USDZ só é conferida no iPhone.`
-                    : modelo.usdzUrl ? "iPhone: arquivo .usdz salvo. A escala do USDZ só é conferida no iPhone."
-                      : "Para iPhone (opcional): se você não enviar um arquivo .usdz, o iPhone usa um gerado a partir deste."}
-              </p>
-              <div className="flex flex-wrap gap-x-4">
-                <label className={`${linkAcao} ${lendo ? "opacity-60" : ""}`}>
-                  {modelo.usdzUrl ? "Trocar arquivo USDZ" : "Selecionar USDZ opcional"}
-                  {entrada("USDZ", `${id}-usdz`)}
-                </label>
-                {modelo.usdzUrl && (
-                  <button type="button" className={linkAcao} disabled={lendo} onClick={vm.removerUsdz}>Remover USDZ</button>
-                )}
-              </div>
+          {/* Ações do arquivo num bloco só: as linhas de 44 px de toque já dão o respiro,
+              sem somar o espaçamento do cartão entre "USDZ" e "Remover modelo". */}
+          {(modelo || props.valor?.glbUrl) && (
+            <div className="grid justify-items-start">
+              {modelo && (
+                <div className="grid gap-1 text-sm">
+                  <p id={`${id}-usdz`} className="wrap-anywhere text-marca-texto-suave">
+                    {vm.usdzExpirado ? "O arquivo do iPhone expirou ou pertence a outro restaurante. Troque ou remova o arquivo."
+                      : vm.usdz ? `iPhone: ${vm.usdz.nome}. A escala do USDZ só é conferida no iPhone.`
+                        : modelo.usdzUrl ? "iPhone: arquivo .usdz salvo. A escala do USDZ só é conferida no iPhone."
+                          : "Para iPhone (opcional): se você não enviar um arquivo .usdz, o iPhone usa um gerado a partir deste."}
+                  </p>
+                  <div className="flex flex-wrap gap-x-4">
+                    <label className={`${linkAcao} ${lendo ? "opacity-60" : ""}`}>
+                      {modelo.usdzUrl ? "Trocar arquivo USDZ" : "Selecionar USDZ opcional"}
+                      {entrada("USDZ", `${id}-usdz`)}
+                    </label>
+                    {modelo.usdzUrl && (
+                      <button type="button" className={linkAcao} disabled={lendo} onClick={vm.removerUsdz}>Remover USDZ</button>
+                    )}
+                  </div>
+                </div>
+              )}
+              {props.valor?.glbUrl && (
+                <button type="button" className={`${linkAcao} w-fit text-status-erro-texto`} onClick={vm.removerModelo}>
+                  <Trash2 aria-hidden="true" className="size-4" />Remover modelo
+                </button>
+              )}
             </div>
-          )}
-          {props.valor?.glbUrl && (
-            <button type="button" className={`${linkAcao} w-fit text-status-erro-texto`} onClick={vm.removerModelo}>
-              <Trash2 aria-hidden="true" className="size-4" />Remover modelo
-            </button>
           )}
           {lendo && <p role="status" className={css.mensagem}>Conferindo arquivo…</p>}
           {vm.erro && <p role="alert" className={css.erro}>{vm.erro}</p>}

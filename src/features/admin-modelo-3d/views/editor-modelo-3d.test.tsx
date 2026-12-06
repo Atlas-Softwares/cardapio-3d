@@ -144,7 +144,11 @@ it("valida USDZ opcional, reinicia a conferência na troca de GLB e remove o mod
   expect(onChange.mock.lastCall?.[0]).toMatchObject({ arHabilitado: false, validacaoEscala: "validada-arquivo" });
   expect(onChange.mock.lastCall?.[0].usdzUrl).toBeUndefined();
 
-  fireEvent.click(screen.getByRole("button", { name: "Remover modelo" }));
+  // As ações do arquivo ficam num bloco só, sem o espaçamento do cartão entre elas (O5).
+  const remover = screen.getByRole("button", { name: "Remover modelo" });
+  expect(remover.parentElement).toHaveClass("grid", "justify-items-start");
+  expect(remover.parentElement?.querySelector('input[accept=".usdz"]')).not.toBeNull();
+  fireEvent.click(remover);
   expect(onChange).toHaveBeenLastCalledWith(undefined);
   expect(screen.getByRole("switch")).toBeDisabled();
 });
