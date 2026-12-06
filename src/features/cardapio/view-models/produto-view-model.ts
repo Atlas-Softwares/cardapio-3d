@@ -60,6 +60,8 @@ export type DetalheProdutoViewModel = {
   hrefVoltar: string;
   /** Dados 3D; `null` quando o produto aparece só com foto. */
   modelo: ModeloProdutoViewModel | null;
+  /** Dia (Brasília) da marcação de esgotado entregue pelo servidor; ausente se disponível. */
+  esgotadoEm?: string;
 };
 
 /** Monta a parte 3D a partir de um modelo utilizável. */
@@ -93,5 +95,6 @@ export function montarDetalheProduto(restauranteSlug: string, produto: Produto):
     alergenos: produto.alergenos,
     hrefVoltar: `/${restauranteSlug}#produto-${produto.slug}`,
     modelo: temModeloUtilizavel(produto) ? montarModelo(produto) : null,
+    esgotadoEm: produto.esgotadoEm,
   };
 }

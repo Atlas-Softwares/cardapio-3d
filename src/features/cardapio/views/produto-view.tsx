@@ -12,6 +12,7 @@ import { EventoDeVista } from "@/features/estatisticas/views/evento-de-vista";
 import type { FotoProduto } from "../models/produto";
 import { ROTULO_ALERGENO, ROTULO_DIETA } from "../models/alimentacao";
 import type { DetalheProdutoViewModel, ModeloProdutoViewModel } from "../view-models/produto-view-model";
+import { AvisoEsgotado } from "./aviso-esgotado";
 import { TituloProduto } from "./titulo-produto";
 import { CapaEmTransicao, TransicaoCardapio } from "./transicoes-cardapio";
 
@@ -102,6 +103,7 @@ export function ProdutoView({ produto }: ProdutoViewProps) {
       <div className="flex flex-col gap-2">
         <TituloProduto>{produto.nome}</TituloProduto>
         <p className="text-lg font-bold">{produto.preco}</p>
+        <AvisoEsgotado esgotadoEm={produto.esgotadoEm} />
         <p className="leading-relaxed text-marca-texto-suave">{produto.descricao}</p>
       </div>
 

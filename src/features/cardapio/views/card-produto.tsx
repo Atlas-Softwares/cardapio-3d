@@ -1,11 +1,12 @@
 // Card de um produto na lista do cardápio (Figma: componente "Card de produto").
-import { Leaf, Rotate3d } from "lucide-react";
+import { Ban, Leaf, Rotate3d } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { MouseEventHandler } from "react";
 
 import type { CardProdutoViewModel } from "../view-models/cardapio-view-model";
 import { ROTULO_DIETA } from "../models/alimentacao";
+import { TEXTO_ESGOTADO } from "../models/disponibilidade";
 import { FotoEmTransicao } from "./transicoes-cardapio";
 
 /** Props do card. */
@@ -36,6 +37,19 @@ function Selo3D() {
 }
 
 /**
+ * Selo "Esgotado hoje": texto de verdade (entra no nome do link para leitores de tela),
+ * com o contraste normal do texto; quem esmaece é só a foto.
+ */
+function SeloEsgotado() {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-marca-borda bg-marca-superficie-2 px-2 py-1 text-xs leading-4 font-semibold whitespace-nowrap text-marca-texto">
+      <Ban aria-hidden="true" className="size-3.5" />
+      {TEXTO_ESGOTADO}
+    </span>
+  );
+}
+
+/**
  * Card inteiro clicável (mín. 120 px de altura): foto de 112 px à esquerda; nome em
  * até 2 linhas, descrição em 1, preço e o selo à direita.
  */
@@ -47,6 +61,7 @@ export function CardProduto({ produto, href = produto.href, prioritario = false,
       onClick={aoAbrir}
       prefetch={href === produto.href ? undefined : false}
       transitionTypes={["abrir-produto"]}
+      data-esgotado={produto.esgotado || undefined}
       className="flex min-h-30 overflow-hidden rounded-cartao border border-marca-borda bg-marca-superficie shadow-cartao focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"
     >
       <FotoEmTransicao href={produto.href}>
@@ -59,7 +74,8 @@ export function CardProduto({ produto, href = produto.href, prioritario = false,
             fetchPriority={primeiraFoto ? "high" : undefined}
             // A foto ocupa sempre 112 px de largura (w-28), em qualquer tela.
             sizes="112px"
-            className="object-cover"
+            // Esgotado hoje: foto esmaecida e em tons de cinza; o texto mantém o contraste.
+            className={`object-cover ${produto.esgotado ? "opacity-50 grayscale" : ""}`}
           />
         </div>
       </FotoEmTransicao>
@@ -70,7 +86,8 @@ export function CardProduto({ produto, href = produto.href, prioritario = false,
         )}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-lg leading-6 font-bold whitespace-nowrap">{produto.preco}</p>
-          {produto.tem3d && <Selo3D />}
+          {/* DECISÃO: esgotado hoje troca o selo 3D (um selo por card); o filtro "Em 3D" continua valendo. */}
+          {produto.esgotado ? <SeloEsgotado /> : produto.tem3d && <Selo3D />}
         </div>
         {dietas.length > 0 && (
           <div className="flex flex-wrap items-center gap-1">
