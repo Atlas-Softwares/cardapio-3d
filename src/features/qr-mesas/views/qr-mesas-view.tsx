@@ -3,6 +3,7 @@ import Link from "next/link";
 import { classesPainel as css, temaPainel } from "@/features/admin/views/classes-painel";
 import { agruparEmFolhas, COPIAS_POR_FOLHA, type CopiasPorFolha } from "../models/qr-mesas";
 import { BotaoImprimir } from "./botao-imprimir";
+import { BotaoNovosQrs } from "./botao-novos-qrs";
 
 /** Cartão de uma mesa: número, endereço com a mesa e o QR desse endereço. */
 export type CartaoMesa = {
@@ -28,6 +29,8 @@ type QrMesasViewProps = {
   copias: CopiasPorFolha;
   /** Produção sem CARDAPIO_SEGREDO_QR: os QRs saem sem assinatura e não chamam o garçom. */
   semAssinatura?: boolean;
+  /** Versão atual dos QRs do restaurante (1 = os primeiros cartões). */
+  versaoQr?: number;
 };
 
 /** Grade de cada opção de cartões por folha: 1 ocupa a folha, 2 empilha, 4 em 2 × 2. */
@@ -52,7 +55,7 @@ const TAMANHO_NUMERO: Record<CopiasPorFolha, string> = {
 };
 
 /** Controles (escondidos na impressão) e os cartões das mesas, separados por folha. */
-export function QrMesasView({ restauranteSlug, restauranteNome, url, cartoes, copias, semAssinatura = false }: QrMesasViewProps) {
+export function QrMesasView({ restauranteSlug, restauranteNome, url, cartoes, copias, semAssinatura = false, versaoQr = 1 }: QrMesasViewProps) {
   const base = `/painel/qr-mesas?restaurante=${encodeURIComponent(restauranteSlug)}`;
   const folhas = agruparEmFolhas(cartoes, copias);
   return (
@@ -85,11 +88,13 @@ export function QrMesasView({ restauranteSlug, restauranteNome, url, cartoes, co
             <Link href={url} aria-label={`Ver cardápio público de ${restauranteNome}`} className={css.secundario}>
               Ver cardápio público
             </Link>
+            <BotaoNovosQrs restauranteSlug={restauranteSlug} />
           </div>
           <p className={css.mensagem}>
             {cartoes.length} {cartoes.length === 1 ? "mesa" : "mesas"} em {folhas.length} {folhas.length === 1 ? "folha" : "folhas"}.
             {" "}A quantidade de mesas e o botão &quot;Chamar garçom&quot; ficam em Chamados, no painel.
-            {" "}Cada QR leva a assinatura da mesa: QRs impressos antes desta versão não chamam o garçom.
+            {" "}Cada QR leva a assinatura da mesa (versão {versaoQr} dos QRs). Se um cartão foi fotografado ou
+            {" "}perdido, use &quot;Gerar novos QRs&quot;: os cartões impressos antes deixam de chamar o garçom.
           </p>
           {semAssinatura && (
             <p role="alert" className={css.erro}>

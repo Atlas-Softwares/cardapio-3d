@@ -1,5 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+
+const acoes = vi.hoisted(() => ({ gerarNovosQrs: vi.fn() }));
+vi.mock("../services/acoes-qr-mesas", () => acoes);
+
 import { QrMesasView } from "./qr-mesas-view";
 
 /** Cartões de teste da mesa 1 até `quantidade`. */
@@ -18,10 +23,39 @@ const props = {
 describe("QrMesasView", () => {
   it("avisa que os QRs reimpressos levam a assinatura e alerta quando ela falta", () => {
     const { rerender } = render(<QrMesasView {...props} cartoes={cartoes(1)} copias={1} />);
-    expect(screen.getByText(/QRs impressos antes desta versão não chamam o garçom/)).toBeInTheDocument();
+    expect(screen.getByText(/versão 1 dos QRs/)).toBeInTheDocument();
+    expect(screen.getByText(/os cartões impressos antes deixam de chamar o garçom/)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     rerender(<QrMesasView {...props} cartoes={cartoes(1)} copias={1} semAssinatura />);
     expect(screen.getByRole("alert")).toHaveTextContent("Os QRs estão sem assinatura e não vão chamar o garçom.");
+  });
+
+  it("'Gerar novos QRs' pede confirmação em tom de perigo, sem lixeira, e anuncia o resultado", async () => {
+    acoes.gerarNovosQrs.mockReset().mockResolvedValueOnce(2).mockRejectedValueOnce(new Error("rede"));
+    const usuario = userEvent.setup();
+    render(<QrMesasView {...props} cartoes={cartoes(1)} copias={1} versaoQr={2} />);
+    expect(screen.getByText(/versão 2 dos QRs/)).toBeInTheDocument();
+
+    // Cancelar não troca nada.
+    await usuario.click(screen.getByRole("button", { name: "Gerar novos QRs" }));
+    const dialogo = await screen.findByRole("dialog", { name: "Gerar novos QRs das mesas?" });
+    expect(dialogo).toHaveAccessibleDescription(/Os cartões já impressos deixam de chamar o garçom/);
+    await usuario.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
+    expect(acoes.gerarNovosQrs).not.toHaveBeenCalled();
+
+    // Confirmar gera para o restaurante da página.
+    await usuario.click(screen.getByRole("button", { name: "Gerar novos QRs" }));
+    const confirmar = within(await screen.findByRole("dialog")).getByRole("button", { name: "Gerar novos QRs" });
+    expect(confirmar.querySelector("svg")).toBeNull();
+    await usuario.click(confirmar);
+    expect(acoes.gerarNovosQrs).toHaveBeenCalledWith("bistro-aurora");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Novos QRs gerados. Imprima e troque os cartões das mesas."));
+
+    // Falha vira mensagem de erro, e o botão volta.
+    await usuario.click(screen.getByRole("button", { name: "Gerar novos QRs" }));
+    await usuario.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Gerar novos QRs" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Não foi possível gerar novos QRs. Tente de novo."));
+    expect(screen.getByRole("button", { name: "Gerar novos QRs" })).toBeEnabled();
   });
 
   it("mostra um cartão por mesa com o número, o QR da mesa e o link por extenso", () => {

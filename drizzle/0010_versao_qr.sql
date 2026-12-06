@@ -1,0 +1,2 @@
+ALTER TABLE "restaurantes" ADD COLUMN "versao_qr" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "restaurantes" ADD CONSTRAINT "restaurantes_versao_qr_valida" CHECK ("restaurantes"."versao_qr" >= 1);

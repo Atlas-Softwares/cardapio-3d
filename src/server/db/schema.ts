@@ -34,10 +34,13 @@ export const restaurantes = pgTable("restaurantes", {
   quantidadeMesas: integer("quantidade_mesas").default(1).notNull(),
   /** Aceita solicitações de atendimento das mesas. */
   chamadosHabilitados: boolean("chamados_habilitados").default(false).notNull(),
+  /** Versão dos QRs das mesas: entra no token; "Gerar novos QRs" soma 1 e invalida os cartões antigos. */
+  versaoQr: integer("versao_qr").default(1).notNull(),
   /** Idiomas extras ligados no cardápio público (inglês e espanhol); o português vale sempre. */
   idiomas: text().array().$type<IdiomaExtra[]>().default(sql`'{}'`).notNull(),
 }, (t) => [
   check("restaurantes_quantidade_mesas_valida", sql`${t.quantidadeMesas} between 1 and 999`),
+  check("restaurantes_versao_qr_valida", sql`${t.versaoQr} >= 1`),
   check("restaurantes_idiomas_validos", sql`${t.idiomas} <@ array['en', 'es']::text[]`),
 ]);
 

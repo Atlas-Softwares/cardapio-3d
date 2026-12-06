@@ -25,11 +25,11 @@ async function QrMesasAutenticado({ busca }: { /** Parâmetros da URL. */ busca:
   // DECISÃO: todos os cartões saem numa página só (até 999 QRs gerados no servidor) e a
   // impressão separa as folhas. Sem paginação: imprimir todas as mesas é o caso comum.
   const cartoes = await Promise.all(numerosDasMesas(configuracao?.quantidade ?? 1).map(async (mesa) => {
-    const url = urlDaMesa(origem, ativo.slug, mesa, gerarTokenMesa(ativo.slug, mesa, segredo));
+    const url = urlDaMesa(origem, ativo.slug, mesa, gerarTokenMesa(ativo.slug, configuracao?.versaoQr ?? 1, mesa, segredo));
     return { mesa, url, qrSvg: await gerarQrCardapioSvg(url) };
   }));
   return <QrMesasView restauranteSlug={ativo.slug} restauranteNome={ativo.nome} url={urlDoCardapio(origem, ativo.slug)}
-    cartoes={cartoes} copias={lerCopias(copias)} semAssinatura={segredo === null} />;
+    cartoes={cartoes} copias={lerCopias(copias)} semAssinatura={segredo === null} versaoQr={configuracao?.versaoQr ?? 1} />;
 }
 
 /** Página imprimível dos QRs das mesas, com a sessão lida dentro de Suspense. */

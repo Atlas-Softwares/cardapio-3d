@@ -8,9 +8,11 @@ import { fecharBanco, obterBanco } from "../db/cliente";
 import { gerarTokenMesa } from "../auth/token-mesa";
 import { chamadosMesa, restaurantes, tentativasLogin } from "../db/schema";
 import {
-  atenderChamado, lerConfiguracaoMesas, lerPainelChamados, mesaAceitaChamados, registrarChamado, salvarConfiguracaoMesas,
+  atenderChamado, lerConfiguracaoMesas, lerPainelChamados, mesaAceitaChamados, registrarChamado, renovarQrsDasMesas, salvarConfiguracaoMesas,
 } from "./chamados";
 
+const cache = vi.hoisted(() => ({ updateTag: vi.fn() }));
+vi.mock("next/cache", () => cache);
 const sessao = vi.hoisted(() => ({ restauranteId: "", negar: false }));
 vi.mock("../auth/sessao", () => ({
   exigirAdminDe: vi.fn(async () => {
@@ -19,9 +21,9 @@ vi.mock("../auth/sessao", () => ({
   }),
 }));
 
-/** Token do QR impresso da mesa (segredo de desenvolvimento nos testes). */
-function t(slug: string, mesa: number | string) {
-  return gerarTokenMesa(slug, Number(mesa));
+/** Token do QR impresso da mesa (segredo de desenvolvimento nos testes), na versão 1 dos QRs por padrão. */
+function t(slug: string, mesa: number | string, versao = 1) {
+  return gerarTokenMesa(slug, versao, Number(mesa));
 }
 
 /** Requisição sem IP confiável: vale só o limite do restaurante. */
@@ -144,7 +146,7 @@ describe("painel de chamados", () => {
 
   it("salva a configuração validada e exige a sessão do restaurante", async () => {
     await salvarConfiguracaoMesas("mesa-a", { quantidade: 25, habilitado: false });
-    await expect(lerConfiguracaoMesas("mesa-a")).resolves.toEqual({ quantidade: 25, habilitado: false });
+    await expect(lerConfiguracaoMesas("mesa-a")).resolves.toEqual({ quantidade: 25, habilitado: false, versaoQr: 1 });
     await expect(registrarChamado("mesa-a", 1, "garcom", t("mesa-a", 1), semIp)).resolves.toEqual({ tipo: "indisponivel" });
     await expect(salvarConfiguracaoMesas("mesa-a", { quantidade: 1000, habilitado: true })).rejects.toThrow("1 a 999");
     await expect(salvarConfiguracaoMesas("mesa-a", { quantidade: 5, habilitado: "sim" as unknown as boolean })).rejects.toThrow();
@@ -203,5 +205,35 @@ describe("proteção dos chamados públicos", () => {
     await expect(registrarChamado("mesa-desligada", 1, "garcom", t("mesa-desligada", 1), semIp))
       .resolves.toEqual({ tipo: "indisponivel" });
     expect(await (await obterBanco()).select().from(tentativasLogin)).toEqual([]);
+  });
+});
+
+describe("novos QRs por restaurante", () => {
+  it("só o restaurante da sessão troca de versão: os cartões dele param, os dos outros seguem", async () => {
+    const banco = await obterBanco();
+    try {
+      expect(await renovarQrsDasMesas("mesa-a")).toBe(2);
+      expect(cache.updateTag).toHaveBeenCalledWith("restaurante:mesa-a");
+      expect(await lerConfiguracaoMesas("mesa-a")).toMatchObject({ versaoQr: 2 });
+      // O cartão impresso (versão 1) deixa de valer, inclusive para chamar.
+      expect(await mesaAceitaChamados("mesa-a", 3, t("mesa-a", 3))).toBe(false);
+      expect(await registrarChamado("mesa-a", 3, "garcom", t("mesa-a", 3), semIp)).toEqual({ tipo: "indisponivel" });
+      expect(await mesaAceitaChamados("mesa-a", 3, t("mesa-a", 3, 2))).toBe(true);
+      expect(await registrarChamado("mesa-a", 3, "garcom", t("mesa-a", 3, 2), semIp)).toEqual({ tipo: "enviado" });
+      // O outro restaurante continua com os cartões da versão 1.
+      expect(await mesaAceitaChamados("mesa-b", 2, t("mesa-b", 2))).toBe(true);
+      // Token recusado não gastou o limite do restaurante: só o chamado enviado contou.
+      const [contador] = await banco.select().from(tentativasLogin).where(eq(tentativasLogin.chave, `chamado:restaurante:${casaA}`));
+      expect(contador.total).toBe(1);
+    } finally {
+      await banco.update(restaurantes).set({ versaoQr: 1 }).where(eq(restaurantes.id, casaA));
+    }
+  });
+
+  it("sem permissão no restaurante não troca a versão", async () => {
+    sessao.negar = true;
+    await expect(renovarQrsDasMesas("mesa-a")).rejects.toThrow("Acesso administrativo negado.");
+    const [linha] = await (await obterBanco()).select({ versaoQr: restaurantes.versaoQr }).from(restaurantes).where(eq(restaurantes.id, casaA));
+    expect(linha.versaoQr).toBe(1);
   });
 });

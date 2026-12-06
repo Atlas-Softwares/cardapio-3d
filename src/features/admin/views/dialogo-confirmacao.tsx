@@ -82,7 +82,7 @@ export function DialogoConfirmacao({ pedido, responder }: DialogoConfirmacaoProp
             </button>
             <button type="button" className={ultimoPedido.tom === "neutro" ? classesPainel.botao : classesPainel.perigo}
               onClick={() => responder(true)}>
-              {ultimoPedido.tom !== "neutro" && <Trash2 aria-hidden="true" className="size-5" />}
+              {ultimoPedido.tom !== "neutro" && ultimoPedido.icone !== false && <Trash2 aria-hidden="true" className="size-5" />}
               {ultimoPedido.confirmar}
             </button>
           </div>

@@ -1,7 +1,8 @@
 // @vitest-environment node
 
+import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { conferirTokenMesa, gerarTokenMesa, reiniciarAvisoSegredo, segredoDosQr, TAMANHO_MINIMO_SEGREDO } from "./token-mesa";
+import { conferirTokenMesa, gerarTokenMesa, pareceTokenMesa, reiniciarAvisoSegredo, segredoDosQr, TAMANHO_MINIMO_SEGREDO } from "./token-mesa";
 
 const segredo = "s".repeat(TAMANHO_MINIMO_SEGREDO);
 
@@ -11,29 +12,38 @@ afterEach(() => {
 });
 
 describe("token da mesa", () => {
-  it("gera 22 caracteres base64url, fixos por restaurante e mesa", () => {
-    const token = gerarTokenMesa("casa", 7, segredo)!;
+  it("gera 22 caracteres base64url, fixos por restaurante, versão e mesa", () => {
+    const token = gerarTokenMesa("casa", 1, 7, segredo)!;
     expect(token).toMatch(/^[A-Za-z0-9_-]{22}$/);
-    expect(gerarTokenMesa("casa", 7, segredo)).toBe(token);
-    expect(gerarTokenMesa("casa", 8, segredo)).not.toBe(token);
-    expect(gerarTokenMesa("outra", 7, segredo)).not.toBe(token);
-    expect(gerarTokenMesa("casa", 7, "o".repeat(TAMANHO_MINIMO_SEGREDO))).not.toBe(token);
+    expect(gerarTokenMesa("casa", 1, 7, segredo)).toBe(token);
+    expect(gerarTokenMesa("casa", 1, 8, segredo)).not.toBe(token);
+    expect(gerarTokenMesa("casa", 2, 7, segredo)).not.toBe(token);
+    expect(gerarTokenMesa("outra", 1, 7, segredo)).not.toBe(token);
+    expect(gerarTokenMesa("casa", 1, 7, "o".repeat(TAMANHO_MINIMO_SEGREDO))).not.toBe(token);
   });
 
-  it("aceita só o token da mesma mesa, do mesmo restaurante e do mesmo segredo", () => {
-    const token = gerarTokenMesa("casa", 7, segredo)!;
-    expect(conferirTokenMesa("casa", 7, token, segredo)).toBe(true);
-    expect(conferirTokenMesa("casa", 8, token, segredo)).toBe(false);
-    expect(conferirTokenMesa("outra", 7, token, segredo)).toBe(false);
-    expect(conferirTokenMesa("casa", 7, token, "o".repeat(TAMANHO_MINIMO_SEGREDO))).toBe(false);
+  it("aceita só o token da mesma mesa, restaurante, versão e segredo", () => {
+    const token = gerarTokenMesa("casa", 1, 7, segredo)!;
+    expect(conferirTokenMesa("casa", 1, 7, token, segredo)).toBe(true);
+    expect(conferirTokenMesa("casa", 1, 8, token, segredo)).toBe(false);
+    expect(conferirTokenMesa("casa", 2, 7, token, segredo)).toBe(false);
+    expect(conferirTokenMesa("outra", 1, 7, token, segredo)).toBe(false);
+    expect(conferirTokenMesa("casa", 1, 7, token, "o".repeat(TAMANHO_MINIMO_SEGREDO))).toBe(false);
     for (const invalido of [undefined, null, 7, "", "curto", `${token}a`, `${token.slice(0, 21)}+`, token.replace(/./, "!")]) {
-      expect(conferirTokenMesa("casa", 7, invalido, segredo)).toBe(false);
+      expect(conferirTokenMesa("casa", 1, 7, invalido, segredo)).toBe(false);
+      expect(pareceTokenMesa(invalido)).toBe(false);
     }
+    expect(pareceTokenMesa(token)).toBe(true);
+  });
+
+  it("tokens v1 (sem a versão do restaurante) deixam de valer", () => {
+    const v1 = createHmac("sha256", segredo).update("mesa:v1:casa:7").digest().subarray(0, 16).toString("base64url");
+    expect(conferirTokenMesa("casa", 1, 7, v1, segredo)).toBe(false);
   });
 
   it("sem segredo não gera nem aceita token", () => {
-    expect(gerarTokenMesa("casa", 7, null)).toBeNull();
-    expect(conferirTokenMesa("casa", 7, gerarTokenMesa("casa", 7, segredo), null)).toBe(false);
+    expect(gerarTokenMesa("casa", 1, 7, null)).toBeNull();
+    expect(conferirTokenMesa("casa", 1, 7, gerarTokenMesa("casa", 1, 7, segredo), null)).toBe(false);
   });
 });
 

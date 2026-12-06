@@ -22,6 +22,8 @@ export type PedidoConfirmacao = {
    * "neutro": botão principal do painel, para ações que se desfazem (esgotado, destaque).
    */
   tom?: "perigo" | "neutro";
+  /** Mostra a lixeira no botão de perigo (padrão true); false para perigo que não é excluir. */
+  icone?: boolean;
 };
 
 /**
