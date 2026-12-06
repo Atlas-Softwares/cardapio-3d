@@ -4,6 +4,12 @@ export const MOTIVOS = { garcom: "Chamar o garçom", conta: "Pedir a conta" } as
 /** Motivo registrado. */
 export type MotivoChamado = keyof typeof MOTIVOS;
 
+/** Aviso mostrado ao cliente depois do pedido (o texto vem do dicionário do idioma). */
+export type AvisoChamado = "enviado" | "aberto" | "aguarde";
+
+/** Erro mostrado ao cliente ao pedir atendimento (o texto vem do dicionário do idioma). */
+export type ErroChamado = "indisponivel" | "falhou";
+
 /** Intervalo mínimo por mesa. */
 export const INTERVALO_CHAMADO_MS = 60_000;
 

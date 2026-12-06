@@ -3,10 +3,9 @@ import { Ban, Leaf, Rotate3d } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { MouseEventHandler } from "react";
+import { useIdioma } from "@/features/idiomas/view-models/contexto-idioma";
 
 import type { CardProdutoViewModel } from "../view-models/cardapio-view-model";
-import { ROTULO_DIETA } from "../models/alimentacao";
-import { TEXTO_ESGOTADO } from "../models/disponibilidade";
 import { FotoEmTransicao } from "./transicoes-cardapio";
 
 /** Props do card. */
@@ -28,10 +27,11 @@ type CardProdutoProps = {
  * ação de abrir o 3D fica na página do prato (auditoria C2).
  */
 function Selo3D() {
+  const { t } = useIdioma();
   return (
     <span className="movimento-aparecer inline-flex shrink-0 items-center gap-1 rounded-full bg-marca-secundaria px-2 py-1 text-xs leading-4 font-semibold tracking-[0.2px] whitespace-nowrap text-marca-sobre-secundaria">
       <Rotate3d aria-hidden="true" className="size-3.5" />
-      Disponível em 3D
+      {t.cardapio.seloEm3d}
     </span>
   );
 }
@@ -41,10 +41,11 @@ function Selo3D() {
  * com o contraste normal do texto; quem esmaece é só a foto.
  */
 function SeloEsgotado() {
+  const { t } = useIdioma();
   return (
     <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-marca-borda bg-marca-superficie-2 px-2 py-1 text-xs leading-4 font-semibold whitespace-nowrap text-marca-texto">
       <Ban aria-hidden="true" className="size-3.5" />
-      {TEXTO_ESGOTADO}
+      {t.cardapio.esgotado}
     </span>
   );
 }
@@ -54,6 +55,7 @@ function SeloEsgotado() {
  * até 2 linhas, descrição em 1, preço e o selo à direita.
  */
 export function CardProduto({ produto, href = produto.href, prioritario = false, primeiraFoto = false, aoAbrir }: CardProdutoProps) {
+  const { t } = useIdioma();
   const dietas = produto.dietas ?? [];
   return (
     <Link
@@ -94,13 +96,13 @@ export function CardProduto({ produto, href = produto.href, prioritario = false,
             {dietas.slice(0, 2).map((dieta) => (
               <span key={dieta} className="movimento-aparecer inline-flex items-center gap-1 rounded-full bg-marca-superficie-2 px-2 py-0.5 text-xs font-semibold text-marca-texto">
                 <Leaf aria-hidden="true" className="size-3 shrink-0" />
-                {ROTULO_DIETA[dieta]}
+                {t.dieta[dieta]}
               </span>
             ))}
             {dietas.length > 2 && (
               <span className="rounded-full bg-marca-superficie-2 px-2 py-0.5 text-xs font-semibold">
                 <span aria-hidden="true">+{dietas.length - 2}</span>
-                <span className="sr-only">Mais {dietas.length - 2} {dietas.length === 3 ? "dieta" : "dietas"}</span>
+                <span className="sr-only">{t.cardapio.maisDietas(dietas.length - 2)}</span>
               </span>
             )}
           </div>

@@ -11,6 +11,7 @@ import { useId, useRef } from "react";
 import { CapaEmTransicao } from "@/features/cardapio/views/transicoes-cardapio";
 import type { ProdutoDoEvento } from "@/features/estatisticas/models/evento";
 import { registrarAcaoProduto, useEventoProduto } from "@/features/estatisticas/view-models/use-eventos-produto";
+import { useIdioma } from "@/features/idiomas/view-models/contexto-idioma";
 import type { Modelo3D } from "@/shared/types/modelo-3d";
 
 import { atributosAr, podeOferecerAr } from "../models/atributos-ar";
@@ -77,6 +78,8 @@ function Visualizador({
   animarCapa = false,
   contextoEvento,
 }: PropsVisualizador3D) {
+  // Fora do cardápio público (painel, /prova-ar) o contexto fica em português.
+  const { t } = useIdioma();
   const arPermitido = podeOferecerAr(modelo);
   const { elementoRef, tentativa, carga, percentual, ar, carregar, abrirAr } = useVisualizador3D(
     modelo.glbUrl,
@@ -124,9 +127,9 @@ function Visualizador({
         className={classePrincipal}
       >
         <Camera aria-hidden="true" className="size-5" />
-        {situacao === "preparando" ? "Preparando o prato…" : "Ver na minha mesa"}
+        {situacao === "preparando" ? t.visualizador.preparando : t.visualizador.verNaMesa}
       </button>
-      <p className="text-center text-sm text-marca-texto-suave">Abre a câmera e mostra o prato no tamanho real</p>
+      <p className="text-center text-sm text-marca-texto-suave">{t.visualizador.abreCamera}</p>
     </div>
   );
 
@@ -135,7 +138,7 @@ function Visualizador({
       <div
         ref={palcoRef}
         role="group"
-        aria-label={`${nome} em 3D`}
+        aria-label={t.visualizador.palco(nome)}
         aria-describedby={avisoAr ? idAvisoAr : undefined}
         tabIndex={-1}
         className="relative aspect-[4/3] overflow-hidden rounded-cartao bg-marca-superficie-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"
@@ -145,7 +148,7 @@ function Visualizador({
           <model-viewer
             key={tentativa}
             ref={elementoRef}
-            alt={`Modelo 3D de ${nome}`}
+            alt={t.visualizador.modeloDe(nome)}
             poster={modelo.posterUrl}
             loading="eager"
             reveal="auto"
@@ -181,19 +184,19 @@ function Visualizador({
             className={`${classePilula} movimento-pressionar min-h-toque cursor-pointer border border-marca-borda-campo font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco`}
           >
             <Rotate3d aria-hidden="true" className="size-5" />
-            Girar em 3D
+            {t.visualizador.girar}
           </button>
         )}
         {carga === "carregando" && (
           <div className={`${classePilula} min-h-10 text-sm font-medium`}>
-            <progress aria-label="Preparando o prato em 3D" max={100} value={percentual} className="sr-only" />
-            <span aria-hidden="true">Preparando o prato em 3D… {percentual}%</span>
+            <progress aria-label={t.visualizador.preparando3d} max={100} value={percentual} className="sr-only" />
+            <span aria-hidden="true">{t.visualizador.preparandoPercentual(percentual)}</span>
           </div>
         )}
         {dica.visivel && (
           <p className={`${classePilula} pointer-events-none min-h-10 text-sm`}>
             <Hand aria-hidden="true" className="size-4" />
-            Arraste para girar · pince para aproximar
+            {t.visualizador.dicaGesto}
           </p>
         )}
       </div>
@@ -208,12 +211,12 @@ function Visualizador({
         <>
           <AvisoVisualizador
             tipo="erro"
-            titulo="Não foi possível carregar o 3D"
-            texto="Pode ser a internet. A foto e as medidas continuam aqui."
+            titulo={t.visualizador.erroTitulo}
+            texto={t.visualizador.erroTexto}
           />
           <button type="button" onClick={carregarComFoco} className={classeSecundario}>
             <RefreshCw aria-hidden="true" className="size-5" />
-            Tentar de novo
+            {t.visualizador.tentarDeNovo}
           </button>
         </>
       )}
@@ -222,15 +225,15 @@ function Visualizador({
           <AvisoVisualizador
             id={idAvisoAr}
             tipo="info"
-            titulo="Não foi possível abrir a câmera"
-            texto="Gire o prato aqui com o dedo. Você pode tentar de novo depois."
+            titulo={t.visualizador.arFalhouTitulo}
+            texto={t.visualizador.arFalhouTexto}
           />
         ) : (
           <AvisoVisualizador
             id={idAvisoAr}
             tipo="info"
-            titulo="Este aparelho não abre a câmera em 3D"
-            texto="Tudo bem: gire o prato aqui com o dedo e veja o tamanho real abaixo."
+            titulo={t.visualizador.arIndisponivelTitulo}
+            texto={t.visualizador.arIndisponivelTexto}
           />
         ))}
 

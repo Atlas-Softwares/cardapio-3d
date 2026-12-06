@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { eq } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { obterBanco } from "@/server/db/cliente";
 import { categorias, produtos, restaurantes } from "@/server/db/schema";
 
@@ -36,6 +36,13 @@ vi.mock("next/og", () => ({
     constructor(public elemento: React.ReactElement, public opcoes: { width: number; height: number }) {}
   },
 }));
+
+// O demo tem inglês e espanhol ligados (feat/idiomas) e o jsdom diz que o navegador é en-US:
+// fixa o navegador em português para as telas abrirem como o cliente brasileiro as vê.
+beforeEach(() => {
+  vi.spyOn(navigator, "languages", "get").mockReturnValue(["pt-BR", "pt"]);
+  sessionStorage.clear();
+});
 
 /** Params no formato do Next 16 (Promise). */
 function params<T>(valor: T): Promise<T> {

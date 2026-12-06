@@ -1,6 +1,7 @@
 // Dados prontos para a página de detalhe do produto.
 import type { Modelo3D } from "@/shared/types/modelo-3d";
 import type { ProdutoDoEvento } from "@/features/estatisticas/models/evento";
+import type { Traducoes } from "@/features/idiomas/models/idiomas";
 import type { Alergeno, Dieta } from "../models/alimentacao";
 
 import { formatarPreco } from "../models/preco";
@@ -16,7 +17,9 @@ import {
 
 /** Uma linha da lista de medidas (ex.: "Largura" / "28 cm"). */
 export type MedidaViewModel = {
-  /** Nome da medida. */
+  /** Qual medida é (a tela busca o nome no idioma escolhido). */
+  chave: "largura" | "profundidade" | "altura";
+  /** Nome da medida em português. */
   rotulo: string;
   /** Valor formatado. */
   valor: string;
@@ -52,6 +55,8 @@ export type DetalheProdutoViewModel = {
   nome: string;
   /** Descrição. */
   descricao: string;
+  /** Nome e descrição em inglês e espanhol, aplicados no navegador. */
+  traducoes?: Traducoes;
   /** Preço formatado em reais. */
   preco: string;
   /** Foto de capa. */
@@ -72,9 +77,9 @@ function montarModelo(produto: Produto & { modelo: Modelo3D }): ModeloProdutoVie
     modelo,
     resumoMedidas: formatarMedidas(modelo.dimensoes),
     medidas: [
-      { rotulo: "Largura", valor: formatarCm(larguraCm) },
-      { rotulo: "Profundidade", valor: formatarCm(profundidadeCm) },
-      { rotulo: "Altura", valor: formatarCm(alturaCm) },
+      { chave: "largura", rotulo: "Largura", valor: formatarCm(larguraCm) },
+      { chave: "profundidade", rotulo: "Profundidade", valor: formatarCm(profundidadeCm) },
+      { chave: "altura", rotulo: "Altura", valor: formatarCm(alturaCm) },
     ],
     situacaoEscala: TEXTO_VALIDACAO_ESCALA[modelo.validacaoEscala],
     arDisponivel: temArDisponivel(produto),
@@ -89,6 +94,7 @@ export function montarDetalheProduto(restauranteSlug: string, produto: Produto):
     contextoEvento: { restaurante: restauranteSlug, produto: produto.slug },
     nome: produto.nome,
     descricao: produto.descricao,
+    traducoes: produto.traducoes,
     preco: formatarPreco(produto.precoCentavos),
     foto: produto.foto,
     dietas: produto.dietas,

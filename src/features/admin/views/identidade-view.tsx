@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { useDeferredValue, useMemo, useState, type CSSProperties, type FormEvent } from "react";
 import { validarLinkAvaliacao } from "@/features/cardapio/models/avaliacao";
 import { normalizarCor, TEMA_PADRAO, variaveisDoTema, type TemaRestaurante } from "@/features/cardapio/models/restaurante";
+import { IDIOMAS_EXTRAS, NOMES_IDIOMA_PAINEL, type IdiomaExtra } from "@/features/idiomas/models/idiomas";
 import { contrasteDoTema } from "../view-models/apresentacao";
 import { usePainel } from "../view-models/painel-store";
 import { classesPainel } from "./classes-painel";
@@ -49,6 +50,13 @@ export function IdentidadeView() {
   const contraste = contrasteDoTema(rascunho.tema);
   const erroNome = resultado?.erro?.startsWith("Informe um nome");
   const erroLink = resultado?.erro?.startsWith("Informe um link HTTPS");
+  const idiomas = rascunho.idiomas ?? [];
+
+  /** Liga ou desliga um idioma extra, mantendo a ordem fixa (inglês, espanhol). */
+  function alternarIdioma(idioma: IdiomaExtra, ligado: boolean) {
+    const proximos = ligado ? [...idiomas, idioma] : idiomas.filter((atual) => atual !== idioma);
+    setRascunho({ ...rascunho, idiomas: IDIOMAS_EXTRAS.filter((opcao) => proximos.includes(opcao)) });
+  }
 
   /** Confere e salva a identidade no store local. */
   async function salvar(evento: FormEvent<HTMLFormElement>) {
@@ -94,6 +102,19 @@ export function IdentidadeView() {
         <p id="link-google-ajuda" className={linkDigitado && !link ? classesPainel.erro : classesPainel.mensagem}>
           {linkDigitado && !link ? "Use um endereço HTTPS do Google." : "O link é opcional."}
         </p>
+        <fieldset aria-describedby="idiomas-ajuda">
+          <legend className="mb-1 text-sm font-medium">Idiomas do cardápio</legend>
+          <div className="flex flex-wrap gap-x-5">{IDIOMAS_EXTRAS.map((idioma) =>
+            <label key={idioma} className="flex min-h-toque cursor-pointer items-center gap-2">
+              <input type="checkbox" className="size-5 accent-marca-primaria" checked={idiomas.includes(idioma)}
+                onChange={(evento) => alternarIdioma(idioma, evento.target.checked)} />
+              {NOMES_IDIOMA_PAINEL[idioma]}
+            </label>)}</div>
+          <p id="idiomas-ajuda" className={classesPainel.mensagem}>
+            O português aparece sempre. Traduza nomes e descrições em Produtos e Categorias; o que ficar sem
+            tradução aparece em português. Para o cardápio abrir já num idioma, use o link com ?lang=en ou ?lang=es.
+          </p>
+        </fieldset>
         <button className={classesPainel.botao} disabled={salvando}>Salvar aparência</button>
         <p id="identidade-erro" role="alert" className={resultado?.erro ? classesPainel.erro : "sr-only"}>{resultado?.erro}</p>
         <p role="status" className={resultado && !resultado.erro ? classesPainel.mensagem : "sr-only"}>

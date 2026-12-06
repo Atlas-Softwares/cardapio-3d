@@ -11,6 +11,7 @@ import { metadadosNaoEncontrado, metadadosRestaurante } from "@/features/cardapi
 import { comCompartilhamento } from "@/features/compartilhar/view-models/metadados-compartilhamento";
 import { CabecalhoRestaurante } from "@/features/cardapio/views/cabecalho-restaurante";
 import { TemaRestaurante } from "@/features/cardapio/views/tema-restaurante";
+import { ProvedorIdioma } from "@/features/idiomas/view-models/contexto-idioma";
 
 /** Parâmetros da rota /[restaurante]. */
 type ParamsRestaurante = Promise<{ restaurante: string }>;
@@ -53,8 +54,11 @@ export default async function RestauranteLayout({ children, params }: Restaurant
 
   return (
     <TemaRestaurante estilo={estiloDoTema(restaurante)}>
-      <CabecalhoRestaurante cabecalho={montarCabecalho(restaurante, qrSvg)} />
-      {children}
+      {/* Idioma escolhido no cliente (?lang, aba, navegador); o HTML pré-renderizado sai em português. */}
+      <ProvedorIdioma habilitados={restaurante.idiomas ?? []}>
+        <CabecalhoRestaurante cabecalho={montarCabecalho(restaurante, qrSvg)} />
+        {children}
+      </ProvedorIdioma>
     </TemaRestaurante>
   );
 }

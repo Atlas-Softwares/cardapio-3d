@@ -3,6 +3,7 @@
 // Botão "Compartilhar" da página do prato, nas cores do restaurante.
 import { Check, Share2 } from "lucide-react";
 import { useId } from "react";
+import { useIdioma } from "@/features/idiomas/view-models/contexto-idioma";
 import type { DadosCompartilhamento } from "../models/compartilhamento";
 import { useCompartilhar } from "../view-models/use-compartilhar";
 
@@ -20,6 +21,7 @@ type BotaoCompartilharProps = {
 export function BotaoCompartilhar({ dados }: BotaoCompartilharProps) {
   const { situacao, endereco, compartilhar } = useCompartilhar(dados);
   const idEndereco = useId();
+  const { t } = useIdioma();
   return (
     <div className="flex flex-col items-start gap-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -29,17 +31,17 @@ export function BotaoCompartilhar({ dados }: BotaoCompartilharProps) {
           className="movimento-pressionar inline-flex min-h-toque cursor-pointer items-center gap-2 rounded-full border border-marca-borda-campo bg-marca-superficie px-4 font-semibold text-marca-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"
         >
           <Share2 aria-hidden="true" className="size-5 text-marca-foco" />
-          Compartilhar
+          {t.compartilhar.botao}
         </button>
         {/* Região sempre presente: o leitor anuncia quando o texto aparece. */}
         <p role="status" className="text-sm font-semibold text-marca-texto">
           {situacao === "copiado" && (
             <span className="movimento-aparecer inline-flex items-center gap-1">
               <Check aria-hidden="true" className="size-4 text-marca-foco" />
-              Link copiado
+              {t.compartilhar.copiado}
             </span>
           )}
-          {situacao === "falhou" && <label htmlFor={idEndereco}>Não deu para copiar. Copie o endereço abaixo.</label>}
+          {situacao === "falhou" && <label htmlFor={idEndereco}>{t.compartilhar.falhou}</label>}
         </p>
       </div>
       {situacao === "falhou" && (
