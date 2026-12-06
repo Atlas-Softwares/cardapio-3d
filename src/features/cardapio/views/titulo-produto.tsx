@@ -19,7 +19,7 @@ export function TituloProduto({ children }: { /** Nome do produto. */ children: 
   }, []);
   return (
     <h1 ref={titulo} tabIndex={-1}
-      className="rounded-controle text-2xl leading-tight font-bold tracking-tight focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco">
+      className="rounded-controle font-letreiro text-4xl leading-[1.05] text-balance focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco">
       {children}
     </h1>
   );

@@ -8,21 +8,21 @@
   texto; as outras --marca-* são derivadas com contraste garantido em
   src/features/cardapio/models/tema-contraste.ts e aplicadas no layout do cardápio
   (style={variaveisDoTema(tema)}), sem mudar o código. Os valores de :root abaixo são o
-  tema padrão "Brasa" já derivado (TEMA_PADRAO); um teste confere que batem com o código.
+  tema padrão "Pimenta" já derivado (TEMA_PADRAO); um teste confere que batem com o código.
 */
 :root {
-  --marca-primaria: #b83a0a;
-  --marca-secundaria: #f2b705;
-  --marca-fundo: #fbf8f3;
-  --marca-texto: #221e1a;
+  --marca-primaria: #d0211c;
+  --marca-secundaria: #ffb703;
+  --marca-fundo: #ffffff;
+  --marca-texto: #2a1a12;
   --marca-sobre-primaria: #ffffff;
   --marca-sobre-secundaria: #000000;
   --marca-superficie: #ffffff;
-  --marca-superficie-2: #eeebe6;
-  --marca-texto-suave: #6c6864;
-  --marca-borda: #e1ded9;
-  --marca-borda-campo: #908e8c;
-  --marca-foco: #b83a0a;
+  --marca-superficie-2: #f2f1f1;
+  --marca-texto-suave: #776c67;
+  --marca-borda: #e5e4e3;
+  --marca-borda-campo: #99918d;
+  --marca-foco: #d0211c;
 
   /* Status: pares fundo/texto com contraste próprio (≥ 4,5:1), iguais em qualquer marca. */
   --status-sucesso-fundo: #e3f3e8;
@@ -39,6 +39,8 @@
   --status-info-icone: #2563a6;
   --avaliacao-estrela: #f2b705;
 
+  /* Vermelho da marca Cardápio 3D (não muda com o restaurante): página inicial e entrada do painel. */
+  --cardapio3d-vermelho: #d0211c;
   /* Alvos de toque: mínimo de qualquer coisa tocável e da ação principal da tela. */
   --toque-minimo: 44px;
   --toque-principal: 52px;
@@ -46,13 +48,16 @@
 
 /*
   Painel do restaurante: não é white-label (é a ferramenta de trabalho). Mesmas
-  variáveis, com o azul "céu" (calma, confiança) como ação principal. Para usar,
-  ponha data-marca="painel" no contêiner do painel.
+  variáveis; a ação principal é a tinta café (botões escuros, 16,7:1 com o branco) e o
+  foco fica no vermelho-pimenta. Para usar, ponha data-marca="painel" no contêiner do painel.
+  DECISÃO (feat/visual-mvp): sai o azul "céu", que deixava o painel com cara de outro produto.
 */
 [data-marca="painel"] {
-  --marca-primaria: #1d4f8a;
+  /* Cinza neutro (não bege) para os cartões brancos se destacarem; texto suave ≥ 4,5:1. */
+  --marca-fundo: #f4f3f2;
+  --marca-primaria: #2a1a12;
   --marca-sobre-primaria: #ffffff;
-  --marca-foco: #1d4f8a;
+  --marca-foco: #d0211c;
 }
 
 @theme inline {
@@ -70,6 +75,7 @@
   --color-marca-borda-campo: var(--marca-borda-campo);
   --color-marca-foco: var(--marca-foco);
 
+  --color-cardapio3d-vermelho: var(--cardapio3d-vermelho);
   /* Status → bg-status-erro-fundo, text-status-erro-texto etc. */
   --color-status-sucesso-fundo: var(--status-sucesso-fundo);
   --color-status-sucesso-texto: var(--status-sucesso-texto);
@@ -90,20 +96,33 @@
   --spacing-toque-principal: var(--toque-principal);
 
   /* Raios com nome de uso (sem sobrescrever rounded-sm/md/lg do Tailwind). */
-  --radius-controle: 12px;
-  --radius-cartao: 16px;
-  --radius-folha: 24px;
+  --radius-controle: 10px;
+  --radius-cartao: 14px;
+  --radius-folha: 22px;
 
   /* Sombras → shadow-cartao, shadow-flutuante. */
-  --shadow-cartao: 0 1px 2px rgb(34 30 26 / 0.06), 0 4px 12px rgb(34 30 26 / 0.06);
-  --shadow-flutuante: 0 -4px 24px rgb(34 30 26 / 0.16);
+  --shadow-cartao: 0 1px 0 rgb(42 26 18 / 0.08), 0 2px 6px rgb(42 26 18 / 0.08);
+  --shadow-flutuante: 0 -6px 24px rgb(42 26 18 / 0.22);
 
-  --font-sans: var(--font-inter);
+  /* Archivo nas duas larguras: normal no texto corrido, condensada no "letreiro". */
+  --font-sans: var(--font-archivo);
 }
 
 body {
   background: var(--marca-fundo);
   color: var(--marca-texto);
+}
+
+/*
+  Letreiro: a Archivo condensada e pesada, como os quadros pintados de lanchonete.
+  Vai em nomes de pratos, preços e títulos; o texto corrido fica na largura normal.
+  Números tabulares deixam os preços alinhados de um card para o outro.
+*/
+@utility font-letreiro {
+  font-family: var(--font-archivo);
+  font-stretch: 75%;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
 @theme static {
