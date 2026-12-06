@@ -23,7 +23,9 @@ vi.mock("@/server/db/cliente", async (original) => {
 });
 
 import diario from "../../../../drizzle/meta/_journal.json";
-import { fecharBanco } from "@/server/db/cliente";
+import { fecharBanco, obterBanco } from "@/server/db/cliente";
+import { tentativasLogin } from "@/server/db/schema";
+import { LIMITE_SAUDE_IP, LIMITE_SAUDE_TOTAL, PRAZO_CONTADOR_SAUDE_MS, reiniciarContadorSaudeEmMemoria } from "@/server/auth/limite-saude";
 import type { RelatorioSaude } from "@/features/saude/models/saude";
 import { PRAZO_VERIFICACAO_MS } from "@/features/saude/services/verificacoes";
 import { GET } from "./route";
@@ -31,17 +33,19 @@ import { GET } from "./route";
 /** Última migration do diário (o PGlite de teste aplica todas). */
 const ultimaTag = [...diario.entries].sort((a, b) => b.when - a.when)[0].tag;
 
-/** Chama a rota e devolve status, cabeçalhos e corpo. */
-async function pedir() {
-  const resposta = await GET();
+/** Chama a rota (com cabeçalhos opcionais) e devolve status, cabeçalhos e corpo. */
+async function pedir(cabecalhos: Record<string, string> = {}) {
+  const resposta = await GET(new Request("http://localhost/api/saude", { headers: cabecalhos }));
   const texto = await resposta.text();
   return { status: resposta.status, cabecalhos: resposta.headers, texto, corpo: JSON.parse(texto) as RelatorioSaude };
 }
 
 let logs: ReturnType<typeof vi.spyOn>;
 
-beforeEach(() => {
+beforeEach(async () => {
   cliente.falhar = null;
+  reiniciarContadorSaudeEmMemoria();
+  await (await obterBanco()).delete(tentativasLogin);
   sdk.head.mockReset().mockRejectedValue(new sdk.BlobNotFoundError("não existe"));
   logs = vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
@@ -121,10 +125,43 @@ describe("GET /api/saude", () => {
     cliente.falhar = "travar";
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const resposta = pedir();
-    await vi.advanceTimersByTimeAsync(PRAZO_VERIFICACAO_MS);
+    // Primeiro vence o prazo do contador (cai na memória), depois o da verificação do banco.
+    await vi.advanceTimersByTimeAsync(PRAZO_CONTADOR_SAUDE_MS + PRAZO_VERIFICACAO_MS);
     const { status, corpo } = await resposta;
     expect(status).toBe(503);
     expect(corpo.banco.situacao).toBe("erro");
     expect(logs).toHaveBeenCalledWith(`[saude] banco: Sem resposta em ${PRAZO_VERIFICACAO_MS} ms.`);
+  });
+});
+
+describe("limite da /api/saude", () => {
+  it("acima de 10 por minuto no mesmo IP: 429 com Retry-After, sem verificar banco nem Blob; outro IP segue", async () => {
+    vi.stubEnv("LOGIN_IP_HEADER", "x-cliente-ip");
+    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_segredo-do-token");
+    for (let vez = 0; vez < LIMITE_SAUDE_IP; vez++) expect((await pedir({ "x-cliente-ip": "192.0.2.10" })).status).toBe(200);
+    sdk.head.mockClear();
+    const resposta = await GET(new Request("http://localhost/api/saude", { headers: { "x-cliente-ip": "192.0.2.10" } }));
+    expect(resposta.status).toBe(429);
+    expect(Number(resposta.headers.get("retry-after"))).toBeGreaterThanOrEqual(1);
+    expect(Number(resposta.headers.get("retry-after"))).toBeLessThanOrEqual(60);
+    expect(resposta.headers.get("cache-control")).toBe("no-store");
+    expect(await resposta.json()).toEqual({ ok: false });
+    expect(sdk.head).not.toHaveBeenCalled();
+    expect((await pedir({ "x-cliente-ip": "192.0.2.11" })).status).toBe(200);
+    const chaves = (await (await obterBanco()).select().from(tentativasLogin)).map(({ chave }) => chave).join();
+    expect(chaves).not.toContain("192.0.2.10");
+  });
+
+  it("sem IP confiável vale o total de 30 por minuto", async () => {
+    for (let vez = 0; vez < LIMITE_SAUDE_TOTAL; vez++) expect((await pedir()).status).toBe(200);
+    const resposta = await GET(new Request("http://localhost/api/saude"));
+    expect(resposta.status).toBe(429);
+  });
+
+  it("com o banco fora, o limite continua valendo pela memória da instância", async () => {
+    cliente.falhar = "erro";
+    vi.stubEnv("LOGIN_IP_HEADER", "x-cliente-ip");
+    for (let vez = 0; vez < LIMITE_SAUDE_IP; vez++) expect((await pedir({ "x-cliente-ip": "192.0.2.20" })).status).toBe(503);
+    expect((await GET(new Request("http://localhost/api/saude", { headers: { "x-cliente-ip": "192.0.2.20" } }))).status).toBe(429);
   });
 });
