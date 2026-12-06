@@ -104,9 +104,11 @@ Com tudo certo, a resposta é **200** e parecida com esta:
 
 A rota não mostra segredos, endereços do banco nem dados de restaurantes, e nunca fica em cache (cada chamada verifica de novo).
 
+Cada chamada abre o banco e faz uma consulta ao Blob, que conta na cota da Vercel. Por isso a rota aceita **10 chamadas por minuto por cliente** (separadas pelo `LOGIN_IP_HEADER`) e **30 por minuto no total**. Acima disso, responde **429** com `Retry-After` (segundos até liberar) e `{"ok":false}`, sem verificar nada. Um monitor de uptime chamando 1 vez por minuto cabe com folga.
+
 | Campo | O que significa | Se estiver errado |
 |---|---|---|
-| status HTTP | **200**: o banco responde. **503**: o banco falhou (o site não funciona). | 503: veja `banco` abaixo. |
+| status HTTP | **200**: o banco responde. **503**: o banco falhou (o site não funciona). **429**: limite de chamadas; espere o `Retry-After`. | 503: veja `banco` abaixo. |
 | `ok` | `true` quando banco e armazenamento estão ok. | `false` com status 200: o problema está no armazenamento. |
 | `versao` | Os 7 primeiros caracteres do commit que a Vercel publicou. `"local"` fora da Vercel. | Compare com o último commit da `main` (`git log -1 --format=%h origin/main`). Se for outro (ou a página nem existir, como no deploy do *Initial commit*), o deploy de produção não é o da `main`: veja **Settings → Git → Production Branch** e a lista de **Deployments**. |
 | `banco.situacao` | `"ok"`: conectou, aplicou as migrations e respondeu. | `"erro"`: confira `DATABASE_URL` no ambiente certo e se o Neon está ativo. O motivo aparece em **Logs** do deploy, numa linha que começa com `[saude] banco:` (com a URL do banco escondida). |
