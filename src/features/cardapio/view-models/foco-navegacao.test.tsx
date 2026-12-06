@@ -81,16 +81,22 @@ describe("volta ao cardápio", () => {
 });
 
 describe("TituloProduto", () => {
-  it("recebe o foco quando o cliente chega tocando num card", () => {
+  it("recebe o foco quando o cliente chega tocando num card, com a página no topo (A2)", () => {
+    const rolar = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
     registrarAberturaDoProduto("produto-abacate", 345);
     render(<TituloProduto>Abacate</TituloProduto>);
+    expect(rolar).toHaveBeenCalledWith(0, 0);
+    rolar.mockRestore();
     const titulo = screen.getByRole("heading", { level: 1, name: "Abacate" });
     expect(titulo).toHaveFocus();
     expect(titulo).toHaveAttribute("tabindex", "-1");
   });
 
-  it("aberto direto (QR ou endereço), deixa o foco onde está", () => {
+  it("aberto direto (QR ou endereço), deixa o foco e a rolagem onde estão", () => {
+    const rolar = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
     render(<TituloProduto>Abacate</TituloProduto>);
     expect(screen.getByRole("heading", { level: 1 })).not.toHaveFocus();
+    expect(rolar).not.toHaveBeenCalled();
+    rolar.mockRestore();
   });
 });

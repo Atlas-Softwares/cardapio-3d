@@ -73,6 +73,12 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
     return () => observer.disconnect();
   }, [ativa, secoes]);
 
+  /** Volta ao cardápio completo e leva o foco ao campo de busca (o botão some; achado A3). */
+  function verTudo() {
+    limpar();
+    campoRef.current?.focus();
+  }
+
   /** Apaga o texto da busca e devolve o foco ao campo. */
   function limparBusca() {
     setBusca("");
@@ -157,7 +163,7 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
           </div>
 
       {secoes.length === 0 ? (
-        <BuscaSemResultado busca={busca.trim()} comDietas={dietas.length > 0} aoVerTudo={limpar} />
+        <BuscaSemResultado busca={busca.trim()} comDietas={dietas.length > 0} aoVerTudo={verTudo} />
       ) : (
           <div className="flex flex-col gap-4 px-4 pt-2">
             {secoes.map((secao, indiceSecao) => (
