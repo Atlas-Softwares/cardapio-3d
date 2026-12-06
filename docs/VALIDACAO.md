@@ -10,6 +10,48 @@ Registro separado por tipo de teste (exigência do `docs/ESCOPO.md`, item 9).
 | 04/12/2026 | teste/integracao | 92 testes Vitest: medição/calibração/validação de GLB, prato procedural, estados do visualizador (capa, progresso, erro, AR disponível/indisponível/falhou, fim da consulta), cardápio, rotas, isolamento entre restaurantes, QR de avaliação. `modelos:validar`: prato 28,00 × 28,00 × 2,50 cm e abacate 10,00 × 6,77 × 4,39 cm (tolerância 2%), base em Y = 0. tsc, lint e `next build`. | ✅ |
 | 05/12/2026 | teste/integracao | 172 testes Vitest: + painel (sessão, autorização por restaurante, store, telas), editor de modelo 3D (leitura e validação de GLB/USDZ, conferência de escala, AR bloqueado), cardápio completo (busca, filtro, cantina, slugs reservados). tsc, lint e `next build`. | ✅ |
 
+## Teste de fumaça no navegador (sob demanda)
+
+`npm run test:navegador` (`scripts/navegador/fumaca.mjs`) percorre o site de verdade no Chrome, contra um **build de produção**. Existe porque o #412 passou por todos os testes unitários e só apareceu no `next start`: depois de qualquer edição no painel (`updateTag`), tocar num card levava à tela "This page couldn’t load".
+
+- **Nunca roda** no `npm test`, no `vitest` nem na cobertura. É `.mjs` fora de `src/`.
+- **Não sobe servidor nem faz build** (regra da RAM): você sobe o servidor e o roteiro só o usa. No PC de 8 GB, confira antes que nenhum outro servidor ou suíte está rodando.
+- Usa o `playwright-core` (devDependency, sem baixar navegador) com o **Chrome instalado**. Para outro navegador, aponte `CARDAPIO_CHROME` para o executável, por exemplo o Edge.
+
+**Como rodar** (Git Bash, na raiz do worktree; use uma pasta de banco **fora do OneDrive**):
+
+```bash
+export CARDAPIO_BANCO_LOCAL=1 CARDAPIO_PGLITE_DIR=C:/Users/cicer/cardapio-wt/dados-fumaca/pglite
+npm run db:migrar && npm run db:semear      # banco próprio, com o admin admin@demo.test
+npx next build
+npx next start -p 3003 -H 127.0.0.1         # deixe rodando (outro terminal ou em segundo plano)
+CARDAPIO_URL_TESTE=http://127.0.0.1:3003 npm run test:navegador
+```
+
+Derrube o servidor ao terminar. Sem `CARDAPIO_URL_TESTE`, o roteiro usa `http://localhost:3000`.
+
+| Variável | Para quê |
+|---|---|
+| `CARDAPIO_URL_TESTE` | Endereço do servidor já rodando (padrão `http://localhost:3000`). |
+| `CARDAPIO_CHROME` | Caminho de outro navegador Chromium; sem ela, usa o Chrome instalado (`channel: "chrome"`). |
+| `CARDAPIO_CASOS` | Só alguns casos, por número: `CARDAPIO_CASOS=1,2`. |
+| `CARDAPIO_NAVEGADOR_VISIVEL=1` | Abre a janela do navegador, para acompanhar. |
+| `CARDAPIO_PRAZO_TESTE` | Espera máxima de cada passo em ms (padrão 15000). |
+| `CARDAPIO_SEGREDO_QR` | Precisa ser o mesmo do servidor. Sem ela nos dois, vale o segredo de desenvolvimento. |
+
+**Casos** (uma linha `OK` ou `FALHA` por caso; o código de saída é 1 se algum falhar):
+
+1. **Cards:** em `/demo`, toca em cada card, confere o `h1` com o nome do prato e volta pelo histórico, sem `pageerror` nem a tela de erro do Next.
+2. **Destaque (o #412):**
+   1. Entra no painel como `admin@demo.test`, liga o Destaque de um prato e confirma no diálogo.
+   2. Abre "Ver cardápio público" e confere o prato na seção Destaques.
+   3. Toca em todos os cards de novo.
+   4. Desfaz o Destaque, recarrega e navega mais uma vez.
+   5. Se algo falhar no meio, o Destaque é desfeito assim mesmo.
+3. **Idioma:** `?lang=en` troca a busca e as dietas para o inglês; sem o parâmetro, ficam em português.
+4. **Garçom:** `/demo?mesa=3&t=<token>` mostra "Chamar garçom" e `/demo?mesa=3` não mostra. O token é gerado com `gerarTokenMesa`. Não chama o garçom de verdade.
+5. **Imagens de compartilhamento:** `/demo/opengraph-image` e `/demo/<prato>/opengraph-image` respondem 200 em `image/png`.
+
 ## Testes no navegador (desktop/emulação)
 
 | Data | Navegador | O que foi conferido | Resultado |
