@@ -29,6 +29,17 @@ describe("proxy", () => {
     expect(dublês.existe).not.toHaveBeenCalled();
   });
 
+  it("painel com parâmetros e sem sessão guarda o endereço em ?volta= para depois do login", async () => {
+    const resposta = await proxy(requisicao("/painel?restaurante=demo&produto=risoto"));
+    const destino = new URL(resposta.headers.get("location")!);
+    expect(destino.pathname).toBe("/painel/entrar");
+    expect(destino.searchParams.get("volta")).toBe("/painel?restaurante=demo&produto=risoto");
+  });
+
+  it("painel sem parâmetros e sem sessão vai para a entrada sem ?volta=", async () => {
+    expect((await proxy(requisicao("/painel"))).headers.get("location")).toBe("https://cardapio.test/painel/entrar");
+  });
+
   it("/painel/entrar continua público mesmo tendo dois segmentos", async () => {
     expect((await proxy(requisicao("/painel/entrar"))).headers.get("x-middleware-next")).toBe("1");
     expect(dublês.existe).not.toHaveBeenCalled();

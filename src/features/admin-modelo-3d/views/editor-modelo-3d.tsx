@@ -183,7 +183,7 @@ function Editor(props: PropsEditorModelo3D) {
                 Selecionar arquivo GLB
                 {entrada("GLB", `${id}-glb`)}
               </label>
-              <GuiaEscanear restauranteSlug={props.restauranteSlug} nomeProduto={props.nomeProduto} classeBotao={botaoArquivo} />
+              <GuiaEscanear restauranteSlug={props.restauranteSlug} nomeProduto={props.nomeProduto} produtoSlug={props.produtoSlug} classeBotao={botaoArquivo} />
             </div>
           )}
 
@@ -221,9 +221,16 @@ function Editor(props: PropsEditorModelo3D) {
           {vm.erro && <p role="alert" className={css.erro}>{vm.erro}</p>}
         </Cartao>
 
-        {modelo && vm.glb?.medidas && (
+        {modelo && (
           <Cartao titulo="Calibrar o tamanho" id={`${id}-calibrar`}>
-            <Calibrar medidas={vm.glb.medidas} lendo={lendo} aoAplicar={vm.calibrar} id={`${id}-diametro`} />
+            {vm.medidasParaCalibrar
+              ? <Calibrar medidas={vm.medidasParaCalibrar} lendo={lendo} aoAplicar={vm.calibrar} id={`${id}-diametro`} />
+              : <div className="grid justify-items-start gap-3">
+                <p className="text-sm text-marca-texto-suave">O modelo salvo ficou maior ou menor que o prato? Meça o arquivo e informe o diâmetro real.</p>
+                <button type="button" className={css.secundario} disabled={lendo} onClick={() => void vm.medirSalvo()}>
+                  <Ruler aria-hidden="true" className="size-5 shrink-0" />Medir o modelo salvo
+                </button>
+              </div>}
           </Cartao>
         )}
 
