@@ -187,7 +187,7 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
           <div className="flex flex-col gap-4 px-4 pt-2">
             {destaques.length > 0 && (
               <section aria-labelledby="destaques-titulo">
-                <h2 id="destaques-titulo" className="mb-4 text-lg leading-6 font-semibold tracking-[-0.2px]">
+                <h2 id="destaques-titulo" className="mb-4 font-letreiro text-2xl leading-7">
                   {t.cardapio.destaques}
                 </h2>
                 <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -213,7 +213,7 @@ export function CardapioInterativo({ secoes: secoesOriginais }: CardapioInterati
                 // Ao tocar no chip, o título para abaixo do cabeçalho e da barra.
                 className="scroll-mt-[calc(var(--altura-cabecalho,0px)+4.5rem)]"
               >
-                <h2 id={`${secao.ancora}-titulo`} className="mb-4 text-lg leading-6 font-semibold tracking-[-0.2px]">
+                <h2 id={`${secao.ancora}-titulo`} className="mb-4 font-letreiro text-2xl leading-7">
                   {secao.nome}
                 </h2>
                 {/* grid-cols-1 = minmax(0, 1fr): sem ele a coluna implícita cresce até a

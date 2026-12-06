@@ -28,9 +28,9 @@ export function EsqueletoCardapio() {
           <div
             key={i}
             data-testid="esqueleto-card"
-            className="flex min-h-30 overflow-hidden rounded-cartao border border-marca-borda bg-marca-superficie"
+            className="flex min-h-36 overflow-hidden rounded-cartao border border-marca-borda bg-marca-superficie"
           >
-            <Bloco className="w-28 shrink-0 self-stretch rounded-none" />
+            <Bloco className="w-32 shrink-0 sm:w-36 self-stretch rounded-none" />
             <div className="flex flex-1 flex-col justify-center gap-2 p-3">
               <Bloco className="h-4 w-3/4 rounded-controle" />
               <Bloco className="h-3.5 w-1/2 rounded-controle" />

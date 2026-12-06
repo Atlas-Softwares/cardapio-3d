@@ -164,7 +164,7 @@ describe("Telas de não encontrado (tema neutro)", () => {
     render(<NaoEncontradoView titulo="Sumiu" mensagem="Não está aqui." href="/" rotuloLink="Início" />);
     expect(screen.getByRole("heading", { level: 1, name: "Sumiu" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Início" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("main").style.getPropertyValue("--marca-primaria")).toBe("#b83a0a"); // TEMA_PADRAO (Brasa)
+    expect(screen.getByRole("main").style.getPropertyValue("--marca-primaria")).toBe("#d0211c"); // TEMA_PADRAO (Pimenta)
   });
 
   it("produto não encontrado volta ao cardápio do restaurante da URL", () => {

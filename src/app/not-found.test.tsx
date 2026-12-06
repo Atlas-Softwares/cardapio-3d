@@ -8,7 +8,7 @@ describe("not-found geral", () => {
     render(<NaoEncontrado />);
     expect(screen.getByRole("heading", { level: 1, name: "Cardápio não encontrado" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ver os restaurantes" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("main").style.getPropertyValue("--marca-fundo")).toBe("#fbf8f3"); // TEMA_PADRAO (Brasa)
+    expect(screen.getByRole("main").style.getPropertyValue("--marca-fundo")).toBe("#ffffff"); // TEMA_PADRAO (Pimenta)
     expect(metadata.title).toBe("Página não encontrada — Cardápio 3D");
   });
 });

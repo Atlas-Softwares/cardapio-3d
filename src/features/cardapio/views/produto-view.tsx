@@ -111,7 +111,8 @@ export function ProdutoView({ produto, compartilhamento }: ProdutoViewProps) {
 
       <div className="flex flex-col gap-2">
         <TituloProduto>{nome}</TituloProduto>
-        <p className="text-lg font-bold">{produto.preco}</p>
+        {/* Preço em letra grande (≥ 24 px, 800): a cor de foco tem ≥ 3:1, o mínimo para texto grande. */}
+        <p className="font-letreiro text-3xl leading-8 text-marca-foco">{produto.preco}</p>
         <AvisoEsgotado esgotadoEm={produto.esgotadoEm} />
         <p className="leading-relaxed text-marca-texto-suave">{descricao}</p>
         {/* Logo abaixo do texto: quem quer mandar o prato a alguém decide depois de ler. */}

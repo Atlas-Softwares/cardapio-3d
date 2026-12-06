@@ -4,14 +4,14 @@ import type { Metadata } from "next";
 // ReactNode: representa o conteúdo que o React consegue renderizar.
 import type { ReactNode } from "react";
 
-// Inter: fonte otimizada pelo Next.js.
-import { Inter } from "next/font/google";
+// Archivo: fonte livre (OFL) com eixo de largura, otimizada pelo Next.js.
+import { Archivo } from "next/font/google";
 
 // Estilos globais, Tailwind e tokens white-label.
 import "./globals.css";
 
 // Fonte padrão; cada restaurante pode trocar as cores pelo tema.
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo", display: "swap" });
 
 // Metadados padrão; as páginas de cada restaurante sobrescrevem o título.
 export const metadata: Metadata = {
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="pt-BR">
-      <body className={`${inter.variable} font-sans antialiased`}>{children}</body>
+      <body className={`${archivo.variable} font-sans antialiased`}>{children}</body>
     </html>
   );
 }
