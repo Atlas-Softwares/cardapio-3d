@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TEMA_PADRAO } from "@/features/cardapio/models/restaurante";
 import { guardarArquivo } from "@/features/admin-modelo-3d/services/arquivos-sessao";
 import type { DadosPainel } from "../models/painel";
+import { consultarChamados } from "@/features/mesa-garcom/services/acoes-chamados";
 import { editarPainel } from "../services/acoes-painel";
 import { sairDoPainel } from "../services/acoes-sessao";
 import { EntrarView } from "./entrar-view";
@@ -14,6 +15,9 @@ vi.mock("../services/acoes-sessao", () => ({
   sairDoPainel: vi.fn(async () => {}),
 }));
 vi.mock("../services/acoes-painel", () => ({ editarPainel: vi.fn() }));
+vi.mock("@/features/mesa-garcom/services/acoes-chamados", () => ({
+  consultarChamados: vi.fn(), configurarMesas: vi.fn(), concluirChamado: vi.fn(),
+}));
 
 const base: DadosPainel = {
   restaurante: { slug: "demo", nome: "Casa de teste", logo: "", tema: TEMA_PADRAO },
@@ -27,6 +31,7 @@ const base: DadosPainel = {
 beforeEach(() => {
   localStorage.clear();
   vi.mocked(editarPainel).mockReset();
+  vi.mocked(consultarChamados).mockResolvedValue({ configuracao: { quantidade: 12, habilitado: true }, chamados: [] });
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -409,3 +414,28 @@ describe("telas do painel", () => {
     expect(screen.getByRole("button", { name: "Medidas do prato" })).toHaveAttribute("aria-current", "step");
   });
 });
+
+describe("chamados das mesas no painel", () => {
+  it("mostra o total de abertos no item do menu e abre a fila na seção Chamados", async () => {
+    vi.mocked(consultarChamados).mockResolvedValue({ configuracao: { quantidade: 12, habilitado: true }, chamados: [
+      { id: "a", mesa: 3, motivo: "garcom", criado: Date.now() },
+      { id: "b", mesa: 8, motivo: "conta", criado: Date.now() },
+    ] });
+    render(<PainelView base={base} EditorModelo3D={EditorTeste} />);
+    const item = screen.getByRole("button", { name: /^Chamados/ });
+    await waitFor(() => expect(item).toHaveAccessibleName("Chamados, 2 abertos"));
+    expect(consultarChamados).toHaveBeenCalledWith("demo");
+    fireEvent.click(item);
+    expect(item).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("heading", { level: 2, name: "Chamados" })).toBeInTheDocument();
+    expect(screen.getByText("Mesa 3")).toBeInTheDocument();
+  });
+
+  it("sem chamados, o item não mostra contador e a falha de leitura é avisada", async () => {
+    vi.mocked(consultarChamados).mockRejectedValue(new Error("rede"));
+    render(<PainelView base={base} EditorModelo3D={EditorTeste} />);
+    fireEvent.click(screen.getByRole("button", { name: "Chamados" }));
+    expect(await screen.findByText("Não foi possível carregar os chamados. Tentando novamente.")).toBeInTheDocument();
+  });
+});
+
