@@ -53,6 +53,15 @@ type OpcoesDemo = {
 };
 
 /**
+ * Mesas e "Chamar garçom" da demonstração (feat/mesa-garcom).
+ * DECISÃO: todos com 12 mesas; só o restaurante `demo` aceita chamados, para mostrar a função
+ * sem ligá-la nos outros exemplos.
+ */
+function mesasDemo(slug: string) {
+  return { quantidadeMesas: 12, chamadosHabilitados: slug === "demo" };
+}
+
+/**
  * Carrega os restaurantes de demonstração. No PGlite local cria também um admin por
  * restaurante e estatísticas fictícias; a vitrine de produção desliga os dois.
  */
@@ -63,6 +72,7 @@ export async function semearDemo({ administradores = true, estatisticas = true }
       const [restaurante] = await tx.insert(restaurantes).values({
         slug: demo.slug, nome: demo.nome, descricao: demo.descricao, logoUrl: demo.logo,
         tema: demo.tema, avaliacaoGoogleUrl: demo.avaliacaoGoogleUrl, publicado: true,
+        ...mesasDemo(demo.slug),
       }).onConflictDoNothing({ target: restaurantes.slug }).returning();
       if (!restaurante) {
         // Completa a descrição em bancos semeados antes da coluna, preservando valores editados.
