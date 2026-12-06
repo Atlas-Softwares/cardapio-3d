@@ -16,6 +16,10 @@ export type PropsEditorModelo3D = {
   posterUrl?: string;
   /** Volta à etapa das medidas ("Corrigir as medidas"), quando o formulário oferece. */
   aoCorrigirMedidas?: () => void;
+  /** Recebe as medidas do prato depois da calibração do modelo escaneado (viram as do produto). */
+  aoCalibrar?: (dimensoes: DimensoesFisicas) => void;
+  /** Nome do prato, usado no guia de escaneamento. */
+  nomeProduto?: string;
 };
 
 /** Contrato da etapa 4, "Testar no celular". */

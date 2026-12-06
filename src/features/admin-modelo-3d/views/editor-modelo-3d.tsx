@@ -4,7 +4,7 @@
 // o arquivo do prato, "O tamanho do arquivo confere?" em linguagem simples (com os
 // detalhes técnicos recolhidos), o interruptor do "Ver na minha mesa" e a prévia.
 import { Box, Check, Lock, Ruler, Trash2, Upload, X } from "lucide-react";
-import { useId, type ChangeEvent, type ReactNode } from "react";
+import { useId, useState, type ChangeEvent, type ReactNode } from "react";
 
 import { classesPainel as css } from "@/features/admin/views/classes-painel";
 import { Visualizador3D } from "@/features/visualizador-3d/views/visualizador-3d";
@@ -14,6 +14,8 @@ import type { PropsEditorModelo3D } from "../models/editor-modelo-3d";
 import { avisoDoTamanho, formatarCm, formatarPercentual, NOME_MEDIDA, type Conferencia } from "../models/texto-escala";
 import { useEditorModelo3D } from "../view-models/use-editor-modelo-3d";
 import { AvisoStatus } from "./aviso-status";
+import { GuiaEscanear } from "./guia-escanear";
+import { lerDiametro, textoComparacao, calcularCalibracao, formatarCm as cm } from "../models/calibracao";
 
 /** Botão pequeno que abre a escolha de arquivo (o input fica dentro do rótulo). */
 const botaoArquivo = `${css.secundario} has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-marca-foco`;
@@ -77,6 +79,52 @@ function TabelaMedidas({ conferencia }: { conferencia: Conferencia }) {
   );
 }
 
+/**
+ * Calibração do modelo escaneado: pede o diâmetro real e mostra a comparação antes de aplicar.
+ * DECISÃO: as medidas do arquivo vêm do próprio GLB (mesma caixa que o model-viewer daria em
+ * getDimensions), lidas no envio; aplicar reescala o arquivo e grava as medidas do produto,
+ * porque o AR usa o tamanho do arquivo (ar-scale fixo).
+ */
+function Calibrar({ medidas, lendo, aoAplicar, id }: {
+  /** Medidas do GLB enviado agora, em cm. */
+  medidas: DimensoesFisicas;
+  /** Se há leitura ou ajuste em andamento. */
+  lendo: boolean;
+  /** Reescala o arquivo para o diâmetro real; devolve se deu certo. */
+  aoAplicar: (diametroCm: number) => Promise<boolean>;
+  /** Id do campo. */
+  id: string;
+}) {
+  const [texto, setTexto] = useState("");
+  const [aplicado, setAplicado] = useState<string>();
+  const diametro = lerDiametro(texto);
+  const previsto = diametro === null ? undefined : calcularCalibracao(medidas, diametro).dimensoes;
+
+  /** Aplica a calibração e confirma em texto para quem usa leitor de tela. */
+  async function aplicar() {
+    if (diametro === null) return;
+    if (await aoAplicar(diametro)) {
+      setAplicado(`Tamanho ajustado para ${cm(diametro)}. Salve o produto para gravar.`);
+      setTexto("");
+    }
+  }
+
+  return <div className="grid gap-3">
+    <p role="status" className="font-semibold">{textoComparacao(medidas, diametro)}</p>
+    <div className="grid gap-1">
+      <label htmlFor={id} className="text-sm font-semibold">Diâmetro real do prato, ou a largura se não for redondo (cm)</label>
+      <input id={id} inputMode="decimal" autoComplete="off" className={`${css.campo} max-w-40`} value={texto}
+        aria-describedby={`${id}-ajuda`} onChange={(evento) => { setTexto(evento.target.value); setAplicado(undefined); }} />
+      <p id={`${id}-ajuda`} className="text-sm text-marca-texto-suave">Meça com uma régua de uma borda à outra, passando pelo centro.</p>
+    </div>
+    {previsto && <p className="text-sm">Depois do ajuste: {cm(previsto.larguraCm)} × {cm(previsto.profundidadeCm)}, altura {cm(previsto.alturaCm)}.</p>}
+    <button type="button" className={`${css.botao} w-fit`} disabled={diametro === null || lendo} onClick={() => void aplicar()}>
+      <Ruler aria-hidden="true" className="size-5 shrink-0" />Aplicar tamanho real
+    </button>
+    {aplicado && <p role="status" className={css.mensagem}>{aplicado}</p>}
+  </div>;
+}
+
 /** Exibe o arquivo, a conferência de tamanho, o interruptor do AR e a prévia. */
 function Editor(props: PropsEditorModelo3D) {
   const id = useId();
@@ -99,7 +147,9 @@ function Editor(props: PropsEditorModelo3D) {
 
   /** Input de arquivo escondido dentro de um rótulo que parece botão. */
   const entrada = (formato: "GLB" | "USDZ", descricao?: string) => (
-    <input type="file" accept={formato === "GLB" ? ".glb" : ".usdz"} className="sr-only" disabled={lendo}
+    // DECISÃO: além da extensão, aceita model/* (no celular o seletor esconde .glb sem tipo conhecido);
+    // o leitor continua exigindo a extensão certa.
+    <input type="file" accept={formato === "GLB" ? ".glb,model/gltf-binary,model/*" : ".usdz,model/vnd.usdz+zip,model/*"} className="sr-only" disabled={lendo}
       aria-describedby={descricao} onChange={(evento) => selecionar(evento, formato)} />
   );
 
@@ -133,6 +183,7 @@ function Editor(props: PropsEditorModelo3D) {
                 Selecionar arquivo GLB
                 {entrada("GLB", `${id}-glb`)}
               </label>
+              <GuiaEscanear restauranteSlug={props.restauranteSlug} nomeProduto={props.nomeProduto} classeBotao={botaoArquivo} />
             </div>
           )}
 
@@ -169,6 +220,12 @@ function Editor(props: PropsEditorModelo3D) {
           {lendo && <p role="status" className={css.mensagem}>Conferindo arquivo…</p>}
           {vm.erro && <p role="alert" className={css.erro}>{vm.erro}</p>}
         </Cartao>
+
+        {modelo && vm.glb?.medidas && (
+          <Cartao titulo="Calibrar o tamanho" id={`${id}-calibrar`}>
+            <Calibrar medidas={vm.glb.medidas} lendo={lendo} aoAplicar={vm.calibrar} id={`${id}-diametro`} />
+          </Cartao>
+        )}
 
         {modelo && aviso && (
           <Cartao titulo="O tamanho do arquivo confere?" id={`${id}-tamanho`}>
