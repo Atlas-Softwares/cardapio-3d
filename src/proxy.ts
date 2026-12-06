@@ -22,7 +22,13 @@ async function protegerArea(request: NextRequest) {
   const caminho = request.nextUrl.pathname.replace(/\/$/, "");
   if (caminho === "/painel/entrar") return NextResponse.next();
   const destino = destinoDaSessao(await lerSessaoPorToken(request.cookies.get(COOKIE_SESSAO)?.value));
-  return podeAcessar(destino, caminho) ? NextResponse.next() : NextResponse.redirect(new URL(destino, request.url));
+  if (podeAcessar(destino, caminho)) return NextResponse.next();
+  const alvo = new URL(destino, request.url);
+  // Sem sessão no /painel com parâmetros (QR do produto): o login devolve para o mesmo endereço.
+  if (destino === "/painel/entrar" && caminho === "/painel" && request.nextUrl.search) {
+    alvo.searchParams.set("volta", caminho + request.nextUrl.search);
+  }
+  return NextResponse.redirect(alvo);
 }
 
 /**

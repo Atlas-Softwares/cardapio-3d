@@ -450,7 +450,10 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
 const classeAlternar = "aria-pressed:border-marca-primaria aria-pressed:bg-marca-superficie-2 aria-pressed:text-marca-primaria";
 
 /** Lista os produtos com a situação e abre o cadastro para inclusão ou edição. */
-export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho }: PropsProdutos) {
+export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho, produtoInicial }: PropsProdutos & {
+  /** Slug do produto a abrir na etapa do modelo 3D (link do QR "Escanear com o celular"). */
+  produtoInicial?: string;
+}) {
   const { dados, editar, salvando } = usePainel();
   // A atualização visual pode ser interrompida. Os dados e as operações continuam usando o cadastro atual.
   const linhas = useDeferredValue(dados.produtos);
@@ -460,10 +463,14 @@ export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho }: PropsP
   const [mensagem, setMensagem] = useState<{ texto: string; erro?: boolean }>();
   // Produto salvo por "Salvar e testar no celular": reabre na etapa 4 com a versão do servidor.
   const [testar, setTestar] = useState<{ slug: string; vez: number }>();
+  // Produto pedido pelo link; vale só até a ficha ser fechada.
+  const [pedidoPeloLink, setPedidoPeloLink] = useState(produtoInicial);
   const { pedido, solicitado, confirmar, responder } = useConfirmacao();
   const produto = dados.produtos.find(({ id }) => id === selecionado) ??
-    (testar ? dados.produtos.find(({ slug }) => slug === testar.slug) : undefined);
+    (testar ? dados.produtos.find(({ slug }) => slug === testar.slug) : undefined) ??
+    (pedidoPeloLink ? dados.produtos.find(({ slug }) => slug === pedidoPeloLink) : undefined);
   const abrindoTeste = Boolean(testar && produto?.slug === testar.slug);
+  const abrindoPeloLink = Boolean(!abrindoTeste && !selecionado && pedidoPeloLink && produto?.slug === pedidoPeloLink);
   const resumo = resumoDasSituacoes(dados.produtos);
   const totalDestaques = dados.produtos.filter(({ destaque }) => destaque).length;
   const nomeCategoria = new Map(dados.categorias.map(({ slug, nome }) => [slug, nome]));
@@ -485,6 +492,13 @@ export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho }: PropsP
     setSelecionado(undefined);
     setAdicionando(false);
     setTestar(undefined);
+    if (pedidoPeloLink) {
+      setPedidoPeloLink(undefined);
+      // DECISÃO: tira o ?produto= do endereço, para recarregar a página não reabrir a ficha.
+      const url = new URL(window.location.href);
+      url.searchParams.delete("produto");
+      window.history.replaceState(window.history.state, "", url);
+    }
   }
 
   /** Depois de gravar: fecha o formulário ou reabre o produto salvo no teste do celular. */
@@ -553,7 +567,7 @@ export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho }: PropsP
     return <FormularioProduto key={produto ? `${produto.id}:${abrindoTeste ? testar?.vez : 0}` : "novo"} produto={produto}
       categorias={dados.categorias} EditorModelo3D={EditorModelo3D} TesteModelo3D={TesteModelo3D} rascunho={rascunho}
       concluir={() => { if (rascunho.podeSair()) fechar(); }}
-      etapaInicial={abrindoTeste ? 3 : 0} aviso={abrindoTeste ? "Produto salvo. Agora teste no celular." : undefined}
+      etapaInicial={abrindoTeste ? 3 : abrindoPeloLink ? 2 : 0} aviso={abrindoTeste ? "Produto salvo. Agora teste no celular." : undefined}
       salvo={salvo} />;
   }
 
