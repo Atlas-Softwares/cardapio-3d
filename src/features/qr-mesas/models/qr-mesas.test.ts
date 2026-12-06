@@ -55,6 +55,11 @@ describe("cartões por mesa", () => {
     expect(numerosDasMesas(3)).toEqual([1, 2, 3]);
   });
 
+  it("acrescenta a assinatura da mesa (t) quando há token", () => {
+    expect(urlDaMesa("https://cardapio.test", "casa", 3, "AbC_-9")).toBe("https://cardapio.test/casa?mesa=3&t=AbC_-9");
+    expect(urlDaMesa("https://cardapio.test", "casa", 3, null)).toBe("https://cardapio.test/casa?mesa=3");
+  });
+
   it("agrupa os cartões em folhas, com a última incompleta", () => {
     expect(agruparEmFolhas([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
     expect(agruparEmFolhas([1, 2, 3], 4)).toEqual([[1, 2, 3]]);
