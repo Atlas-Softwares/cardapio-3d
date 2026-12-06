@@ -36,6 +36,10 @@ export type Produto = {
   foto: FotoProduto;
   /** Modelo 3D publicado; ausente nos produtos que aparecem só com foto. */
   modelo?: Modelo3D;
+  /** Dia (AAAA-MM-DD, Brasília) em que o prato foi marcado como esgotado; ausente se está disponível. */
+  esgotadoEm?: string;
+  /** Aparece na seção "Destaques" do topo do cardápio. */
+  destaque?: boolean;
 };
 
 /**
