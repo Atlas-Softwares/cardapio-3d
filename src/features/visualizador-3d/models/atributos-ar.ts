@@ -6,12 +6,17 @@ export function podeOferecerAr(modelo: Modelo3D): boolean {
     modelo.validacaoEscala !== "reprovada";
 }
 
-/** Configura os modos de AR e o posicionamento com escala fixa. */
+/**
+ * Configura os modos de AR e o posicionamento com escala fixa.
+ * DECISÃO: xr-environment liga a estimativa de luz do WebXR (Android): o prato recebe a luz
+ * do ambiente real. Scene Viewer e Quick Look fazem a própria iluminação.
+ */
 export function atributosAr(modelo: Modelo3D) {
   return {
     "ar-modes": "webxr scene-viewer quick-look",
     "ar-scale": "fixed",
     "ar-placement": "floor",
+    "xr-environment": true,
     ...(modelo.usdzUrl ? { "ios-src": modelo.usdzUrl } : {}),
   } as const;
 }

@@ -31,6 +31,8 @@ function svgDoQr(link: string) {
  * DECISÃO: fotogrametria no navegador não é viável e APIs de escaneamento são pagas; o
  * restaurante usa um app gratuito no celular e envia o GLB pelo próprio painel no celular.
  * DECISÃO: os preços dos apps não são prometidos; o texto pede para conferir na loja.
+ * DECISÃO: as dicas de realismo não citam nomes de modos de cada app (mudam entre versões e
+ * não foram conferidos); falam do efeito: qualidade maior, textura grande, menos redução.
  */
 export function GuiaEscanear({ restauranteSlug, nomeProduto, produtoSlug, classeBotao }: PropsGuiaEscanear) {
   const dialogo = useRef<HTMLDialogElement>(null);
@@ -78,6 +80,14 @@ export function GuiaEscanear({ restauranteSlug, nomeProduto, produtoSlug, classe
             <li>Dê <strong>2 voltas completas</strong> em alturas diferentes: uma na altura do prato e outra de cima, inclinada.</li>
             <li>No modo de fotos, tire de <strong>60 a 80 fotos</strong>, com o prato inteiro no quadro e sem mexer nele.</li>
             <li>No app, recorte a mesa para sobrar só o prato.</li>
+          </ul>
+          <h4 className="font-semibold">Para ficar mais realista</h4>
+          <ul className="grid list-disc gap-1 pl-5">
+            <li>Se o app oferecer um modo ou processamento de maior qualidade, use-o: demora mais, mas a textura sai melhor.</li>
+            <li>Na exportação, escolha a textura na maior resolução que couber em 15 MB.</li>
+            <li>Não reduza demais os polígonos: bordas do prato e a comida perdem volume.</li>
+            <li>Sol direto e flash deixam reflexos e sombras duras gravados na textura; prefira luz difusa.</li>
+            <li>Limpe o recorte: restos da mesa em volta do prato aparecem no AR.</li>
           </ul>
         </section>
 

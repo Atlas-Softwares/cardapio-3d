@@ -32,6 +32,8 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: montarCabecalhosSeguranca(process.env.NODE_ENV) },
       // DECISÃO: os modelos estáticos têm nomes estáveis, então o cache tem validade limitada.
       { source: "/modelos/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=3600" }] },
+      // Ambientes de luz do 3D (HDR em public/ambientes): o nome muda a cada troca, então cache de 1 ano.
+      { source: "/ambientes/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
     ];
   },
 };
