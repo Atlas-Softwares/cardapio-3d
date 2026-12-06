@@ -54,16 +54,13 @@ type OpcoesDemo = {
 
 /**
  * Mesas e "Chamar garçom" da demonstração (feat/mesa-garcom).
- * DECISÃO: todos com 12 mesas; só o restaurante `demo` aceita chamados, para mostrar a função
- * sem ligá-la nos outros exemplos.
+ * DECISÃO: 12 mesas com chamados ligados, para mostrar a função no restaurante de teste.
  */
-function mesasDemo(slug: string) {
-  return { quantidadeMesas: 12, chamadosHabilitados: slug === "demo" };
-}
+const MESAS_DEMO = { quantidadeMesas: 12, chamadosHabilitados: true };
 
 /**
- * Carrega os restaurantes de demonstração. No PGlite local cria também um admin por
- * restaurante e estatísticas fictícias; a vitrine de produção desliga os dois.
+ * Carrega o restaurante de demonstração (só o `demo`, ver RESTAURANTES_DEMO). No PGlite local
+ * cria também o admin dele e estatísticas fictícias; a vitrine de produção desliga os dois.
  */
 export async function semearDemo({ administradores = true, estatisticas = true }: OpcoesDemo = {}) {
   const banco = await obterBanco();
@@ -72,7 +69,7 @@ export async function semearDemo({ administradores = true, estatisticas = true }
       const [restaurante] = await tx.insert(restaurantes).values({
         slug: demo.slug, nome: demo.nome, descricao: demo.descricao, logoUrl: demo.logo,
         tema: demo.tema, avaliacaoGoogleUrl: demo.avaliacaoGoogleUrl, publicado: true, idiomas: demo.idiomas ?? [],
-        ...mesasDemo(demo.slug),
+        ...MESAS_DEMO,
       }).onConflictDoNothing({ target: restaurantes.slug }).returning();
       if (!restaurante) {
         // Completa a descrição em bancos semeados antes da coluna, preservando valores editados.

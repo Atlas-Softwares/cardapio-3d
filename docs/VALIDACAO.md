@@ -61,6 +61,10 @@ Exemplo contra o site hospedado (somente leitura): `CARDAPIO_URL_TESTE=https://c
 
 ## Testes no navegador (desktop/emulação)
 
+> **Um restaurante de teste** (`chore/um-restaurante`, 06/12/2026). A semente e a vitrine agora gravam só o `demo`. Os roteiros abaixo, até 05/12, usaram três restaurantes: `demo`, `bistro-aurora` e `cantina-da-praca`. Esses dois saíram do código.
+>
+> Para repetir um passo que pede um segundo restaurante, crie-o pela `/plataforma`: isolamento no painel, tema escuro ou cardápio sem link de avaliação. Nos testes automatizados, o segundo restaurante é a fixture `src/test/restaurante-extra.ts`.
+
 | Data | Navegador | O que foi conferido | Resultado |
 |---|---|---|---|
 | 04/12/2026 | HTTP (curl em `next start`) | Rotas 200 (`/`, `/demo`, produtos, `/bistro-aurora`, `/prova-ar`); 404 para restaurante inexistente e produto de outro restaurante; GLB como `model/gltf-binary`; Permissions-Policy libera câmera e WebXR; QR de avaliação no HTML. | ✅ |
