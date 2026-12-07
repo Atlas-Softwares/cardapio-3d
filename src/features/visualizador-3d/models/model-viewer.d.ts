@@ -25,6 +25,12 @@ type PropsModelViewer = DetailedHTMLProps<HTMLAttributes<ModelViewerElement>, Mo
   "ar-placement"?: "floor";
   /** Arquivo opcional para o Quick Look. */
   "ios-src"?: string;
+  /** Gira o modelo sozinho até a pessoa tocar (só sem preferência por menos movimento). */
+  "auto-rotate"?: boolean;
+  /** Espera antes de voltar a girar depois de um toque, em ms. */
+  "auto-rotate-delay"?: string;
+  /** Velocidade do giro automático (ex.: "18deg"). */
+  "rotation-per-second"?: string;
   /** Estima a luz do ambiente real no WebXR. */
   "xr-environment"?: boolean;
   /** Mapa de iluminação: "neutral", "legacy" ou URL de HDR/imagem equirretangular. */

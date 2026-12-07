@@ -30,7 +30,7 @@ function Selo3D() {
   const { t } = useIdioma();
   return (
     <span className="movimento-aparecer inline-flex shrink-0 items-center gap-1 rounded-full bg-marca-secundaria px-2 py-1 text-xs leading-4 font-semibold tracking-[0.2px] whitespace-nowrap text-marca-sobre-secundaria">
-      <Rotate3d aria-hidden="true" className="size-3.5" />
+      <Rotate3d aria-hidden="true" className="giro-icone size-3.5" />
       {t.cardapio.seloEm3d}
     </span>
   );
@@ -64,7 +64,7 @@ export function CardProduto({ produto, href = produto.href, prioritario = false,
       prefetch={href === produto.href ? undefined : false}
       transitionTypes={["abrir-produto"]}
       data-esgotado={produto.esgotado || undefined}
-      className="flex min-h-36 overflow-hidden rounded-cartao border border-marca-borda bg-marca-superficie focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"
+      className="card-prato revelar-ao-rolar flex min-h-36 overflow-hidden rounded-cartao border border-marca-borda bg-marca-superficie focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-foco"
     >
       <FotoEmTransicao href={produto.href}>
         <div className="relative w-32 shrink-0 self-stretch bg-marca-superficie-2 sm:w-36">
@@ -77,7 +77,7 @@ export function CardProduto({ produto, href = produto.href, prioritario = false,
             // A foto ocupa 128 px (w-32) no celular e 144 px (sm:w-36) a partir de 640 px.
             sizes="(min-width: 640px) 144px, 128px"
             // Esgotado hoje: foto esmaecida e em tons de cinza; o texto mantém o contraste.
-            className={`object-cover ${produto.esgotado ? "opacity-50 grayscale" : ""}`}
+            className={`foto-card object-cover ${produto.esgotado ? "opacity-50 grayscale" : ""}`}
           />
         </div>
       </FotoEmTransicao>
