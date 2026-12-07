@@ -125,6 +125,40 @@ export function useEditorModelo3D({ restauranteSlug, dimensoes, valor, onChange,
   }
 
   /**
+   * Usa o GLB gerado a partir de uma foto do prato: mede o arquivo e grava as medidas no produto
+   * (o modelo já nasce no tamanho real informado, então a conferência de escala passa).
+   * DECISÃO: como na calibração, um USDZ enviado sai; o iPhone usa o gerado a partir deste GLB.
+   */
+  async function criarDaFoto(arquivo: File) {
+    const id = ++operacao.current;
+    setLendo(true);
+    setErro(undefined);
+    try {
+      const { lerGlb } = await import("../services/leitor-modelo");
+      const medidas = await lerGlb(arquivo);
+      if (id !== operacao.current) return false;
+      const { posterUrl: capa } = atual.current;
+      const novas = medidasDoProduto(medidas);
+      const novo: Modelo3D = {
+        glbUrl: guardarArquivo(restauranteSlug, arquivo, medidas),
+        posterUrl: capa ?? modelo?.posterUrl ?? "",
+        dimensoes: novas,
+        validacaoEscala: "pendente",
+        arHabilitado: false,
+        origem: "restaurante",
+      };
+      aoCalibrar?.(novas);
+      onChange(atualizarModelo(novo, novas, medidas));
+      return true;
+    } catch (falha) {
+      if (id === operacao.current) setErro(falha instanceof Error ? falha.message : "Não foi possível usar o modelo gerado pela foto.");
+      return false;
+    } finally {
+      if (id === operacao.current) setLendo(false);
+    }
+  }
+
+  /**
    * Baixa e mede o GLB já salvo no cardápio, para calibrar sem reenviar o arquivo.
    * DECISÃO: o download só acontece quando a pessoa pede (o arquivo pode ter até 15 MB).
    */
@@ -177,7 +211,7 @@ export function useEditorModelo3D({ restauranteSlug, dimensoes, valor, onChange,
   return {
     modelo, glb, usdz, glbExpirado, usdzExpirado, conferencia, motivoAr,
     medidasPreenchidas: medidasValidas(dimensoes),
-    erro, lendo, selecionar, removerModelo, removerUsdz, alterarAr, calibrar, medirSalvo,
+    erro, lendo, selecionar, removerModelo, removerUsdz, alterarAr, calibrar, medirSalvo, criarDaFoto,
     medidasParaCalibrar: fonteCalibracao?.medidas,
   };
 }
