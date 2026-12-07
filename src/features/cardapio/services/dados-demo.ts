@@ -20,7 +20,8 @@ export const RESTAURANTES_DEMO: readonly Restaurante[] = [
     nome: "Restaurante Demonstração (exemplo)",
     descricao: "Cardápio de demonstração com pratos em 3D e realidade aumentada.",
     logo: "/modelos/demo/logo.svg",
-    tema: { primaria: "#14532d", secundaria: "#f59e0b", fundo: "#fafaf9", texto: "#1c1917" },
+    // Paleta "Brasa": fundo quase preto, laranja-tomate e açafrão (contraste AA em tudo).
+    tema: { primaria: "#ff5a1f", secundaria: "#ffc93c", fundo: "#120d0b", texto: "#fff4e8" },
     // Link de exemplo (placeholder): troque pelo link real de avaliação do restaurante.
     avaliacaoGoogleUrl: "https://search.google.com/local/writereview?placeid=EXEMPLO-DEMONSTRACAO",
     // DECISÃO (feat/idiomas): só o demo vem com inglês e espanhol ligados, para mostrar o seletor.

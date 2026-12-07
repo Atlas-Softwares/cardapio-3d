@@ -23,7 +23,7 @@ describe("HomePage", () => {
     const extra = screen.getByRole("link", { name: /Casa Noturna/ });
     expect(extra).toHaveAttribute("href", `/${RESTAURANTE_EXTRA.slug}`);
     // Cada card usa as cores do próprio restaurante.
-    expect(demo.style.getPropertyValue("--marca-primaria")).toBe("#14532d");
+    expect(demo.style.getPropertyValue("--marca-primaria")).toBe("#ff5a1f");
     expect(extra.style.getPropertyValue("--marca-primaria")).toBe(RESTAURANTE_EXTRA.tema.primaria);
   });
 });

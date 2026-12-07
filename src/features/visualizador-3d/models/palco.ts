@@ -39,3 +39,13 @@ export const ATRIBUTOS_PALCO = {
   "min-camera-orbit": CAMERA_PALCO.minima,
   "max-camera-orbit": CAMERA_PALCO.maxima,
 } as const;
+
+/**
+ * Giro automático lento do prato no palco, até a pessoa tocar (volta a girar 4 s depois).
+ * Só entra quando o sistema não pede menos movimento (ver useMenosMovimento).
+ */
+export const GIRO_AUTOMATICO = {
+  "auto-rotate": true,
+  "auto-rotate-delay": "4000",
+  "rotation-per-second": "18deg",
+} as const;
