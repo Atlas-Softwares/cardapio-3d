@@ -254,6 +254,68 @@ body {
   }
 }
 
+/* Cardápio vivo: cards que reagem ao toque/mouse, entram ao rolar e selo 3D que gira.
+   Tudo só sem preferência por menos movimento; o hover só em aparelhos com mouse. */
+@keyframes revelar-card {
+  from { opacity: 0; scale: 0.94; }
+  to { opacity: 1; scale: 1; }
+}
+
+@keyframes giro-icone {
+  0%, 55% { rotate: y 0deg; }
+  100% { rotate: y 360deg; }
+}
+
+@keyframes brilho-passando {
+  from { translate: -120% 0; }
+  to { translate: 220% 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card-prato {
+    transition: translate var(--duracao-media) var(--ease-saida),
+      box-shadow var(--duracao-media) var(--ease-saida),
+      border-color var(--duracao-media) var(--ease-saida),
+      filter var(--duracao-rapida) var(--ease-saida);
+  }
+
+  .card-prato .foto-card { transition: scale var(--duracao-lenta) var(--ease-saida); }
+  .card-prato:active { filter: brightness(0.94); translate: 0 1px; }
+
+  @media (hover: hover) {
+    .card-prato:hover {
+      translate: 0 -3px;
+      border-color: var(--marca-primaria);
+      box-shadow: 0 16px 32px -18px color-mix(in oklab, var(--marca-primaria) 70%, transparent);
+    }
+
+    .card-prato:hover .foto-card { scale: 1.07; }
+  }
+
+  @supports (animation-timeline: view()) {
+    .revelar-ao-rolar {
+      animation: revelar-card linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+
+  .giro-icone { animation: giro-icone 2.6s var(--ease-saida) infinite; }
+
+  /* Brilho que atravessa o botão de 3D/AR para chamar a atenção, a cada 4 s. */
+  .brilho-cta { position: relative; overflow: hidden; isolation: isolate; }
+  .brilho-cta::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 40%;
+    background: linear-gradient(100deg, transparent, color-mix(in oklab, white 45%, transparent), transparent);
+    animation: brilho-passando 4s var(--ease-saida) infinite;
+    pointer-events: none;
+    z-index: -1;
+  }
+}
+
 /* Quem prefere menos movimento não vê animações nem transições. */
 @media (prefers-reduced-motion: reduce) {
   *,

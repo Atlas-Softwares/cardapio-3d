@@ -64,7 +64,7 @@ describe("layout /[restaurante]", () => {
   it("aplica o tema e mostra o QR de avaliação clicável", async () => {
     render(await RestauranteLayout({ params: params({ restaurante: "demo" }), children: <p>filho</p> }));
 
-    expect(screen.getByTestId("tema-restaurante").style.getPropertyValue("--marca-primaria")).toBe("#14532d");
+    expect(screen.getByTestId("tema-restaurante").style.getPropertyValue("--marca-primaria")).toBe("#ff5a1f");
     expect(screen.getByRole("link", { name: "Restaurante Demonstração (exemplo)" })).toHaveAttribute("href", "/demo");
     const qr = screen.getByRole("button", { name: "Avalie no Google" });
     expect(qr.querySelector("svg")).toBeInTheDocument();

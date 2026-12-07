@@ -15,7 +15,8 @@ import { useIdioma } from "@/features/idiomas/view-models/contexto-idioma";
 import type { Modelo3D } from "@/shared/types/modelo-3d";
 
 import { atributosAr, podeOferecerAr } from "../models/atributos-ar";
-import { ATRIBUTOS_PALCO } from "../models/palco";
+import { ATRIBUTOS_PALCO, GIRO_AUTOMATICO } from "../models/palco";
+import { useMenosMovimento } from "../view-models/use-menos-movimento";
 import { situacaoVerNaMesa } from "../models/como-funciona-ar";
 import { useDicaGesto } from "../view-models/use-dica-gesto";
 import { useAnteciparGlb } from "../view-models/use-antecipar-glb";
@@ -87,6 +88,8 @@ function Visualizador({
     arPermitido,
   );
   const situacao = situacaoVerNaMesa(arPermitido, carga, ar);
+  // O prato gira devagar até o primeiro toque, convidando a explorar; nunca com menos movimento.
+  const menosMovimento = useMenosMovimento();
   // Palco do 3D: recebe o foco quando o botão tocado some ("Girar em 3D", "Tentar de
   // novo" ou a folha que fecha sem o "Ver na minha mesa"), para o foco não cair no <body>.
   const palcoRef = useRef<HTMLDivElement>(null);
@@ -125,7 +128,7 @@ function Visualizador({
         }}
         disabled={situacao === "preparando"}
         aria-haspopup="dialog"
-        className={classePrincipal}
+        className={`${classePrincipal} ${situacao === "preparando" ? "" : "brilho-cta"}`}
       >
         <Camera aria-hidden="true" className="size-5" />
         {situacao === "preparando" ? t.visualizador.preparando : t.visualizador.verNaMesa}
@@ -156,6 +159,7 @@ function Visualizador({
             camera-controls
             touch-action="pan-y"
             {...ATRIBUTOS_PALCO}
+            {...(menosMovimento ? {} : GIRO_AUTOMATICO)}
             ar={arPermitido}
             {...(arPermitido ? atributosAr(modelo) : {})}
             className="block h-full w-full"
