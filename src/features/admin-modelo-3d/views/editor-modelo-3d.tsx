@@ -14,6 +14,7 @@ import type { PropsEditorModelo3D } from "../models/editor-modelo-3d";
 import { avisoDoTamanho, formatarCm, formatarPercentual, NOME_MEDIDA, type Conferencia } from "../models/texto-escala";
 import { useEditorModelo3D } from "../view-models/use-editor-modelo-3d";
 import { AvisoStatus } from "./aviso-status";
+import { FotoPara3D } from "./foto-para-3d";
 import { GuiaEscanear } from "./guia-escanear";
 import { lerDiametro, textoComparacao, calcularCalibracao, formatarCm as cm } from "../models/calibracao";
 
@@ -178,6 +179,7 @@ function Editor(props: PropsEditorModelo3D) {
                   ? "O arquivo escolhido antes expirou ou pertence a outro restaurante. Escolha o arquivo de novo."
                   : "Arquivo .glb de até 15 MB. Sem modelo, o prato fica no cardápio só com a foto."}
               </p>
+              <FotoPara3D classeBotao={botaoArquivo} ocupado={lendo} aoGerar={vm.criarDaFoto} nomeProduto={props.nomeProduto} />
               <label className={`${botaoArquivo} ${lendo ? "opacity-60" : ""}`}>
                 <Upload aria-hidden="true" className="size-5 shrink-0" />
                 Selecionar arquivo GLB
