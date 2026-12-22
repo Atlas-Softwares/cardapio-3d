@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { updateTag } from "next/cache";
+import { abertoParaChamados } from "../../features/horario/models/horario";
 import { ehMotivo, INTERVALO_CHAMADO_MS, lerMesa, type ConfiguracaoMesas, type ResultadoChamado } from "../../features/mesa-garcom/models/chamados";
 import { reservarChamado } from "../auth/limite-chamados";
 import { exigirAdminDe } from "../auth/sessao";
@@ -23,13 +24,16 @@ function ehSlugPublico(slug: unknown): slug is string {
  * DECISÃO: o token depende da versão de QRs do restaurante, que vem do banco. Por isso o formato do
  * token é conferido antes (sem banco) e a assinatura depois da leitura; restaurante inexistente,
  * oculto, sem chamados ou token errado respondem o mesmo false, sem revelar qual foi o motivo.
+ * Fora do horário de funcionamento (quando cadastrado) a mesa não aceita chamados.
  */
 export async function mesaAceitaChamados(slug: unknown, entrada: unknown, token: unknown): Promise<boolean> {
   const mesa = lerMesa(entrada);
   if (!ehSlugPublico(slug) || mesa === null || !pareceTokenMesa(token)) return false;
-  const [restaurante] = await (await obterBanco()).select({ quantidade: restaurantes.quantidadeMesas, versaoQr: restaurantes.versaoQr })
-    .from(restaurantes).where(and(eq(restaurantes.slug, slug), eq(restaurantes.publicado, true), eq(restaurantes.chamadosHabilitados, true)));
-  return Boolean(restaurante && conferirTokenMesa(slug, restaurante.versaoQr, mesa, token) && mesa <= restaurante.quantidade);
+  const [restaurante] = await (await obterBanco()).select({
+    quantidade: restaurantes.quantidadeMesas, versaoQr: restaurantes.versaoQr, horarios: restaurantes.horarios,
+  }).from(restaurantes).where(and(eq(restaurantes.slug, slug), eq(restaurantes.publicado, true), eq(restaurantes.chamadosHabilitados, true)));
+  return Boolean(restaurante && conferirTokenMesa(slug, restaurante.versaoQr, mesa, token) && mesa <= restaurante.quantidade
+    && abertoParaChamados(restaurante.horarios, new Date()));
 }
 
 /**
@@ -43,10 +47,14 @@ export async function registrarChamado(
   const mesa = lerMesa(entrada);
   if (!ehSlugPublico(slug) || mesa === null || !ehMotivo(motivo) || !pareceTokenMesa(token)) return { tipo: "indisponivel" };
   const banco = await obterBanco();
-  const [alvo] = await banco.select({ id: restaurantes.id, versaoQr: restaurantes.versaoQr }).from(restaurantes)
+  const [alvo] = await banco.select({ id: restaurantes.id, versaoQr: restaurantes.versaoQr, horarios: restaurantes.horarios })
+    .from(restaurantes)
     .where(and(eq(restaurantes.slug, slug), eq(restaurantes.publicado, true), eq(restaurantes.chamadosHabilitados, true)));
-  // Token errado (ou de uma versão de QRs anterior) não chega a gastar o limite do restaurante.
-  if (!alvo || !conferirTokenMesa(slug, alvo.versaoQr, mesa, token)) return { tipo: "indisponivel" };
+  // Token errado (ou de uma versão de QRs anterior) e pedido fora do horário de funcionamento
+  // não chegam a gastar o limite do restaurante.
+  if (!alvo || !conferirTokenMesa(slug, alvo.versaoQr, mesa, token) || !abertoParaChamados(alvo.horarios, new Date())) {
+    return { tipo: "indisponivel" };
+  }
   // DECISÃO: o limite conta toda tentativa com token válido, inclusive as que a mesa recusa
   // por intervalo; acima dele o cliente vê a mesma espera do intervalo ("Aguarde").
   const reserva = await reservarChamado(alvo.id, mesa, cabecalhos);

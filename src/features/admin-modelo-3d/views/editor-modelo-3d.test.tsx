@@ -213,3 +213,28 @@ it("pede medidas positivas para um GLB e mostra falhas de leitura", async () => 
   expect(await screen.findByText(/Preencha largura, profundidade e altura/)).toBeVisible();
   expect(screen.getByRole("switch")).toBeDisabled();
 });
+
+it("modelo já salvo: compara as medidas lidas pelo servidor e mostra a tabela quando não confere", () => {
+  const salvo: Modelo3D = {
+    glbUrl: "/arquivos/demo/modelo.glb", posterUrl: "", dimensoes, validacaoEscala: "reprovada",
+    arHabilitado: false, origem: "restaurante",
+    // Exportado em centímetros: 100 vezes maior que o prato.
+    medidasArquivo: { larguraCm: 2800, profundidadeCm: 2800, alturaCm: 250 },
+  };
+  render(<Formulario restauranteSlug="demo" dimensoes={dimensoes} valor={salvo} onChange={vi.fn()} />);
+  expect(screen.getByText("O modelo está maior que o prato")).toBeVisible();
+  expect(screen.getByText(/O arquivo mede 2\.800 cm de largura, mas você cadastrou 28 cm/)).toBeVisible();
+  const tabela = screen.getByRole("table");
+  expect(within(tabela).getAllByText("2.800 cm")).toHaveLength(2);
+  expect(screen.getByText("Trocar o arquivo")).toBeVisible();
+});
+
+it("modelo já salvo sem as medidas do servidor mantém o aviso geral", () => {
+  const salvo: Modelo3D = {
+    glbUrl: "/arquivos/demo/modelo.glb", posterUrl: "", dimensoes, validacaoEscala: "reprovada",
+    arHabilitado: false, origem: "restaurante",
+  };
+  render(<Formulario restauranteSlug="demo" dimensoes={dimensoes} valor={salvo} onChange={vi.fn()} />);
+  expect(screen.getByText("O tamanho do arquivo não confere")).toBeVisible();
+  expect(screen.queryByRole("table")).not.toBeInTheDocument();
+});

@@ -54,6 +54,23 @@ export function conferirDimensoes(
   return { status, eixos: resultados };
 }
 
+// DECISÃO: acima de 10% de diferença em alguma medida, o painel destaca o aviso na lista de
+// produtos (ESCOPO §3): costuma ser unidade errada na exportação ou medida digitada errada.
+export const LIMITE_AVISO_DIVERGENCIA = 0.1;
+
+/** Medida com a maior diferença entre o arquivo e o cadastro, se passar do limite do aviso. */
+export function maiorDivergencia(
+  medidas: DimensoesFisicas,
+  cadastro: DimensoesFisicas,
+  limite = LIMITE_AVISO_DIVERGENCIA,
+) {
+  if (!dimensoesValidas(cadastro)) return null;
+  const pior = conferirDimensoes(medidas, cadastro).eixos
+    .reduce((a, b) => (b.erroRelativo > a.erroRelativo || Number.isNaN(b.erroRelativo) ? b : a));
+  // Exatamente no limite (ex.: 30,8 cm para 28 cm) não avisa, apesar do arredondamento.
+  return Number.isNaN(pior.erroRelativo) || pior.erroRelativo > limite + 1e-9 ? pior : null;
+}
+
 /** Obtém um fator uniforme pelo eixo de maior dimensão cadastrada. */
 export function calcularEscalaUniforme(medidas: DimensoesFisicas, cadastro: DimensoesFisicas): number {
   if (!dimensoesValidas(medidas) || !dimensoesValidas(cadastro)) {
@@ -93,6 +110,15 @@ export function orientarModelo(doc: Document, rotacao: vec4): Document {
 export function escalarModelo(doc: Document, fator: number): Document {
   if (!Number.isFinite(fator) || fator <= 0) throw new Error("Fator de escala inválido.");
   return transformarCena(doc, (raiz) => raiz.setScale([fator, fator, fator]));
+}
+
+// DECISÃO: meio milímetro de folga para considerar a base já apoiada (invisível na mesa).
+const FOLGA_APOIO_M = 0.0005;
+
+/** Diz se a base da cena principal já está em Y = 0 e centralizada em X e Z. */
+export function estaApoiadoNaMesa(doc: Document, folga = FOLGA_APOIO_M): boolean {
+  const { min, max } = limitesModelo(doc);
+  return [min[1], (min[0] + max[0]) / 2, (min[2] + max[2]) / 2].every((desvio) => Math.abs(desvio) <= folga);
 }
 
 /** Centraliza a base em X e Z e coloca o ponto mais baixo da cena principal em Y = 0. */

@@ -180,6 +180,23 @@ describe("painel", () => {
     expect(updateTag).toHaveBeenCalledWith("restaurantes");
   });
 
+  it("salva, mantém e apaga o horário de funcionamento; recusa horário inválido", async () => {
+    await criarSessao(adminA);
+    const horarios = [null, ...Array(6).fill({ abre: "18:00", fecha: "02:00" })];
+    await salvarIdentidade("casa-a", { ...identidade, horarios });
+    await expect(obterRestaurante("casa-a")).resolves.toMatchObject({ horarios });
+    // Ausente mantém o que estava (ex.: salvar sem mexer no horário).
+    await salvarIdentidade("casa-a", { ...identidade });
+    await expect(obterRestaurante("casa-a")).resolves.toMatchObject({ horarios });
+    await expect(salvarIdentidade("casa-a", { ...identidade, horarios: [{ abre: "25:00", fecha: "02:00" }] }))
+      .rejects.toThrow(/^Horário inválido/);
+    await expect(salvarIdentidade("casa-a", { ...identidade, horarios: [...horarios.slice(1), { abre: "1", fecha: "2" }] }))
+      .rejects.toThrow(/^Horário inválido em sábado/);
+    await salvarIdentidade("casa-a", { ...identidade, horarios: null });
+    const restaurante = await obterRestaurante("casa-a");
+    expect(restaurante?.horarios).toBeUndefined();
+  });
+
   it("exige GLB utilizável para AR e registra validação física explícita", async () => {
     await criarSessao(adminA);
     await expect(definirAr("casa-a", produtoA, true)).rejects.toThrow(/modelo utilizável/);

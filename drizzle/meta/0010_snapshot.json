@@ -1,5 +1,5 @@
 {
-  "id": "6bddabfd-7ddb-48a2-a19b-649a81ec9899",
+  "id": "03b0f437-0178-4f78-917e-d4be6b99e921",
   "prevId": "0e92d6c4-992f-41f0-994f-cd32ff38acde",
   "version": "7",
   "dialect": "postgresql",
@@ -824,19 +824,18 @@
           "notNull": true,
           "default": false
         },
-        "versao_qr": {
-          "name": "versao_qr",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
         "idiomas": {
           "name": "idiomas",
           "type": "text[]",
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'"
+        },
+        "horarios": {
+          "name": "horarios",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -857,13 +856,13 @@
           "name": "restaurantes_quantidade_mesas_valida",
           "value": "\"restaurantes\".\"quantidade_mesas\" between 1 and 999"
         },
-        "restaurantes_versao_qr_valida": {
-          "name": "restaurantes_versao_qr_valida",
-          "value": "\"restaurantes\".\"versao_qr\" >= 1"
-        },
         "restaurantes_idiomas_validos": {
           "name": "restaurantes_idiomas_validos",
           "value": "\"restaurantes\".\"idiomas\" <@ array['en', 'es']::text[]"
+        },
+        "restaurantes_horarios_semana": {
+          "name": "restaurantes_horarios_semana",
+          "value": "\"restaurantes\".\"horarios\" is null or (jsonb_typeof(\"restaurantes\".\"horarios\") = 'array' and jsonb_array_length(\"restaurantes\".\"horarios\") = 7)"
         }
       },
       "isRLSEnabled": false

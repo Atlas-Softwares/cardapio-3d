@@ -2,6 +2,7 @@
 // (cores, logo, nome); o código é o mesmo para todos.
 
 import type { IdiomaExtra } from "@/features/idiomas/models/idiomas";
+import type { HorarioSemana } from "../../horario/models/horario";
 import { derivarTema, normalizarCor } from "./tema-contraste";
 
 // As funções de cor moram em tema-contraste.ts; reexportadas aqui para quem já as importava.
@@ -35,6 +36,8 @@ export type Restaurante = {
   avaliacaoGoogleUrl?: string;
   /** Idiomas extras ligados no cardápio (inglês, espanhol); ausente ou vazio = só português. */
   idiomas?: IdiomaExtra[];
+  /** Horário de funcionamento (horário de Brasília); ausente ou null = não informado (sem selo). */
+  horarios?: HorarioSemana | null;
 };
 
 /**
