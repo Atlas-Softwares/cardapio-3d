@@ -5,6 +5,12 @@ import { medirModelo } from "@/features/modelos-3d/models/escala";
 /** Limite de publicação do GLB e, por decisão, também do USDZ. */
 const LIMITE_BYTES = 15_000_000;
 
+/**
+ * Maior textura aceita na escolha do arquivo. O servidor reduz para 2048 px ao salvar
+ * (LIMITE_TEXTURA_ENVIO_PX em modelos-3d/models/arquivo.ts, que não pode vir para o navegador).
+ */
+const LIMITE_TEXTURA_PX = 4096;
+
 /** Compressões excluídas pelo fluxo de publicação. */
 const extensoesBloqueadas = new Set(["KHR_draco_mesh_compression", "EXT_meshopt_compression", "KHR_texture_basisu"]);
 
@@ -63,8 +69,8 @@ export async function lerGlb(arquivo: File) {
   }
   for (const textura of documento.getRoot().listTextures()) {
     const tamanho = textura.getSize();
-    if (!tamanho || tamanho.some((px) => !Number.isFinite(px) || px <= 0 || px > 2048)) {
-      throw new Error("O GLB contém uma textura inválida ou acima de 2048 px.");
+    if (!tamanho || tamanho.some((px) => !Number.isFinite(px) || px <= 0 || px > LIMITE_TEXTURA_PX)) {
+      throw new Error(`O GLB contém uma textura inválida ou acima de ${LIMITE_TEXTURA_PX} px.`);
     }
   }
   return medirModelo(documento);

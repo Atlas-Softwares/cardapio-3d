@@ -20,6 +20,7 @@ import { exigirAdminDe } from "../auth/sessao";
 import { obterBanco } from "../db/cliente";
 import { categorias, modelos3d, produtos, restaurantes } from "../db/schema";
 import { validarIdiomasHabilitados, validarTraducoes, type IdiomaExtra } from "../../features/idiomas/models/idiomas";
+import { otimizarGlb } from "../modelos/otimizar-glb";
 import { validarUploadGlb, validarUploadUsdz } from "../modelos/validar-upload";
 
 /** Transação comum aos drivers do painel. */
@@ -351,6 +352,12 @@ async function lerArquivoModelo(arquivo?: File) {
   return new Uint8Array(await arquivo.arrayBuffer());
 }
 
+/** Lê o GLB enviado e o otimiza no servidor (antes da transação, que fica curta). */
+async function lerGlbOtimizado(arquivo?: File) {
+  const bytes = await lerArquivoModelo(arquivo);
+  return bytes && (await otimizarGlb(bytes)).bytes;
+}
+
 /** Persiste a ficha e as referências de seus arquivos na mesma transação. */
 export async function salvarProdutoComArquivos(slug: string, entrada: ProdutoEditavel, arquivos: ArquivosProduto, id?: string) {
   const { restauranteId, usuarioId } = await exigirAdminDe(slug);
@@ -358,7 +365,7 @@ export async function salvarProdutoComArquivos(slug: string, entrada: ProdutoEdi
   const destino = id ?? randomUUID();
   const [imagem, glb, usdz] = await Promise.all([
     arquivos.foto ? prepararImagem(arquivos.foto) : undefined,
-    lerArquivoModelo(arquivos.modelo?.glb),
+    lerGlbOtimizado(arquivos.modelo?.glb),
     lerArquivoModelo(arquivos.modelo?.usdz),
   ]);
   if (usdz) validarUploadUsdz(usdz);
@@ -428,7 +435,7 @@ export async function salvarModelo(slug: string, produtoId: string, entrada: Mod
       entrada.glb.size > LIMITE_GLB_BYTES || (entrada.usdz?.size ?? 0) > LIMITE_GLB_BYTES) {
     throw new Error("Envie GLB e USDZ com até 15 MB por arquivo.");
   }
-  const glb = new Uint8Array(await entrada.glb.arrayBuffer());
+  const glb = (await otimizarGlb(new Uint8Array(await entrada.glb.arrayBuffer()))).bytes;
   const usdz = entrada.usdz && new Uint8Array(await entrada.usdz.arrayBuffer());
   const posterUrl = validarUrlImagem(entrada.posterUrl, restauranteId);
   if (usdz) validarUploadUsdz(usdz);

@@ -1,7 +1,8 @@
 import { Document } from "@gltf-transform/core";
 import { describe, expect, it } from "vitest";
 import {
-  apoiarNaMesa, calcularEscalaUniforme, conferirDimensoes, escalarModelo, limitesModelo, medirModelo, orientarModelo,
+  apoiarNaMesa, calcularEscalaUniforme, conferirDimensoes, escalarModelo, LIMITE_AVISO_DIVERGENCIA, limitesModelo, maiorDivergencia,
+  medirModelo, orientarModelo,
 } from "./escala";
 
 /** Monta uma cena com hierarquia e uma escala local para testar coordenadas de mundo. */
@@ -71,5 +72,23 @@ describe("preparo de escala", () => {
     expect(() => escalarModelo(modeloDeslocado(), 0)).toThrow("Fator");
     expect(() => conferirDimensoes(cadastro, cadastro, -0.01)).toThrow("tolerância");
     expect(() => conferirDimensoes(cadastro, cadastro, NaN)).toThrow("tolerância");
+  });
+});
+
+describe("maiorDivergencia", () => {
+  const cadastro = { larguraCm: 20, profundidadeCm: 20, alturaCm: 5 };
+
+  it("devolve a medida mais diferente só quando passa de 10%", () => {
+    expect(LIMITE_AVISO_DIVERGENCIA).toBe(0.1);
+    expect(maiorDivergencia({ larguraCm: 22, profundidadeCm: 20, alturaCm: 5 }, cadastro)).toBeNull();
+    expect(maiorDivergencia({ larguraCm: 23, profundidadeCm: 20, alturaCm: 7 }, cadastro)).toMatchObject({
+      eixo: "alturaCm", medidoCm: 7, esperadoCm: 5,
+    });
+    expect(maiorDivergencia({ larguraCm: 23, profundidadeCm: 20, alturaCm: 5 }, cadastro, 0.2)).toBeNull();
+  });
+
+  it("trata medida não numérica do arquivo como divergência e cadastro incompleto como sem aviso", () => {
+    expect(maiorDivergencia({ larguraCm: NaN, profundidadeCm: 20, alturaCm: 5 }, cadastro)).toMatchObject({ eixo: "larguraCm" });
+    expect(maiorDivergencia(cadastro, { ...cadastro, alturaCm: 0 })).toBeNull();
   });
 });
