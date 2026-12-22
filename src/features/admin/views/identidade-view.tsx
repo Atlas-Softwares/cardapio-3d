@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import { useDeferredValue, useMemo, useState, type CSSProperties, type FormEvent } from "react";
 import { validarLinkAvaliacao } from "@/features/cardapio/models/avaliacao";
 import { normalizarCor, TEMA_PADRAO, variaveisDoTema, type TemaRestaurante } from "@/features/cardapio/models/restaurante";
-import { IDIOMAS_EXTRAS, NOMES_IDIOMA_PAINEL, type IdiomaExtra } from "@/features/idiomas/models/idiomas";
+import { IDIOMAS_EXTRAS, IDIOMAS_LIGADOS, NOMES_IDIOMA_PAINEL, type IdiomaExtra } from "@/features/idiomas/models/idiomas";
 import { contrasteDoTema } from "../view-models/apresentacao";
 import { usePainel } from "../view-models/painel-store";
 import { classesPainel } from "./classes-painel";
@@ -102,7 +102,8 @@ export function IdentidadeView() {
         <p id="link-google-ajuda" className={linkDigitado && !link ? classesPainel.erro : classesPainel.mensagem}>
           {linkDigitado && !link ? "Use um endereço HTTPS do Google." : "O link é opcional."}
         </p>
-        <fieldset aria-describedby="idiomas-ajuda">
+        {/* MVP só em português: a escolha de idiomas fica escondida (o valor salvo não muda). */}
+        {IDIOMAS_LIGADOS && <fieldset aria-describedby="idiomas-ajuda">
           <legend className="mb-1 text-sm font-medium">Idiomas do cardápio</legend>
           <div className="flex flex-wrap gap-x-5">{IDIOMAS_EXTRAS.map((idioma) =>
             <label key={idioma} className="flex min-h-toque cursor-pointer items-center gap-2">
@@ -114,7 +115,7 @@ export function IdentidadeView() {
             O português aparece sempre. Traduza nomes e descrições em Produtos e Categorias; o que ficar sem
             tradução aparece em português. Para o cardápio abrir já num idioma, use o link com ?lang=en ou ?lang=es.
           </p>
-        </fieldset>
+        </fieldset>}
         <button className={classesPainel.botao} disabled={salvando}>Salvar aparência</button>
         <p id="identidade-erro" role="alert" className={resultado?.erro ? classesPainel.erro : "sr-only"}>{resultado?.erro}</p>
         <p role="status" className={resultado && !resultado.erro ? classesPainel.mensagem : "sr-only"}>

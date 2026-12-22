@@ -110,3 +110,79 @@ it("preserva o 3D quando a ativação rejeita a conversão para AR", async () =>
   expect(abrir).toHaveBeenCalledOnce();
   expect(result.current).toMatchObject({ carga: "pronto", ar: "ar-falhou" });
 });
+
+/** Liga o hook a um elemento falso, toca em carregar e espera o src com relógio falso. */
+async function carregarComRelogioFalso() {
+  const { result } = renderHook(() => useVisualizador3D("/prato.glb", false));
+  const elemento = document.createElement("model-viewer");
+  result.current.elementoRef.current = elemento as ModelViewerElement;
+  await act(async () => {
+    result.current.carregar();
+  });
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
+  expect(elemento).toHaveAttribute("src", "/prato.glb");
+  return { result, elemento };
+}
+
+/** Evento de progresso da carga do modelo. */
+const progresso = (fracao: number) =>
+  new CustomEvent("progress", { detail: { totalProgress: fracao, reason: "model-load" } });
+
+it("desiste após 30 s sem progresso, conta de novo a cada avanço e ignora eventos atrasados", async () => {
+  vi.useFakeTimers();
+  try {
+    const { result, elemento } = await carregarComRelogioFalso();
+    act(() => { vi.advanceTimersByTime(29_000); });
+    act(() => { elemento.dispatchEvent(progresso(0.5)); });
+    act(() => { vi.advanceTimersByTime(29_000); });
+    expect(result.current.carga).toBe("carregando");
+
+    act(() => { vi.advanceTimersByTime(1_000); });
+    expect(result.current).toMatchObject({ carga: "erro", motivoFalha: "lento", percentual: 50 });
+
+    act(() => {
+      elemento.dispatchEvent(progresso(0.9));
+      elemento.dispatchEvent(new Event("load"));
+    });
+    expect(result.current).toMatchObject({ carga: "erro", percentual: 50 });
+
+    await act(async () => {
+      result.current.carregar();
+    });
+    expect(result.current).toMatchObject({ carga: "carregando", motivoFalha: null, percentual: 0 });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("não desiste depois do load e mostra no máximo 99% enquanto carrega", async () => {
+  vi.useFakeTimers();
+  try {
+    const { result, elemento } = await carregarComRelogioFalso();
+    act(() => { elemento.dispatchEvent(progresso(1)); });
+    expect(result.current.percentual).toBe(99);
+    act(() => { elemento.dispatchEvent(new Event("load")); });
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(result.current.carga).toBe("pronto");
+    expect(result.current.motivoFalha).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("sem conexão, a falha é 'sem-internet'", async () => {
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  try {
+    const { result } = renderHook(() => useVisualizador3D("/prato.glb", false));
+    const elemento = document.createElement("model-viewer");
+    result.current.elementoRef.current = elemento as ModelViewerElement;
+    act(() => result.current.carregar());
+    await waitFor(() => expect(elemento).toHaveAttribute("src", "/prato.glb"));
+    act(() => { elemento.dispatchEvent(new Event("error")); });
+    expect(result.current).toMatchObject({ carga: "erro", motivoFalha: "sem-internet" });
+  } finally {
+    online.mockRestore();
+  }
+});

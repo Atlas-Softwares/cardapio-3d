@@ -1,7 +1,7 @@
 // Classes Tailwind compartilhadas pelas telas de administração (painel, plataforma,
-// QR das mesas). Visual do Figma "Painel · admin": tema data-marca="painel" (azul "céu",
-// calma e confiança), só Inter (docs/DESIGN.md, seção 4), cartões brancos, botões em
-// pílula de 44 px e campos com borda de contraste ≥ 3:1.
+// QR das mesas). Tema data-marca="painel" (feat/visual-mvp): fundo cinza neutro, ação
+// principal na tinta café, foco vermelho-pimenta, títulos no "letreiro" (Archivo
+// condensada), cartões brancos, botões em pílula de 44 px e campos com borda ≥ 3:1.
 
 /** Base dos botões: alvo de toque de 44 px, pílula, foco visível. */
 const botao =
@@ -20,10 +20,10 @@ export const classesPainel = {
   largura: "mx-auto max-w-7xl px-4 sm:px-8 lg:px-12",
   cabecalho: "border-b border-marca-borda bg-marca-superficie text-marca-texto",
   topo: "flex flex-wrap items-center justify-between gap-4 py-5",
-  titulo: "wrap-anywhere text-2xl leading-tight font-bold tracking-tight sm:text-3xl",
+  titulo: "wrap-anywhere font-letreiro text-3xl leading-tight sm:text-4xl",
   colunas: "grid items-start gap-5 min-[53rem]:grid-cols-2",
   secao: "min-w-0 rounded-cartao border border-marca-borda bg-marca-superficie p-5 shadow-cartao sm:p-6",
-  subtitulo: "mb-4 text-lg leading-6 font-semibold",
+  subtitulo: "mb-4 font-letreiro text-xl leading-6",
   formulario: "grid gap-4",
   rotulo: "grid min-w-0 gap-1.5 text-sm font-medium",
   campo:

@@ -4,17 +4,32 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fecharBanco, obterBanco } from "./cliente";
 
 const drivers = vi.hoisted(() => {
-  const cliente = { query: vi.fn(), release: vi.fn() };
-  const pool = { connect: vi.fn(async () => cliente), end: vi.fn() };
+  const migrador = { connect: vi.fn(), end: vi.fn(async () => {}), query: vi.fn() };
+  const pool = { end: vi.fn() };
   const lite = { close: vi.fn() };
-  return { cliente, pool, lite, migrarPg: vi.fn(), migrarLite: vi.fn(), construirLite: vi.fn(), mkdir: vi.fn() };
+  return {
+    migrador, pool, lite, construirMigrador: vi.fn(), construirPool: vi.fn(), aplicar: vi.fn(),
+    migrarLite: vi.fn(), construirLite: vi.fn(), mkdir: vi.fn(),
+  };
 });
 
 vi.mock("node:fs/promises", async (original) => ({
   ...await original<typeof import("node:fs/promises")>(), mkdir: drivers.mkdir,
 }));
 vi.mock("pg", () => ({
-  Pool: class { connect = drivers.pool.connect; end = drivers.pool.end; },
+  Client: class {
+    connect = drivers.migrador.connect; end = drivers.migrador.end; query = drivers.migrador.query;
+    constructor(opcoes: unknown) { drivers.construirMigrador(opcoes); }
+  },
+  Pool: class {
+    end = drivers.pool.end;
+    constructor(opcoes: unknown) { drivers.construirPool(opcoes); }
+  },
+}));
+vi.mock("./migracoes", async (original) => ({
+  ...await original<typeof import("./migracoes")>(),
+  aplicarMigrations: drivers.aplicar,
+  lerMigrations: vi.fn(() => []),
 }));
 vi.mock("@electric-sql/pglite", () => ({
   PGlite: class {
@@ -25,10 +40,11 @@ vi.mock("@electric-sql/pglite", () => ({
 vi.mock("drizzle-orm/pglite", () => ({ drizzle: vi.fn(() => ({ modo: "lite" })) }));
 vi.mock("drizzle-orm/pglite/migrator", () => ({ migrate: drivers.migrarLite }));
 vi.mock("drizzle-orm/node-postgres", () => ({ drizzle: vi.fn(() => ({ modo: "pg" })) }));
-vi.mock("drizzle-orm/node-postgres/migrator", () => ({ migrate: drivers.migrarPg }));
 
 beforeEach(() => {
+  vi.clearAllMocks();
   vi.stubEnv("DATABASE_URL", undefined);
+  vi.stubEnv("DATABASE_URL_UNPOOLED", undefined);
   vi.stubEnv("CARDAPIO_BANCO_LOCAL", undefined);
   vi.stubEnv("CARDAPIO_PGLITE_DIR", undefined);
 });
@@ -39,28 +55,37 @@ afterEach(async () => {
 });
 
 describe("conexão do banco", () => {
-  it("aplica a migração Postgres sob lock e compartilha a conexão", async () => {
+  it("migra por uma conexão própria e curta pela URL direta, e o site usa o pool da pooled", async () => {
     vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("DATABASE_URL", "postgres://localhost/cardapio");
+    vi.stubEnv("DATABASE_URL", "postgres://ep-x-pooler.neon.tech/cardapio");
+    vi.stubEnv("DATABASE_URL_UNPOOLED", "postgres://ep-x.neon.tech/cardapio");
     const [primeiro, segundo] = await Promise.all([obterBanco(), obterBanco()]);
     expect(primeiro).toBe(segundo);
-    expect(drivers.migrarPg).toHaveBeenCalledTimes(1);
-    expect(drivers.cliente.query.mock.calls).toEqual([
-      ["select pg_advisory_lock(4203956)"], ["select pg_advisory_unlock(4203956)"],
-    ]);
-    expect(drivers.cliente.release).toHaveBeenCalledOnce();
+    expect(drivers.construirMigrador).toHaveBeenCalledExactlyOnceWith({ connectionString: "postgres://ep-x.neon.tech/cardapio" });
+    expect(drivers.aplicar).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ query: drivers.migrador.query }), []);
+    expect(drivers.migrador.end).toHaveBeenCalledOnce();
+    expect(drivers.construirPool).toHaveBeenCalledExactlyOnceWith({ connectionString: "postgres://ep-x-pooler.neon.tech/cardapio" });
     await fecharBanco();
     expect(drivers.pool.end).toHaveBeenCalledOnce();
   });
 
-  it("libera cliente e pool quando a migração Postgres falha", async () => {
+  it("sem a URL direta, migra pela DATABASE_URL", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("DATABASE_URL", "postgres://localhost/cardapio");
-    drivers.migrarPg.mockRejectedValueOnce(new Error("migration falhou"));
-    await expect(obterBanco()).rejects.toThrow("migration falhou");
-    expect(drivers.cliente.query).toHaveBeenLastCalledWith("select pg_advisory_unlock(4203956)");
-    expect(drivers.cliente.release).toHaveBeenCalledOnce();
-    expect(drivers.pool.end).toHaveBeenCalledOnce();
+    await obterBanco();
+    expect(drivers.construirMigrador).toHaveBeenCalledWith({ connectionString: "postgres://localhost/cardapio" });
+  });
+
+  it("fecha a conexão das migrations quando elas falham, não abre o pool e tenta de novo depois", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("DATABASE_URL", "postgres://localhost/cardapio");
+    drivers.aplicar.mockRejectedValueOnce(new Error("canceling statement due to lock timeout"));
+    await expect(obterBanco()).rejects.toThrow("lock timeout");
+    expect(drivers.migrador.end).toHaveBeenCalledOnce();
+    expect(drivers.construirPool).not.toHaveBeenCalled();
+    await obterBanco();
+    expect(drivers.aplicar).toHaveBeenCalledTimes(2);
+    expect(drivers.construirPool).toHaveBeenCalledOnce();
   });
 
   it("exige opção explícita para usar disco em produção sem Postgres", async () => {
@@ -92,7 +117,8 @@ describe("conexão do banco", () => {
     expect(drivers.lite.close).toHaveBeenCalledOnce();
     await obterBanco();
     expect(drivers.construirLite.mock.calls).toEqual([[undefined], [undefined]]);
-    expect(drivers.pool.connect).not.toHaveBeenCalled();
+    expect(drivers.construirMigrador).not.toHaveBeenCalled();
+    expect(drivers.construirPool).not.toHaveBeenCalled();
     expect(drivers.mkdir).not.toHaveBeenCalled();
   });
 });

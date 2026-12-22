@@ -3,10 +3,10 @@ import { mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
-import { migrate as migrarPg } from "drizzle-orm/node-postgres/migrator";
 import { drizzle as drizzleLite } from "drizzle-orm/pglite";
 import { migrate as migrarLite } from "drizzle-orm/pglite/migrator";
-import { Pool } from "pg";
+import { Client, Pool } from "pg";
+import { aplicarMigrations, lerMigrations, urlDasMigrations } from "./migracoes";
 import * as schema from "./schema";
 
 const migrationsFolder = resolve("drizzle");
@@ -14,26 +14,18 @@ const migrationsFolder = resolve("drizzle");
 /** Inicializa o driver configurado e aplica o mesmo histórico de migrations. */
 async function conectar() {
   if (process.env.NODE_ENV !== "test" && process.env.DATABASE_URL) {
-    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-    const banco = drizzlePg(pool, { schema });
+    // DECISÃO: as migrations usam uma conexão própria e curta, pela URL direta quando existir
+    // (DATABASE_URL_UNPOOLED), com trava de transação; o site usa o pool da DATABASE_URL (pooled).
+    // Ver src/server/db/migracoes.ts e docs/DEPLOY.md ("Trava das migrations").
+    const migrador = new Client({ connectionString: urlDasMigrations() ?? process.env.DATABASE_URL });
+    await migrador.connect();
     try {
-      const cliente = await pool.connect();
-      try {
-        // Mantém o mesmo cliente durante a migration para serializar inicializações concorrentes.
-        await cliente.query("select pg_advisory_lock(4203956)");
-        try {
-          await migrarPg(drizzlePg(cliente, { schema }), { migrationsFolder });
-        } finally {
-          await cliente.query("select pg_advisory_unlock(4203956)");
-        }
-      } finally {
-        cliente.release();
-      }
-    } catch (erro) {
-      await pool.end();
-      throw erro;
+      await aplicarMigrations(migrador, lerMigrations(migrationsFolder));
+    } finally {
+      await migrador.end().catch(() => undefined);
     }
-    return { banco, fechar: () => pool.end() };
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    return { banco: drizzlePg(pool, { schema }), fechar: () => pool.end() };
   }
   if (process.env.NODE_ENV === "production" && process.env.CARDAPIO_BANCO_LOCAL !== "1") {
     throw new Error("Configure DATABASE_URL em produção ou habilite CARDAPIO_BANCO_LOCAL=1 para a demonstração local.");

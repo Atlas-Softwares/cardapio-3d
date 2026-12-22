@@ -33,10 +33,10 @@ describe("globals.css", () => {
     }
   });
 
-  it("o azul do painel tem contraste com o texto branco e com o fundo", () => {
-    expect(razaoDeContraste("#1d4f8a", "#ffffff")).toBeGreaterThanOrEqual(CONTRASTE_TEXTO);
-    expect(razaoDeContraste("#1d4f8a", TEMA_PADRAO.fundo)).toBeGreaterThanOrEqual(3);
-    expect(CSS).toMatch(/\[data-marca="painel"\][^}]*--marca-primaria: #1d4f8a;/);
+  it("a tinta café do painel tem contraste com o texto branco e com o fundo", () => {
+    expect(razaoDeContraste("#2a1a12", "#ffffff")).toBeGreaterThanOrEqual(CONTRASTE_TEXTO);
+    expect(razaoDeContraste("#2a1a12", TEMA_PADRAO.fundo)).toBeGreaterThanOrEqual(3);
+    expect(CSS).toMatch(/\[data-marca="painel"\][^}]*--marca-primaria: #2a1a12;/);
   });
 
   it("declara durações de 120 a 300 ms e curvas distintas de entrada e saída", () => {

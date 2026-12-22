@@ -4,7 +4,7 @@
 // situação de cada prato e o cadastro em etapas (Foto e dados → Medidas do prato →
 // Modelo 3D → Testar no celular), com confirmação antes de excluir.
 import { ArrowLeft, ArrowRight, Ban, Check, Plus, Smartphone, Star, Trash2 } from "lucide-react";
-import type { Traducoes } from "@/features/idiomas/models/idiomas";
+import { idiomasAtivos, type Traducoes } from "@/features/idiomas/models/idiomas";
 import { CamposTraducao } from "@/features/idiomas/views/campos-traducao";
 import Image from "next/image";
 import { useCallback, useDeferredValue, useEffect, useRef, useState, ViewTransition, type ComponentType, type FormEvent } from "react";
@@ -40,10 +40,14 @@ export type PropsEditorModeloPainel = {
   onChange: (modelo?: Modelo3D) => void;
   /** Volta à etapa das medidas ("Corrigir as medidas"). */
   aoCorrigirMedidas?: () => void;
+  /** Recebe as medidas do prato depois de calibrar o modelo escaneado. */
+  aoCalibrar?: (dimensoes: DimensoesFisicas) => void;
+  /** Nome do prato, mostrado no guia de escaneamento. */
+  nomeProduto?: string;
 };
 
 /** Contrato da etapa 4, "Testar no celular". */
-export type PropsTesteModeloPainel = Omit<PropsEditorModeloPainel, "posterUrl" | "aoCorrigirMedidas"> & {
+export type PropsTesteModeloPainel = Omit<PropsEditorModeloPainel, "posterUrl" | "aoCorrigirMedidas" | "aoCalibrar" | "nomeProduto"> & {
   /** Se o produto já foi salvo (só então a página pública existe). */
   publicado: boolean;
 };
@@ -156,7 +160,8 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
   const { dados, editar, carregarImagem, salvando } = usePainel();
   // Traduções do nome e da descrição; as de idiomas desligados ficam guardadas como estão.
   const [traducoes, setTraducoes] = useState<Traducoes>(produto?.traducoes ?? {});
-  const habilitados = dados.restaurante.idiomas ?? [];
+  // Sem idiomas ativos (MVP só em português) os campos somem e as traduções salvas não são enviadas nem apagadas.
+  const habilitados = idiomasAtivos(dados.restaurante.idiomas);
   const [nome, setNome] = useState(produto?.nome ?? "");
   const [dimensoes, setDimensoes] = useState(produto?.dimensoes ?? medidasVazias);
   const [foto, setFoto] = useState(produto?.foto);
@@ -399,7 +404,8 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
           {etapa === 2 && <p ref={(elemento) => { tituloEtapa.current = elemento; }} tabIndex={-1} className="sr-only">Etapa 3 de 4: modelo 3D</p>}
           <div data-slot="editor-modelo-3d">{editorVisitado && EditorModelo3D &&
             <EditorModelo3D restauranteSlug={restauranteSlug} produtoSlug={produtoSlug} posterUrl={foto?.url}
-              dimensoes={dimensoes} valor={modelo} onChange={alterarModelo} aoCorrigirMedidas={() => irPara(1)} />}
+              dimensoes={dimensoes} valor={modelo} onChange={alterarModelo} aoCorrigirMedidas={() => irPara(1)}
+              aoCalibrar={setDimensoes} nomeProduto={nome} />}
           </div>
         </fieldset>
 
@@ -445,7 +451,10 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
 const classeAlternar = "aria-pressed:border-marca-primaria aria-pressed:bg-marca-superficie-2 aria-pressed:text-marca-primaria";
 
 /** Lista os produtos com a situação e abre o cadastro para inclusão ou edição. */
-export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho }: PropsProdutos) {
+export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho, produtoInicial }: PropsProdutos & {
+  /** Slug do produto a abrir na etapa do modelo 3D (link do QR "Escanear com o celular"). */
+  produtoInicial?: string;
+}) {
   const { dados, editar, salvando } = usePainel();
   // A atualização visual pode ser interrompida. Os dados e as operações continuam usando o cadastro atual.
   const linhas = useDeferredValue(dados.produtos);
@@ -455,10 +464,14 @@ export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho }: PropsP
   const [mensagem, setMensagem] = useState<{ texto: string; erro?: boolean }>();
   // Produto salvo por "Salvar e testar no celular": reabre na etapa 4 com a versão do servidor.
   const [testar, setTestar] = useState<{ slug: string; vez: number }>();
+  // Produto pedido pelo link; vale só até a ficha ser fechada.
+  const [pedidoPeloLink, setPedidoPeloLink] = useState(produtoInicial);
   const { pedido, solicitado, confirmar, responder } = useConfirmacao();
   const produto = dados.produtos.find(({ id }) => id === selecionado) ??
-    (testar ? dados.produtos.find(({ slug }) => slug === testar.slug) : undefined);
+    (testar ? dados.produtos.find(({ slug }) => slug === testar.slug) : undefined) ??
+    (pedidoPeloLink ? dados.produtos.find(({ slug }) => slug === pedidoPeloLink) : undefined);
   const abrindoTeste = Boolean(testar && produto?.slug === testar.slug);
+  const abrindoPeloLink = Boolean(!abrindoTeste && !selecionado && pedidoPeloLink && produto?.slug === pedidoPeloLink);
   const resumo = resumoDasSituacoes(dados.produtos);
   const totalDestaques = dados.produtos.filter(({ destaque }) => destaque).length;
   const nomeCategoria = new Map(dados.categorias.map(({ slug, nome }) => [slug, nome]));
@@ -480,6 +493,13 @@ export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho }: PropsP
     setSelecionado(undefined);
     setAdicionando(false);
     setTestar(undefined);
+    if (pedidoPeloLink) {
+      setPedidoPeloLink(undefined);
+      // DECISÃO: tira o ?produto= do endereço, para recarregar a página não reabrir a ficha.
+      const url = new URL(window.location.href);
+      url.searchParams.delete("produto");
+      window.history.replaceState(window.history.state, "", url);
+    }
   }
 
   /** Depois de gravar: fecha o formulário ou reabre o produto salvo no teste do celular. */
@@ -548,7 +568,7 @@ export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho }: PropsP
     return <FormularioProduto key={produto ? `${produto.id}:${abrindoTeste ? testar?.vez : 0}` : "novo"} produto={produto}
       categorias={dados.categorias} EditorModelo3D={EditorModelo3D} TesteModelo3D={TesteModelo3D} rascunho={rascunho}
       concluir={() => { if (rascunho.podeSair()) fechar(); }}
-      etapaInicial={abrindoTeste ? 3 : 0} aviso={abrindoTeste ? "Produto salvo. Agora teste no celular." : undefined}
+      etapaInicial={abrindoTeste ? 3 : abrindoPeloLink ? 2 : 0} aviso={abrindoTeste ? "Produto salvo. Agora teste no celular." : undefined}
       salvo={salvo} />;
   }
 

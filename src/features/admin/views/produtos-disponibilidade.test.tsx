@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TEMA_PADRAO } from "@/features/cardapio/models/restaurante";
 import type { DadosPainel, ProdutoPainel } from "../models/painel";
@@ -71,7 +71,8 @@ describe("esgotado hoje e destaques no painel", () => {
     fireEvent.click(confirmar);
     expect(await screen.findByText("“Risoto” marcado como esgotado hoje.")).toHaveAttribute("role", "status");
     expect(editarPainel).toHaveBeenCalledWith("demo", { tipo: "esgotado", id: "risoto", esgotado: true });
-    expect(screen.getByRole("button", { name: "Esgotado hoje: Risoto" })).toHaveAttribute("aria-pressed", "true");
+    // A lista usa useDeferredValue: sob carga, o anúncio pode chegar antes do botão atualizar.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Esgotado hoje: Risoto" })).toHaveAttribute("aria-pressed", "true"));
   });
 
   it("devolve ao cardápio e tira o destaque pelos mesmos botões", async () => {

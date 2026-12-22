@@ -40,10 +40,10 @@ export type Restaurante = {
 /**
  * Slugs que nunca podem ser de restaurante, porque são rotas ou pastas do próprio
  * sistema: /painel (admin do restaurante), /plataforma (admin da Atlas), /prova-ar,
- * /arquivos (arquivos enviados), /modelos (arquivos públicos de demonstração) e /api.
+ * /arquivos (arquivos enviados), /modelos (arquivos públicos de demonstração), /api e /privacidade.
  * O proxy também usa esta lista para não consultar o banco nessas rotas.
  */
-export const SLUGS_RESERVADOS = ["painel", "plataforma", "prova-ar", "arquivos", "modelos", "api"] as const;
+export const SLUGS_RESERVADOS = ["painel", "plataforma", "prova-ar", "arquivos", "modelos", "api", "privacidade"] as const;
 
 /** Diz se o slug é reservado pelo sistema (e por isso não pode ser de um restaurante). */
 export function slugReservado(slug: string): boolean {
@@ -51,14 +51,16 @@ export function slugReservado(slug: string): boolean {
 }
 
 /**
- * Tema padrão "Brasa" (docs/DESIGN.md, seção 3), igual aos valores de :root em globals.css.
+ * Tema padrão "Pimenta" (feat/visual-mvp), igual aos valores de :root em globals.css.
  * Usado quando uma cor é inválida e nas páginas fora de um restaurante.
+ * DECISÃO: branco limpo, tinta café (#2a1a12, 16,7:1) e vermelho-pimenta saturado (5,4:1 com
+ * texto branco) no lugar do creme e do terracota do "Brasa", que o usuário achou pastel demais.
  */
 export const TEMA_PADRAO: TemaRestaurante = {
-  primaria: "#b83a0a",
-  secundaria: "#f2b705",
-  fundo: "#fbf8f3",
-  texto: "#221e1a",
+  primaria: "#d0211c",
+  secundaria: "#ffb703",
+  fundo: "#ffffff",
+  texto: "#2a1a12",
 };
 
 /** Variáveis CSS aplicadas no layout do restaurante (as mesmas de docs/design/tokens.css). */

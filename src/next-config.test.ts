@@ -12,6 +12,13 @@ describe("cache dos modelos estáticos", () => {
     expect(resposta.headers.get("content-security-policy")).toBeTruthy();
   });
 
+  it("guarda os ambientes de luz do 3D por 1 ano", async () => {
+    const resposta = await unstable_getResponseFromNextConfig({
+      nextConfig, url: "https://cardapio.test/ambientes/restaurante-1k.hdr",
+    });
+    expect(resposta.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+  });
+
   it("deixa /arquivos aplicar sua política de autorização e cache", async () => {
     const resposta = await unstable_getResponseFromNextConfig({
       nextConfig, url: "https://cardapio.test/arquivos/restaurante/produto/prato.glb",

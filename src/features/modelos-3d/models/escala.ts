@@ -1,5 +1,4 @@
 import { getBounds, type Document, type vec3, type vec4 } from "@gltf-transform/core";
-import { cloneDocument } from "@gltf-transform/functions";
 import type { DimensoesFisicas, ValidacaoEscala } from "../../../shared/types/modelo-3d";
 
 // DECISÃO: tolerância relativa ao cadastro, aplicada independentemente em cada eixo.
@@ -65,12 +64,16 @@ export function calcularEscalaUniforme(medidas: DimensoesFisicas, cadastro: Dime
   return cadastro[maiorEixo] / medidas[maiorEixo];
 }
 
-/** Aplica a transformação acima dos nós existentes em uma cópia do documento. */
+/**
+ * Aplica a transformação acima dos nós existentes, no próprio documento (e o devolve).
+ * DECISÃO: sem cópia. O cloneDocument de @gltf-transform/functions traz o ndarray-ops, que usa
+ * Function(...) ao carregar: a CSP do site (sem unsafe-eval) bloqueia e derrubava a ficha do
+ * produto no painel. Quem precisar do original deve ler o arquivo de novo.
+ */
 function transformarCena(doc: Document, configurar: (raiz: ReturnType<Document["createNode"]>) => void): Document {
-  const copia = cloneDocument(doc);
-  for (const cena of copia.getRoot().listScenes()) {
+  for (const cena of doc.getRoot().listScenes()) {
     const filhos = cena.listChildren();
-    const raiz = copia.createNode("Transformação de preparo");
+    const raiz = doc.createNode("Transformação de preparo");
     configurar(raiz);
     cena.addChild(raiz);
     for (const filho of filhos) {
@@ -78,10 +81,10 @@ function transformarCena(doc: Document, configurar: (raiz: ReturnType<Document["
       raiz.addChild(filho);
     }
   }
-  return copia;
+  return doc;
 }
 
-/** Rotaciona o modelo por um quaternion unitário sem alterar os dados de origem. */
+/** Rotaciona o modelo por um quaternion unitário (no próprio documento). */
 export function orientarModelo(doc: Document, rotacao: vec4): Document {
   return transformarCena(doc, (raiz) => raiz.setRotation(rotacao));
 }

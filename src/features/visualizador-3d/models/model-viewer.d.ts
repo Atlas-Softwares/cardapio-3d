@@ -25,6 +25,30 @@ type PropsModelViewer = DetailedHTMLProps<HTMLAttributes<ModelViewerElement>, Mo
   "ar-placement"?: "floor";
   /** Arquivo opcional para o Quick Look. */
   "ios-src"?: string;
+  /** Gira o modelo sozinho até a pessoa tocar (só sem preferência por menos movimento). */
+  "auto-rotate"?: boolean;
+  /** Espera antes de voltar a girar depois de um toque, em ms. */
+  "auto-rotate-delay"?: string;
+  /** Velocidade do giro automático (ex.: "18deg"). */
+  "rotation-per-second"?: string;
+  /** Estima a luz do ambiente real no WebXR. */
+  "xr-environment"?: boolean;
+  /** Mapa de iluminação: "neutral", "legacy" ou URL de HDR/imagem equirretangular. */
+  "environment-image"?: string;
+  /** Curva de tons (ex.: "neutral", Khronos PBR Neutral). */
+  "tone-mapping"?: "auto" | "aces" | "agx" | "commerce" | "neutral" | "reinhard" | "cineon" | "linear" | "none";
+  /** Exposição da cena. */
+  exposure?: string;
+  /** Força da sombra de contato (0 a 1). */
+  "shadow-intensity"?: string;
+  /** Suavidade da sombra (0 a 1). */
+  "shadow-softness"?: string;
+  /** Posição inicial da câmera (theta phi raio). */
+  "camera-orbit"?: string;
+  /** Limite mínimo da órbita. */
+  "min-camera-orbit"?: string;
+  /** Limite máximo da órbita. */
+  "max-camera-orbit"?: string;
 };
 
 declare module "react" {

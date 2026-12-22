@@ -45,7 +45,7 @@ describe("preparo de escala", () => {
     expect(() => conferirDimensoes(cadastro, { ...cadastro, alturaCm: 0 })).toThrow();
   });
 
-  it("calibra pela maior dimensão e apoia sem modificar o original", () => {
+  it("calibra pela maior dimensão e apoia na mesa", () => {
     const doc = modeloDeslocado();
     const cadastro = { larguraCm: 20, profundidadeCm: 30, alturaCm: 5 };
     const fator = calcularEscalaUniforme(medirModelo(doc), cadastro);
@@ -56,7 +56,7 @@ describe("preparo de escala", () => {
     expect(min[1]).toBeCloseTo(0);
     expect(min[0] + max[0]).toBeCloseTo(0);
     expect(min[2] + max[2]).toBeCloseTo(0);
-    expect(limitesModelo(doc).min).toEqual([1, -2, 3]);
+    expect(calibrado).toBe(doc);
   });
 
   it("rotaciona antes de medir", () => {
