@@ -129,7 +129,15 @@ As mudanças aparecem no cardápio assim que você salva.
 
 Use só os cartões impressos pelo painel. O QR de cada mesa tem uma assinatura que impede alguém de chamar o garçom de uma mesa onde não está. Se a página avisar que os QRs saíram sem assinatura, fale com o suporte antes de imprimir.
 
-## 11. Estatísticas
+## 11. Horário de funcionamento
+
+1. Em **Aparência do cardápio**, marque **Mostrar “Aberto agora” ou “Fechado” no cardápio**. Os 7 dias aparecem com 11:00 às 23:00, para você ajustar.
+2. Desmarque os dias em que a casa não abre e informe, nos outros, a hora de abrir e a de fechar, no horário de Brasília. Depois clique em **Salvar aparência**.
+3. Fecha depois da meia-noite? Coloque, por exemplo, 18:00 às 02:00: a madrugada conta como parte do turno do dia anterior. A mesma hora para abrir e para fechar quer dizer 24 horas.
+
+Com o horário salvo, o topo do cardápio mostra "Aberto agora · fecha às 23:00" ou "Fechado · abre amanhã às 11:00", e o aviso muda sozinho na hora de abrir e na de fechar. Fora do horário, o botão "Chamar garçom" some do cardápio, e um chamado enviado nessa hora é recusado. Para voltar ao jeito antigo, desmarque a opção e salve: sem horário, o cardápio não mostra se está aberto e o garçom funciona o tempo todo.
+
+## 12. Estatísticas
 
 Em **Estatísticas**, escolha **Últimos 7 dias** ou **Últimos 30 dias**. Para cada prato aparecem:
 
@@ -140,12 +148,12 @@ Em **Estatísticas**, escolha **Últimos 7 dias** ou **Últimos 30 dias**. Para 
 
 Os dados são anônimos e contados por dia, no horário de Brasília. **Baixar planilha (CSV)** gera um arquivo que abre no Excel.
 
-Para quem perguntar sobre a câmera, as estatísticas ou os cookies: o link **Privacidade e uso de dados**, no rodapé do cardápio, abre a página `/privacidade`, que explica em linguagem simples como esses dados são usados (LGPD).
+O que o cardápio guarda sobre os clientes (câmera, estatísticas, chamados do garçom, cookies) está explicado na página `/privacidade`, que o cliente abre pelo link **Privacidade e uso de dados**, no fim do cardápio. Se um cliente perguntar sobre os dados dele, indique essa página.
 
-## 12. Quando algo não sai como esperado
+## 13. Quando algo não sai como esperado
 
 - **"Ver na minha mesa" não aparece no prato**: confira se o prato tem modelo, se **Mostrar “Ver na minha mesa” no cardápio** está ligado e se o tamanho foi conferido. Em aparelhos sem AR, o botão não aparece de propósito.
 - **O prato aparece grande ou pequeno demais**: meça de novo e use **Calibrar o tamanho** (seção 7).
 - **O 3D não carrega no celular do cliente**: o cardápio avisa e oferece **Tentar de novo**. Se a internet estiver lenta, o aviso diz isso. Sem internet, o 3D carrega sozinho quando a conexão volta. A foto e as medidas continuam na página o tempo todo.
 - **O arquivo foi recusado**: o painel aceita GLB de até 15 MB. Exporte de novo com texturas menores.
-- **"Chamar garçom" não aparece**: confira se **Permitir chamados no cardápio** está ligado e se o cliente leu o QR impresso pelo painel.
+- **"Chamar garçom" não aparece**: confira se **Permitir chamados no cardápio** está ligado, se o cliente leu o QR impresso pelo painel e se a casa está dentro do **Horário de funcionamento** (fora dele, o botão some de propósito; seção 11).

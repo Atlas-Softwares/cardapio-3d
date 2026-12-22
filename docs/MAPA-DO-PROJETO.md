@@ -8,7 +8,7 @@ Cardápio digital white-label com realidade aumentada. Outros documentos:
 - Registro de testes: [`VALIDACAO.md`](./VALIDACAO.md).
 - Pendências do escopo (o que falta para os critérios de aceitação): [`PENDENCIAS.md`](./PENDENCIAS.md).
 - Preparo dos arquivos 3D: [`MODELOS.md`](./MODELOS.md).
-- Guia para o restaurante (painel, 3D, teste no celular, mesas e estatísticas): [`GUIA-DO-RESTAURANTE.md`](./GUIA-DO-RESTAURANTE.md).
+- Guia para o restaurante (painel, 3D, teste no celular, mesas, horário de funcionamento, estatísticas e privacidade): [`GUIA-DO-RESTAURANTE.md`](./GUIA-DO-RESTAURANTE.md).
 - Design (Figma, tokens, telas): [`DESIGN.md`](./DESIGN.md).
 
 ## Stack
