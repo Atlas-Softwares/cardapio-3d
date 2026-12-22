@@ -70,6 +70,8 @@ describe("EstatisticasView", () => {
     expect(texto).toContain("Prato;Visualizações");
     expect(acoes.consultarEstatisticas).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(revogar).toHaveBeenCalledWith("blob:planilha"));
+    // Confirmação para quem não vê a barra de downloads (região de status anunciada).
+    expect(screen.getByText(/^Planilha baixada: estatisticas-demo-7-dias-.*\.csv\. Procure na pasta de downloads\.$/)).toHaveAttribute("role", "status");
     clique.mockRestore();
   });
 

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Download } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { classesPainel as css } from "@/features/admin/views/classes-painel";
 import { estatisticasParaCsv, nomeArquivoCsv } from "../models/csv-estatisticas";
 import type { ContadoresEstatisticas, EstatisticasPrato, PeriodoEstatisticas } from "../models/estatisticas";
@@ -33,7 +34,7 @@ function Metricas({ dados, resumo = false }: {
   </dl>;
 }
 
-/** Baixa a planilha dos pratos já carregados (na ordem da tela), sem nova consulta ao servidor. */
+/** Baixa a planilha dos pratos já carregados (na ordem da tela), sem nova consulta ao servidor; devolve o nome do arquivo. */
 function baixarCsv(restaurante: string, periodo: PeriodoEstatisticas, pratos: readonly EstatisticasPrato[]) {
   const url = URL.createObjectURL(new Blob([estatisticasParaCsv(pratos)], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
@@ -41,6 +42,7 @@ function baixarCsv(restaurante: string, periodo: PeriodoEstatisticas, pratos: re
   link.download = nomeArquivoCsv(restaurante, periodo);
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 0);
+  return link.download;
 }
 
 /** Mostra a adoção de 3D e as ações de AR do cardápio do restaurante ativo. */
@@ -50,6 +52,8 @@ export function EstatisticasView({ restaurante }: {
 }) {
   const vm = useEstatisticas(restaurante);
   const titulo = useRef<HTMLHeadingElement>(null);
+  // O download não dá retorno na tela: o aviso confirma (e é lido pelo leitor de tela).
+  const [baixado, setBaixado] = useState<string | null>(null);
 
   useEffect(() => { titulo.current?.focus(); }, []);
 
@@ -88,7 +92,10 @@ export function EstatisticasView({ restaurante }: {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 id="pratos-estatisticas" className={`${css.subtitulo} mb-0`}>Por prato</h3>
             <button type="button" className={css.secundario}
-              onClick={() => baixarCsv(restaurante, vm.periodo, vm.pratos ?? [])}>Baixar planilha (CSV)</button>
+              onClick={() => setBaixado(baixarCsv(restaurante, vm.periodo, vm.pratos ?? []))}>
+              <Download aria-hidden="true" className="size-5" />
+              Baixar planilha (CSV)
+            </button>
             <label className={css.rotulo}>Ordenar por
               <select className={css.campo} value={vm.ordem}
                 onChange={(evento) => vm.setOrdem(evento.target.value as OrdemEstatisticas)}>
@@ -96,9 +103,13 @@ export function EstatisticasView({ restaurante }: {
               </select>
             </label>
           </div>
+          {/* Região sempre presente: o leitor de tela só anuncia mudanças em região que já existia. */}
+          <p role="status" className={`${baixado ? "mt-3" : ""} ${css.mensagem}`}>
+            {baixado && `Planilha baixada: ${baixado}. Procure na pasta de downloads.`}
+          </p>
           <ul className={css.lista}>
             {vm.pratos.map((prato) => <li className={css.linha} key={prato.produtoId}>
-              <h4 className="font-semibold">{prato.nome}</h4>
+              <h4 className="font-semibold break-words">{prato.nome}</h4>
               <Metricas dados={prato} />
             </li>)}
           </ul>
