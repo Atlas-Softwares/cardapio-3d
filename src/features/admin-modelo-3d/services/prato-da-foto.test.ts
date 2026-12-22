@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { escalarGlb } from "./escalar-glb";
 import { lerGlb } from "./leitor-modelo";
 import { montarGlbDoPrato } from "./prato-da-foto";
 
@@ -17,5 +18,14 @@ describe("prato da foto: GLB", () => {
     expect(medidas.larguraCm).toBeCloseTo(28, 1);
     expect(medidas.profundidadeCm).toBeCloseTo(28, 1);
     expect(medidas.alturaCm).toBeCloseTo(6.5, 1);
+  });
+
+  it("sai marcado como prato da foto (aproximação), e a marca passa pela calibração", async () => {
+    const arquivo = await montarGlbDoPrato({ diametroCm: 28, alturaPratoCm: 2.5, alturaComidaCm: 4 }, jpeg);
+    expect((await lerGlb(arquivo)).pratoDaFoto).toBe(true);
+    const calibrado = await escalarGlb(arquivo, 0.9);
+    const medidas = await lerGlb(calibrado);
+    expect(medidas.pratoDaFoto).toBe(true);
+    expect(medidas.larguraCm).toBeCloseTo(25.2, 1);
   });
 });

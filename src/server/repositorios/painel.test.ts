@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { eq } from "drizzle-orm";
 import { updateTag } from "next/cache";
 import { NextRequest } from "next/server";
+import { NodeIO } from "@gltf-transform/core";
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "../../app/arquivos/[...chave]/route";
@@ -13,6 +14,7 @@ import { editarPainel } from "../../features/admin/services/acoes-painel";
 import { entrarNoPainel, sairDoPainel } from "../../features/admin/services/acoes-sessao";
 import { proxy } from "../../proxy";
 import { TEMA_PADRAO } from "../../features/cardapio/models/restaurante";
+import { MARCA_PRATO_DA_FOTO } from "../../features/modelos-3d/models/leitura-arquivo";
 import { zipArmazenado } from "../../test/zip-armazenado";
 import { armazenamento, interpretarChave } from "../armazenamento/local";
 import { arquivoAdministrado, arquivoPublicado } from "../armazenamento/publicacao";
@@ -328,6 +330,35 @@ describe("ações integradas do painel", () => {
     expect(removido.dados?.produtos.find((item) => item.id === id)?.modelo).toBeUndefined();
     await editarPainel("casa-a", { tipo: "excluir-produto", id });
     await expect(obterProduto("casa-a", "produto-integrado")).resolves.toBeNull();
+  });
+
+  it("marca no painel o 3D criado a partir de uma foto, sem levar a marca ao cardápio público", async () => {
+    await criarSessao(adminA);
+    const foto = new File([Uint8Array.from(await sharp({
+      create: { width: 8, height: 8, channels: 3, background: "#446644" },
+    }).png().toBuffer())], "capa.png");
+    const io = new NodeIO();
+    const doc = await io.readBinary(Uint8Array.from(await readFile("public/modelos/demo/prato-teste-28cm.glb")));
+    doc.getRoot().listScenes()[0].setExtras({ [MARCA_PRATO_DA_FOTO]: true });
+    const glb = new File([Uint8Array.from(await io.writeBinary(doc))], "prato-da-foto.glb");
+    const valor = {
+      restauranteSlug: "casa-a", categoriaSlug: "pratos", slug: "prato-da-foto", nome: "Prato da foto",
+      descricao: "Cadastro de teste", precoCentavos: 100, foto: { url: "", descricao: "", ilustrativa: false },
+      dimensoes: { larguraCm: 28, profundidadeCm: 28, alturaCm: 2.5 },
+    };
+    const salvo = await editarPainel("casa-a", { tipo: "produto", valor, foto, modelo: { presente: true, glb } });
+    const produto = salvo.dados?.produtos.find(({ slug }) => slug === "prato-da-foto");
+    expect(produto?.modelo).toMatchObject({ pratoDaFoto: true, medidasArquivo: { pratoDaFoto: true } });
+    // Editar só o texto mantém a marca (o servidor reaproveita a leitura do arquivo salvo).
+    const editado = await editarPainel("casa-a", {
+      tipo: "produto", id: produto!.id, valor: { ...valor, nome: "Prato da foto 2" }, modelo: { presente: true },
+    });
+    expect(editado.dados?.produtos.find(({ id }) => id === produto!.id)?.modelo?.pratoDaFoto).toBe(true);
+    const publico = await obterProduto("casa-a", "prato-da-foto");
+    expect(publico?.modelo).toBeDefined();
+    expect(publico?.modelo).not.toHaveProperty("pratoDaFoto");
+    expect(publico?.modelo).not.toHaveProperty("medidasArquivo");
+    await editarPainel("casa-a", { tipo: "excluir-produto", id: produto!.id });
   });
 });
 

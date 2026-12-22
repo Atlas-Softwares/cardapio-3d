@@ -189,6 +189,8 @@ function Editor(props: PropsEditorModelo3D) {
             </div>
           )}
 
+          {modelo?.pratoDaFoto && <AvisoPratoDaFoto {...props} classeBotao={botaoArquivo} />}
+
           {/* Ações do arquivo num bloco só: as linhas de 44 px de toque já dão o respiro,
               sem somar o espaçamento do cartão entre "USDZ" e "Remover modelo". */}
           {(modelo || props.valor?.glbUrl) && (
@@ -313,5 +315,28 @@ function Editor(props: PropsEditorModelo3D) {
         )}
       </Cartao>
     </div>
+  );
+}
+
+/**
+ * Aviso do modelo que veio do "Criar 3D com uma foto" (ESCOPO §4): é uma aproximação, não o
+ * prato real em 3D. Recomenda o escaneamento ou o arquivo do fornecedor para a escala exata.
+ * DECISÃO: o aviso fica só no painel; um selo no cardápio público depende de decisão do usuário.
+ */
+function AvisoPratoDaFoto({ restauranteSlug, nomeProduto, produtoSlug, classeBotao }: PropsEditorModelo3D & { classeBotao: string }) {
+  return (
+    <AvisoStatus tom="atencao" titulo="Este 3D é uma aproximação">
+      <div className="grid gap-3">
+        <p>
+          Foi criado a partir de uma foto: é o formato do prato com a sua foto por cima. O tamanho segue as medidas
+          que você informou, mas a comida não tem o volume nem os detalhes reais.
+        </p>
+        <p>
+          Para a escala e a aparência exatas, escaneie o prato com o celular ou peça o arquivo 3D a quem fez o modelo
+          (fornecedor) e use <strong className="font-semibold">Trocar</strong>.
+        </p>
+        <GuiaEscanear restauranteSlug={restauranteSlug} nomeProduto={nomeProduto} produtoSlug={produtoSlug} classeBotao={classeBotao} />
+      </div>
+    </AvisoStatus>
   );
 }
