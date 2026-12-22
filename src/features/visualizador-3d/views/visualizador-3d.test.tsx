@@ -218,6 +218,62 @@ describe("Visualizador3D", () => {
     expect(palco()).toHaveFocus();
   });
 
+  it("sem internet: diz que o 3D volta sozinho e refaz a carga quando a conexão volta", async () => {
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      const { container, elemento } = await montarVisualizador();
+      act(() => {
+        elemento.dispatchEvent(new Event("error"));
+      });
+      expect(screen.getByRole("alert")).toHaveTextContent("Você está sem internet");
+      expect(screen.getByRole("alert")).toHaveTextContent("O 3D carrega sozinho quando a conexão voltar.");
+      const tentar = screen.getByRole("button", { name: "Tentar de novo" });
+      tentar.focus();
+      online.mockReturnValue(true);
+      act(() => {
+        window.dispatchEvent(new Event("online"));
+      });
+      const novaTentativa = container.querySelector("model-viewer");
+      expect(novaTentativa).not.toBe(elemento);
+      await waitFor(() => expect(novaTentativa).toHaveAttribute("src", expect.stringMatching(/tentativa-3d=\d+$/)));
+      expect(screen.queryByRole("alert")).toBeNull();
+      // O foco estava no botão que sumiu: vai ao palco.
+      expect(palco()).toHaveFocus();
+    } finally {
+      online.mockRestore();
+    }
+  });
+
+  it("sem internet e o foco em outro lugar: refaz a carga sem mover o foco", async () => {
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      const { container, elemento } = await montarVisualizador();
+      act(() => {
+        elemento.dispatchEvent(new Event("error"));
+      });
+      (document.activeElement as HTMLElement | null)?.blur();
+      act(() => {
+        window.dispatchEvent(new Event("online"));
+      });
+      expect(container.querySelector("model-viewer")).not.toBeNull();
+      expect(palco()).not.toHaveFocus();
+    } finally {
+      online.mockRestore();
+    }
+  });
+
+  it("carga parada por 30 s: avisa que a internet está lenta e oferece tentar de novo", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { container } = await montarVisualizador();
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível carregar o 3D");
+    expect(screen.getByRole("alert")).toHaveTextContent("A internet está lenta e o 3D parou de carregar.");
+    expect(container.querySelector("model-viewer")).toBeNull();
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+  });
+
   it("'Girar em 3D' some ao tocar e o foco vai para o palco, não para o <body>", async () => {
     await montarVisualizador();
     expect(screen.queryByRole("button", { name: "Girar em 3D" })).toBeNull();

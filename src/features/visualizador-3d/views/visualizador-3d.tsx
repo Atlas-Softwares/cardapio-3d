@@ -20,6 +20,7 @@ import { useMenosMovimento } from "../view-models/use-menos-movimento";
 import { situacaoVerNaMesa } from "../models/como-funciona-ar";
 import { useDicaGesto } from "../view-models/use-dica-gesto";
 import { useAnteciparGlb } from "../view-models/use-antecipar-glb";
+import { useAoReconectar } from "../view-models/use-ao-reconectar";
 import { useVerNaMesa } from "../view-models/use-ver-na-mesa";
 import { useVisualizador3D } from "../view-models/use-visualizador-3d";
 import { AvisoVisualizador } from "./aviso-visualizador";
@@ -83,7 +84,7 @@ function Visualizador({
   // Fora do cardápio público (painel, /prova-ar) o contexto fica em português.
   const { t } = useIdioma();
   const arPermitido = podeOferecerAr(modelo);
-  const { elementoRef, tentativa, carga, percentual, ar, carregar, abrirAr } = useVisualizador3D(
+  const { elementoRef, tentativa, carga, percentual, ar, motivoFalha, carregar, abrirAr } = useVisualizador3D(
     modelo.glbUrl,
     arPermitido,
   );
@@ -110,6 +111,16 @@ function Visualizador({
     carregar();
     palcoRef.current?.focus();
   }
+
+  // "Tentar de novo": se a internet voltar sozinha, o foco só vai ao palco se estava nele.
+  const tentarRef = useRef<HTMLButtonElement>(null);
+  /** Refaz a carga quando a conexão volta, sem tirar o foco de onde o cliente está. */
+  function recarregarAoReconectar() {
+    const focoNoBotao = tentarRef.current !== null && document.activeElement === tentarRef.current;
+    carregar();
+    if (focoNoBotao) palcoRef.current?.focus();
+  }
+  useAoReconectar(carga === "erro" && motivoFalha === "sem-internet", recarregarAoReconectar);
   const dica = useDicaGesto(carga === "pronto");
   const anteciparGlb = useAnteciparGlb(barraFixa && carga === "capa" ? modelo.glbUrl : undefined);
   const temGlb = modelo.glbUrl.trim() !== "";
@@ -217,10 +228,16 @@ function Visualizador({
         <>
           <AvisoVisualizador
             tipo="erro"
-            titulo={t.visualizador.erroTitulo}
-            texto={t.visualizador.erroTexto}
+            titulo={motivoFalha === "sem-internet" ? t.visualizador.semInternetTitulo : t.visualizador.erroTitulo}
+            texto={
+              motivoFalha === "sem-internet"
+                ? t.visualizador.semInternetTexto
+                : motivoFalha === "lento"
+                  ? t.visualizador.erroLentoTexto
+                  : t.visualizador.erroTexto
+            }
           />
-          <button type="button" onClick={carregarComFoco} className={classeSecundario}>
+          <button ref={tentarRef} type="button" onClick={carregarComFoco} className={classeSecundario}>
             <RefreshCw aria-hidden="true" className="size-5" />
             {t.visualizador.tentarDeNovo}
           </button>
