@@ -255,7 +255,7 @@ describe("telas do painel", () => {
       modelo: { glbUrl: "/arquivos/modelo.glb", posterUrl: foto.url, dimensoes,
         validacaoEscala: "reprovada", arHabilitado: false, origem: "restaurante",
         // Medidas lidas pelo servidor: arquivo exportado em centímetros (100 vezes maior).
-        medidasArquivo: { larguraCm: 2000, profundidadeCm: 1800, alturaCm: 450 } },
+        medidasArquivo: { larguraCm: 2000, profundidadeCm: 1800, alturaCm: 450 }, pratoDaFoto: true },
     }] } }).mockResolvedValueOnce({ dados: base });
     const view = render(<PainelView base={base} EditorModelo3D={EditorTeste} />);
     fireEvent.click(screen.getByRole("button", { name: "Produtos" }));
@@ -287,6 +287,8 @@ describe("telas do painel", () => {
     // Divergência acima de 10%: a linha do produto explica a medida e sugere conferir a unidade.
     expect(screen.getByText(/^O arquivo 3D mede 2\.000 cm de largura e o cadastro diz 20 cm \(diferença de 9\.900%\)/))
       .toBeInTheDocument();
+    // Modelo criado a partir de uma foto: a linha diz que o 3D é aproximado.
+    expect(screen.getByText("3D aproximado, criado a partir de uma foto")).toBeInTheDocument();
     await esperarFoco(screen.getByRole("heading", { name: "Produtos", level: 2 }));
     expect(screen.getByText("1 precisa de atenção")).toBeInTheDocument();
     expect(screen.getByText("Pratos · R$ 12,90")).toBeInTheDocument();

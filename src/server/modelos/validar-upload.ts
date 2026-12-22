@@ -1,5 +1,6 @@
 import "server-only";
 import { conferirDimensoes, medirModelo } from "../../features/modelos-3d/models/escala";
+import { comOrigem } from "../../features/modelos-3d/models/leitura-arquivo";
 import { LIMITE_GLB_BYTES, validarArquivo } from "../../features/modelos-3d/models/arquivo";
 import type { DimensoesFisicas } from "../../shared/types/modelo-3d";
 
@@ -7,9 +8,10 @@ import type { DimensoesFisicas } from "../../shared/types/modelo-3d";
 const LIMITE_USDZ_BYTES = LIMITE_GLB_BYTES;
 const LIMITE_USDZ_ENTRADAS = 1024;
 
-/** Mede o GLB publicado, usando a validação Node do preparo de arquivos. */
+/** Mede o GLB publicado (e lê se veio do "Criar 3D com uma foto"), usando a validação Node do preparo. */
 export async function validarUploadGlb(bytes: Uint8Array, medidasProduto: DimensoesFisicas) {
-  const medidasArquivo = medirModelo(await validarArquivo(bytes));
+  const doc = await validarArquivo(bytes);
+  const medidasArquivo = comOrigem(medirModelo(doc), doc);
   const { status } = conferirDimensoes(medidasArquivo, medidasProduto);
   return { medidasArquivo, validacaoEscala: status };
 }

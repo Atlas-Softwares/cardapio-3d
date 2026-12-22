@@ -12,6 +12,15 @@ export type DimensoesFisicas = {
 };
 
 /**
+ * O que se lê de um GLB: as medidas e, se for o caso, que ele veio do "Criar 3D com uma foto"
+ * do painel (uma aproximação). Guardado no banco junto às medidas do arquivo (`medidas_arquivo`).
+ */
+export type LeituraArquivo = DimensoesFisicas & {
+  /** Presente (true) só quando o GLB foi gerado a partir de uma foto. */
+  pratoDaFoto?: true;
+};
+
+/**
  * Situação da conferência de escala do arquivo publicado:
  * - "pendente": ainda não medido;
  * - "validada-arquivo": o GLB (e o USDZ, se houver) medem o cadastrado, dentro da tolerância;
@@ -42,5 +51,7 @@ export type Modelo3D = {
   /** Crédito e licença (obrigatório para modelos de terceiros/demonstrativos). */
   credito?: string;
   /** Medidas do GLB salvo, lidas pelo servidor no envio. Só no painel (o cardápio não usa). */
-  medidasArquivo?: DimensoesFisicas;
+  medidasArquivo?: LeituraArquivo;
+  /** O modelo veio do "Criar 3D com uma foto" (uma aproximação). Só no painel (o cardápio não usa). */
+  pratoDaFoto?: boolean;
 };

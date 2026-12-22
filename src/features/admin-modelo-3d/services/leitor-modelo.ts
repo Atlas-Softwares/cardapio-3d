@@ -1,6 +1,7 @@
 import { WebIO, type Document, type JSONDocument } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { medirModelo } from "@/features/modelos-3d/models/escala";
+import { comOrigem } from "@/features/modelos-3d/models/leitura-arquivo";
 
 /** Limite de publicação do GLB e, por decisão, também do USDZ. */
 const LIMITE_BYTES = 15_000_000;
@@ -73,7 +74,7 @@ export async function lerGlb(arquivo: File) {
       throw new Error(`O GLB contém uma textura inválida ou acima de ${LIMITE_TEXTURA_PX} px.`);
     }
   }
-  return medirModelo(documento);
+  return comOrigem(medirModelo(documento), documento);
 }
 
 /** Confere a extensão, o limite e a assinatura ZIP esperada do USDZ. */
