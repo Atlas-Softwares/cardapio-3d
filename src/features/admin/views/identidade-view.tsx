@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { useDeferredValue, useMemo, useState, type CSSProperties, type FormEvent } from "react";
 import { validarLinkAvaliacao } from "@/features/cardapio/models/avaliacao";
 import { normalizarCor, TEMA_PADRAO, variaveisDoTema, type TemaRestaurante } from "@/features/cardapio/models/restaurante";
+import { HorarioCampos } from "@/features/horario/views/horario-campos";
 import { IDIOMAS_EXTRAS, IDIOMAS_LIGADOS, NOMES_IDIOMA_PAINEL, type IdiomaExtra } from "@/features/idiomas/models/idiomas";
 import { contrasteDoTema } from "../view-models/apresentacao";
 import { usePainel } from "../view-models/painel-store";
@@ -116,6 +117,7 @@ export function IdentidadeView() {
             tradução aparece em português. Para o cardápio abrir já num idioma, use o link com ?lang=en ou ?lang=es.
           </p>
         </fieldset>}
+        <HorarioCampos valor={rascunho.horarios} onChange={(horarios) => setRascunho({ ...rascunho, horarios })} />
         <button className={classesPainel.botao} disabled={salvando}>Salvar aparência</button>
         <p id="identidade-erro" role="alert" className={resultado?.erro ? classesPainel.erro : "sr-only"}>{resultado?.erro}</p>
         <p role="status" className={resultado && !resultado.erro ? classesPainel.mensagem : "sr-only"}>

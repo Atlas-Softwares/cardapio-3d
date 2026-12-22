@@ -14,6 +14,7 @@ function paraRestaurante(r: typeof restaurantes.$inferSelect): Restaurante {
   return {
     slug: r.slug, nome: r.nome, descricao: r.descricao ?? undefined, logo: r.logoUrl,
     tema: r.tema, avaliacaoGoogleUrl: r.avaliacaoGoogleUrl ?? undefined, idiomas: r.idiomas,
+    horarios: r.horarios ?? undefined,
   };
 }
 
