@@ -4,6 +4,7 @@ import { boolean, check, date, doublePrecision, foreignKey, index, integer, json
 import { ALERGENOS, DIETAS } from "../../features/cardapio/models/alimentacao";
 import type { TemaRestaurante } from "../../features/cardapio/models/restaurante";
 import { TIPOS_EVENTO } from "../../features/estatisticas/models/evento";
+import type { HorarioSemana } from "../../features/horario/models/horario";
 import type { IdiomaExtra, Traducoes } from "../../features/idiomas/models/idiomas";
 import type { DimensoesFisicas, OrigemModelo, ValidacaoEscala } from "../../shared/types/modelo-3d";
 
@@ -36,9 +37,12 @@ export const restaurantes = pgTable("restaurantes", {
   chamadosHabilitados: boolean("chamados_habilitados").default(false).notNull(),
   /** Idiomas extras ligados no cardápio público (inglês e espanhol); o português vale sempre. */
   idiomas: text().array().$type<IdiomaExtra[]>().default(sql`'{}'`).notNull(),
+  /** Horário de funcionamento (7 dias, domingo primeiro, horário de Brasília); null = não informado. */
+  horarios: jsonb().$type<HorarioSemana>(),
 }, (t) => [
   check("restaurantes_quantidade_mesas_valida", sql`${t.quantidadeMesas} between 1 and 999`),
   check("restaurantes_idiomas_validos", sql`${t.idiomas} <@ array['en', 'es']::text[]`),
+  check("restaurantes_horarios_semana", sql`${t.horarios} is null or (jsonb_typeof(${t.horarios}) = 'array' and jsonb_array_length(${t.horarios}) = 7)`),
 ]);
 
 /** Solicitações anônimas de atendimento. */

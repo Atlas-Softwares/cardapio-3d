@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { abertoParaChamados } from "../../features/horario/models/horario";
 import { ehMotivo, INTERVALO_CHAMADO_MS, lerMesa, type ConfiguracaoMesas, type ResultadoChamado } from "../../features/mesa-garcom/models/chamados";
 import { reservarChamado } from "../auth/limite-chamados";
 import { exigirAdminDe } from "../auth/sessao";
@@ -19,13 +20,14 @@ function ehSlugPublico(slug: unknown): slug is string {
  * Confere se a mesa pertence a um cardápio público que aceita chamados e se o link veio do
  * cartão impresso (token da mesa).
  * DECISÃO: links antigos, só com ?mesa=N, deixam de chamar; é preciso imprimir os QRs de novo.
+ * Fora do horário de funcionamento (quando cadastrado) a mesa não aceita chamados.
  */
 export async function mesaAceitaChamados(slug: unknown, entrada: unknown, token: unknown): Promise<boolean> {
   const mesa = lerMesa(entrada);
   if (!ehSlugPublico(slug) || mesa === null || !conferirTokenMesa(slug, mesa, token)) return false;
-  const [restaurante] = await (await obterBanco()).select({ quantidade: restaurantes.quantidadeMesas })
+  const [restaurante] = await (await obterBanco()).select({ quantidade: restaurantes.quantidadeMesas, horarios: restaurantes.horarios })
     .from(restaurantes).where(and(eq(restaurantes.slug, slug), eq(restaurantes.publicado, true), eq(restaurantes.chamadosHabilitados, true)));
-  return Boolean(restaurante && mesa <= restaurante.quantidade);
+  return Boolean(restaurante && mesa <= restaurante.quantidade && abertoParaChamados(restaurante.horarios, new Date()));
 }
 
 /**
@@ -39,9 +41,10 @@ export async function registrarChamado(
   const mesa = lerMesa(entrada);
   if (!ehSlugPublico(slug) || mesa === null || !ehMotivo(motivo) || !conferirTokenMesa(slug, mesa, token)) return { tipo: "indisponivel" };
   const banco = await obterBanco();
-  const [alvo] = await banco.select({ id: restaurantes.id }).from(restaurantes)
+  const [alvo] = await banco.select({ id: restaurantes.id, horarios: restaurantes.horarios }).from(restaurantes)
     .where(and(eq(restaurantes.slug, slug), eq(restaurantes.publicado, true), eq(restaurantes.chamadosHabilitados, true)));
-  if (!alvo) return { tipo: "indisponivel" };
+  // Fora do horário de funcionamento o garçom fica desligado (sem gastar os limites).
+  if (!alvo || !abertoParaChamados(alvo.horarios, new Date())) return { tipo: "indisponivel" };
   // DECISÃO: o limite conta toda tentativa com token válido, inclusive as que a mesa recusa
   // por intervalo; acima dele o cliente vê a mesma espera do intervalo ("Aguarde").
   const reserva = await reservarChamado(alvo.id, mesa, cabecalhos);

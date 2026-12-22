@@ -20,5 +20,5 @@ export default async function CardapioPage({ params }: CardapioPageProps) {
   ]);
   if (!restaurante) notFound();
 
-  return <CardapioView nomeRestaurante={restaurante.nome} secoes={montarCardapio(slug, categorias, produtos)} />;
+  return <CardapioView nomeRestaurante={restaurante.nome} horarios={restaurante.horarios} secoes={montarCardapio(slug, categorias, produtos)} />;
 }

@@ -19,6 +19,7 @@ import { armazenamento, interpretarChave, type ExtensaoArquivo } from "../armaze
 import { exigirAdminDe } from "../auth/sessao";
 import { obterBanco } from "../db/cliente";
 import { categorias, modelos3d, produtos, restaurantes } from "../db/schema";
+import { validarHorarios } from "../../features/horario/models/horario";
 import { validarIdiomasHabilitados, validarTraducoes, type IdiomaExtra } from "../../features/idiomas/models/idiomas";
 import { otimizarGlb } from "../modelos/otimizar-glb";
 import { validarUploadGlb, validarUploadUsdz } from "../modelos/validar-upload";
@@ -50,6 +51,8 @@ type IdentidadeEditavel = {
   publicado: boolean;
   /** Idiomas extras do cardápio; ausente mantém os atuais. */
   idiomas?: IdiomaExtra[];
+  /** Horário de funcionamento; ausente mantém o atual, null apaga. */
+  horarios?: unknown;
 };
 
 /** Invalida as leituras públicas do restaurante após uma mutação. */
@@ -280,6 +283,8 @@ export async function salvarIdentidade(slug: string, entrada: IdentidadeEditavel
     fundo: normalizarCor(entrada.tema.fundo, TEMA_PADRAO.fundo),
     texto: normalizarCor(entrada.tema.texto, TEMA_PADRAO.texto),
   };
+  // Valida antes de gravar o logo: um horário inválido não deixa arquivo órfão.
+  const horarios = entrada.horarios === undefined ? undefined : validarHorarios(entrada.horarios);
   const descarte = novoDescarte();
   await gravarComDescarte(descarte, async () => {
     const logoUrl = logo ? armazenamento.url(await salvarNovo(descarte, restauranteId, restauranteId, "webp", await prepararImagem(logo)))
@@ -291,6 +296,7 @@ export async function salvarIdentidade(slug: string, entrada: IdentidadeEditavel
       await tx.update(restaurantes).set({
         nome, logoUrl, tema, avaliacaoGoogleUrl, publicado: entrada.publicado,
         idiomas: entrada.idiomas === undefined ? undefined : validarIdiomasHabilitados(entrada.idiomas),
+        horarios,
       }).where(eq(restaurantes.id, restauranteId));
     });
   });
