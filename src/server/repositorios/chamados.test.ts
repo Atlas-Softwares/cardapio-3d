@@ -4,6 +4,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { TEMA_PADRAO } from "../../features/cardapio/models/restaurante";
+import { momentoNoBrasil, type HorarioSemana } from "../../features/horario/models/horario";
 import { fecharBanco, obterBanco } from "../db/cliente";
 import { gerarTokenMesa } from "../auth/token-mesa";
 import { chamadosMesa, restaurantes, tentativasLogin } from "../db/schema";
@@ -61,6 +62,48 @@ beforeEach(async () => {
 });
 
 afterAll(fecharBanco);
+
+/** Hora "HH:MM" a `delta` minutos de agora (horário de Brasília), dando a volta no dia. */
+function horaDaqui(delta: number) {
+  const minutos = (momentoNoBrasil(new Date()).minutos + delta + 1440) % 1440;
+  return `${String(Math.floor(minutos / 60)).padStart(2, "0")}:${String(minutos % 60).padStart(2, "0")}`;
+}
+
+/** A semana toda com o mesmo turno. */
+function semana(abre: string, fecha: string): HorarioSemana {
+  return Array(7).fill({ abre, fecha });
+}
+
+describe("horário de funcionamento", () => {
+  /** Grava o horário da casa B. */
+  async function definir(horarios: HorarioSemana | null) {
+    await (await obterBanco()).update(restaurantes).set({ horarios }).where(eq(restaurantes.id, casaB));
+  }
+
+  it("fora do horário o garçom fica desligado, sem gastar limite; dentro dele chama", async () => {
+    try {
+      await definir(semana(horaDaqui(120), horaDaqui(180)));
+      await expect(mesaAceitaChamados("mesa-b", 1, t("mesa-b", 1))).resolves.toBe(false);
+      await expect(registrarChamado("mesa-b", 1, "garcom", t("mesa-b", 1), semIp)).resolves.toEqual({ tipo: "indisponivel" });
+      expect(await (await obterBanco()).select().from(tentativasLogin)).toEqual([]);
+
+      await definir(semana(horaDaqui(-60), horaDaqui(60)));
+      await expect(mesaAceitaChamados("mesa-b", 1, t("mesa-b", 1))).resolves.toBe(true);
+      await expect(registrarChamado("mesa-b", 1, "garcom", t("mesa-b", 1), semIp)).resolves.toEqual({ tipo: "enviado" });
+    } finally {
+      await definir(null);
+    }
+  });
+
+  it("sem horário cadastrado (ou todos os dias fechados) o garçom segue como antes", async () => {
+    try {
+      await definir(Array(7).fill(null));
+      await expect(mesaAceitaChamados("mesa-b", 2, t("mesa-b", 2))).resolves.toBe(true);
+    } finally {
+      await definir(null);
+    }
+  });
+});
 
 describe("mesaAceitaChamados", () => {
   it("aceita só mesa válida de restaurante publicado e com chamados ligados", async () => {
