@@ -140,6 +140,8 @@ Em **Estatísticas**, escolha **Últimos 7 dias** ou **Últimos 30 dias**. Para 
 
 Os dados são anônimos e contados por dia, no horário de Brasília. **Baixar planilha (CSV)** gera um arquivo que abre no Excel.
 
+Para quem perguntar sobre a câmera, as estatísticas ou os cookies: o link **Privacidade e uso de dados**, no rodapé do cardápio, abre a página `/privacidade`, que explica em linguagem simples como esses dados são usados (LGPD).
+
 ## 12. Quando algo não sai como esperado
 
 - **"Ver na minha mesa" não aparece no prato**: confira se o prato tem modelo, se **Mostrar “Ver na minha mesa” no cardápio** está ligado e se o tamanho foi conferido. Em aparelhos sem AR, o botão não aparece de propósito.
