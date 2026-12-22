@@ -69,6 +69,8 @@ Se o produto é novo, salve-o antes, mesmo sem modelo, para o QR Code abrir o pr
 
 Use **Criar o 3D com uma foto do prato** quando não der para escanear. O resultado é um prato simples, no tamanho real, com a sua foto por cima. Funciona melhor com pratos redondos e baixos.
 
+É uma **aproximação**: a comida não ganha o volume nem os detalhes reais. O painel mostra isso no prato ("3D aproximado") e recomenda trocar depois por um escaneamento (seção A) ou pelo arquivo 3D do fornecedor, para a escala e a aparência exatas.
+
 1. Coloque o prato montado sobre a mesa, com luz clara e sem flash, e fotografe **bem de cima**, com o prato inteiro na foto.
 2. Toque em **Tirar ou escolher a foto**.
 3. Arraste na foto até o círculo ficar na borda do prato.
