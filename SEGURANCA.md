@@ -191,6 +191,9 @@ Implantado em `feat/mesa-garcom`, protegido em `fix/chamados-abuso` e com rotaç
   - Como a versão vem do banco, só o **formato** do token é conferido antes de ler o restaurante; a assinatura é conferida depois. A consulta pública da mesa (`consultarMesa`) responde o mesmo `false` para restaurante inexistente, oculto, sem chamados ou token errado, sem revelar o motivo. Um token errado continua sem gastar o limite do restaurante.
   - Na produção real, sem o segredo, os chamados ficam desligados e `/painel/qr-mesas` avisa. Em dev e na demonstração local, vale um segredo de desenvolvimento, com aviso no console.
   - **Limites com janela de 1 minuto:** 30 chamados por restaurante e 6 por IP, este com HMAC de sal diário. Cada mesa ainda espera 1 minuto entre chamados. Token inválido não gasta o limite do restaurante.
+  - ✅ **Teto por mesa** (`fix/seguranca-onda-7` 9364577): 3 tentativas por minuto por mesa, conferidas antes do contador do restaurante. Antes, uma pessoa com o QR de **uma** mesa, trocando de IP, gastava sozinha as 30 do restaurante e travava os chamados do salão inteiro.
+  - ✅ **IPv6 por rede /64** (mesmo commit): os limites públicos (chamados, eventos e `/api/saude`) contam IPv6 pela /64. Uma casa ou um celular recebe uma /64 inteira, e trocar o fim do endereço furava o limite por IP. O IPv4 continua pelo endereço inteiro.
+  - ✅ As Server Actions públicas de chamado recusam `slug` que não seja texto no formato dos endereços (até 80 caracteres), antes de chegar ao banco.
 - **Riscos que sobram:**
   - **O token é fixo por mesa e versão.** Quem fotografou o QR (ou guardou o link) consegue chamar daquela mesa de fora do restaurante até a próxima rotação. O intervalo de 1 minuto por mesa e os limites seguram o volume, mas a equipe pode receber chamados falsos.
   - ✅ **Rotação por restaurante:** em `/painel/qr-mesas`, **Gerar novos QRs** (com confirmação em tom de perigo) soma 1 à versão do restaurante da sessão. Os cartões impressos dele param de chamar; os dos outros restaurantes seguem valendo. Depois é preciso reimprimir os cartões daquele restaurante.
@@ -198,11 +201,13 @@ Implantado em `feat/mesa-garcom`, protegido em `fix/chamados-abuso` e com rotaç
   - Não há rotação **por mesa**: um cartão perdido obriga a trocar os de todas as mesas do restaurante.
   - Qualquer admin do restaurante pode gerar novos QRs. Um admin mal-intencionado, ou um clique por engano, desliga o garçom de todas as mesas até a reimpressão. A confirmação avisa disso, mas a ação não fica registrada.
   - **Contadores no `tentativas_login`,** a mesma tabela do limite de login. Um volume grande de chamados ou eventos aumenta essa tabela; os vencidos são apagados em lotes de 128 a cada reserva.
-  - Sem `LOGIN_IP_HEADER`, vale só o limite do restaurante (30 por minuto): um abusador com um token válido pode ocupar a cota do restaurante inteiro.
+  - Sem `LOGIN_IP_HEADER`, valem só os limites da mesa e do restaurante. Com o teto por mesa, para ocupar a cota do restaurante é preciso ter os QRs de pelo menos 10 mesas.
+  - Quem tem uma faixa maior que uma /64 (ex.: um provedor de nuvem) ainda troca de origem à vontade; o teto por mesa é o que segura esse caso.
   - Com um token válido, a consulta pública revela se os chamados da mesa estão ligados. Isso é aceitável, porque o token já prova que a pessoa viu o cartão.
 - **Como testar:**
   1. Abra `/<restaurante>?mesa=3` sem `t`, ou com o `t` de outra mesa: aparece "Mesa 3", mas não o botão.
-  2. Com o link do cartão, chame o garçom 7 vezes em mesas diferentes no mesmo minuto, a partir do mesmo IP (com `LOGIN_IP_HEADER`): a 7ª vira "Aguarde".
+  2. Com o link do cartão, chame o garçom 7 vezes em mesas diferentes no mesmo minuto, a partir do mesmo IP (com `LOGIN_IP_HEADER`): a 7ª vira "Aguarde". Com IPv6, repita trocando só o fim do endereço (mesma /64): o resultado é o mesmo.
+  4. Com o link de uma mesa só, tente 4 chamados no mesmo minuto de IPs diferentes: o 4º vira "Aguarde", e as outras mesas continuam chamando.
   3. Em `/painel/qr-mesas`, use **Gerar novos QRs**. O link antigo da mesa 3 passa a mostrar "Mesa 3" sem o botão, e o link novo chama. O cartão de outro restaurante continua chamando.
 - **Back-end deve:**
   - Configurar `CARDAPIO_SEGREDO_QR` (32+ caracteres aleatórios) e `LOGIN_IP_HEADER` em produção.
@@ -241,6 +246,20 @@ Implantado em `feat/saude` (Claude Code #2) e limitado em `fix/saude-limite` (Cl
   - Configurar `LOGIN_IP_HEADER` em produção.
   - Se a versão e as migrations não puderem ser públicas: exigir um token (ex.: `CARDAPIO_TOKEN_SAUDE` no cabeçalho), ou responder só `{ ok }` sem token e o relatório completo com ele.
   - Opcional: trocar o `head` por uma verificação mais barata, ou guardar o resultado do Blob por alguns minutos.
+
+## 16. 🟡 Prévia de compartilhamento (`opengraph-image`) gerada sob demanda
+
+Implantada em `feat/compartilhar-prato`, revisada em `fix/seguranca-onda-7`. Arquivos: `src/app/[restaurante]/opengraph-image.tsx`, `src/app/[restaurante]/[produto]/opengraph-image.tsx` e `src/features/compartilhar/services/imagem-previa.ts`.
+
+- **Como está (sem achado no front):**
+  - Só restaurante e prato **publicados** geram prévia; o resto é 404.
+  - A foto vem do armazenamento pela chave, nunca pela URL do provedor, e só se o arquivo estiver publicado. URL externa, `//host`, subida de pasta e extensão que não é imagem são recusadas.
+  - `sharp` com `limitInputPixels` de 16 MP, para uma imagem enorme não estourar a memória.
+- **Risco que sobra:** cada pedido de prévia que não está em cache decodifica a foto e desenha a imagem PNG no servidor. Um script pedindo as prévias de muitos pratos, sem parar, gasta CPU e invocações da Vercel. As fotos também consomem leituras do Blob privado.
+- **Como testar:** `curl -sI <site>/<restaurante>/<prato>/opengraph-image` e veja o `Cache-Control` e o `x-vercel-cache` em dois pedidos seguidos. O segundo deve vir do cache (`HIT`).
+- **Back-end/infra deve:**
+  - Confirmar que a Vercel guarda essas respostas no CDN (`HIT` no segundo pedido). Se não guardar, definir um `Cache-Control` público de algumas horas nas rotas de prévia.
+  - Opcional: uma regra de limite por IP no firewall da Vercel para `*/opengraph-image`.
 
 ## Itens do front (para a onda de segurança)
 
