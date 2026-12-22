@@ -21,7 +21,7 @@ Cardápio digital white-label com realidade aumentada. Outros documentos:
 - `qrcode`: QR de avaliação no Google e QR das mesas, os dois em SVG gerado no servidor.
 - `next/og` (`ImageResponse`): imagens de prévia do cardápio e do prato ao compartilhar o link.
 - `@vercel/blob`: armazenamento de arquivos em produção, com envio direto do navegador.
-- Vitest + Testing Library (jsdom; `node` com PGlite nas rotas e repositórios): 108 arquivos e 748 testes na `develop` `0efce8f` (cobertura 95,18 / 92,28 / 95,17 / 96,75). Os pisos de cobertura ficam no `vitest.config` (instruções 93, ramos 89, funções 94 e linhas 95), e `npm run test:coverage` falha abaixo deles.
+- Vitest + Testing Library (jsdom; `node` com PGlite nas rotas e repositórios): 122 arquivos e 835 testes com a onda 9 (`docs/mapa-onda-9`, 22/12; a última cobertura medida foi 95,18 / 92,28 / 95,17 / 96,75, na `0efce8f`). Os pisos de cobertura ficam no `vitest.config` (instruções 93, ramos 89, funções 94 e linhas 95), e `npm run test:coverage` falha abaixo deles.
 
 ## Rotas
 
