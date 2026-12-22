@@ -41,4 +41,6 @@ export type Modelo3D = {
   origem: OrigemModelo;
   /** Crédito e licença (obrigatório para modelos de terceiros/demonstrativos). */
   credito?: string;
+  /** Medidas do GLB salvo, lidas pelo servidor no envio. Só no painel (o cardápio não usa). */
+  medidasArquivo?: DimensoesFisicas;
 };

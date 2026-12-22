@@ -54,6 +54,23 @@ export function conferirDimensoes(
   return { status, eixos: resultados };
 }
 
+// DECISÃO: acima de 10% de diferença em alguma medida, o painel destaca o aviso na lista de
+// produtos (ESCOPO §3): costuma ser unidade errada na exportação ou medida digitada errada.
+export const LIMITE_AVISO_DIVERGENCIA = 0.1;
+
+/** Medida com a maior diferença entre o arquivo e o cadastro, se passar do limite do aviso. */
+export function maiorDivergencia(
+  medidas: DimensoesFisicas,
+  cadastro: DimensoesFisicas,
+  limite = LIMITE_AVISO_DIVERGENCIA,
+) {
+  if (!dimensoesValidas(cadastro)) return null;
+  const pior = conferirDimensoes(medidas, cadastro).eixos
+    .reduce((a, b) => (b.erroRelativo > a.erroRelativo || Number.isNaN(b.erroRelativo) ? b : a));
+  // Exatamente no limite (ex.: 30,8 cm para 28 cm) não avisa, apesar do arredondamento.
+  return Number.isNaN(pior.erroRelativo) || pior.erroRelativo > limite + 1e-9 ? pior : null;
+}
+
 /** Obtém um fator uniforme pelo eixo de maior dimensão cadastrada. */
 export function calcularEscalaUniforme(medidas: DimensoesFisicas, cadastro: DimensoesFisicas): number {
   if (!dimensoesValidas(medidas) || !dimensoesValidas(cadastro)) {

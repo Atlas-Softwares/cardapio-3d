@@ -253,7 +253,9 @@ describe("telas do painel", () => {
       id: "salada-id", slug: "salada", restauranteSlug: "demo", categoriaSlug: "pratos",
       nome: "Salada", descricao: "Salada da casa", precoCentavos: 1290, foto, dimensoes,
       modelo: { glbUrl: "/arquivos/modelo.glb", posterUrl: foto.url, dimensoes,
-        validacaoEscala: "reprovada", arHabilitado: false, origem: "restaurante" },
+        validacaoEscala: "reprovada", arHabilitado: false, origem: "restaurante",
+        // Medidas lidas pelo servidor: arquivo exportado em centímetros (100 vezes maior).
+        medidasArquivo: { larguraCm: 2000, profundidadeCm: 1800, alturaCm: 450 } },
     }] } }).mockResolvedValueOnce({ dados: base });
     const view = render(<PainelView base={base} EditorModelo3D={EditorTeste} />);
     fireEvent.click(screen.getByRole("button", { name: "Produtos" }));
@@ -282,6 +284,9 @@ describe("telas do painel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Anexar modelo" }));
     fireEvent.click(screen.getByRole("button", { name: "Salvar produto" }));
     expect(await screen.findByText("Revise a escala")).toHaveClass("bg-status-atencao-fundo", "text-status-atencao-texto");
+    // Divergência acima de 10%: a linha do produto explica a medida e sugere conferir a unidade.
+    expect(screen.getByText(/^O arquivo 3D mede 2\.000 cm de largura e o cadastro diz 20 cm \(diferença de 9\.900%\)/))
+      .toBeInTheDocument();
     await esperarFoco(screen.getByRole("heading", { name: "Produtos", level: 2 }));
     expect(screen.getByText("1 precisa de atenção")).toBeInTheDocument();
     expect(screen.getByText("Pratos · R$ 12,90")).toBeInTheDocument();

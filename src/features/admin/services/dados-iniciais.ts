@@ -32,6 +32,7 @@ export async function obterDadosPainel(restauranteSlug: string): Promise<DadosPa
           usdzUrl: modelo.usdzChave ? urlModelo(modelo.usdzChave, restauranteSlug, "usdz") : undefined,
           posterUrl: modelo.posterUrl, validacaoEscala: modelo.validacaoEscala,
           arHabilitado: modelo.arHabilitado, origem: modelo.origem, credito: modelo.credito ?? undefined,
+          medidasArquivo: modelo.medidasArquivo,
         } : undefined,
       };
     }),
