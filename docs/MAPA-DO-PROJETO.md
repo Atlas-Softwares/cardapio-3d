@@ -7,6 +7,7 @@ Cardápio digital white-label com realidade aumentada. Outros documentos:
 - Escopo: [`ESCOPO.md`](./ESCOPO.md).
 - Registro de testes: [`VALIDACAO.md`](./VALIDACAO.md).
 - Preparo dos arquivos 3D: [`MODELOS.md`](./MODELOS.md).
+- Guia para o restaurante (painel, 3D, teste no celular, mesas e estatísticas): [`GUIA-DO-RESTAURANTE.md`](./GUIA-DO-RESTAURANTE.md).
 - Design (Figma, tokens, telas): [`DESIGN.md`](./DESIGN.md).
 
 ## Stack
