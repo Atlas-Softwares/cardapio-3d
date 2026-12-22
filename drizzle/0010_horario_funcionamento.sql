@@ -1,0 +1,2 @@
+ALTER TABLE "restaurantes" ADD COLUMN "horarios" jsonb;--> statement-breakpoint
+ALTER TABLE "restaurantes" ADD CONSTRAINT "restaurantes_horarios_semana" CHECK ("restaurantes"."horarios" is null or (jsonb_typeof("restaurantes"."horarios") = 'array' and jsonb_array_length("restaurantes"."horarios") = 7));
