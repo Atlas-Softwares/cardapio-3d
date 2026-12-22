@@ -3,7 +3,7 @@ import { Document, NodeIO } from "@gltf-transform/core";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { lerModelo, validarArquivo } from "../../features/modelos-3d/models/arquivo";
-import { medirModelo } from "../../features/modelos-3d/models/escala";
+import { estaApoiadoNaMesa, limitesModelo, medirModelo } from "../../features/modelos-3d/models/escala";
 import { gerarPratoTeste } from "../../features/modelos-3d/models/prato-teste";
 import { otimizarGlb } from "./otimizar-glb";
 
@@ -73,6 +73,31 @@ describe("otimizarGlb", () => {
     const resultado = await otimizarGlb(original);
     expect(resultado.bytes.length).toBeLessThanOrEqual(original.length);
     expect(resultado.texturasReduzidas).toBe(0);
+    expect(resultado.baseAjustada).toBe(false);
+  });
+
+  it("leva para a mesa o prato que flutua ou atravessa a mesa, sem mudar as medidas", async () => {
+    for (const deslocamento of [[0.1, 0.3, -0.05], [0, -0.012, 0]] as const) {
+      const doc = await gerarPratoTeste();
+      const cena = doc.getRoot().listScenes()[0];
+      const raiz = doc.createNode("deslocado").setTranslation([...deslocamento]);
+      for (const filho of cena.listChildren()) {
+        cena.removeChild(filho);
+        raiz.addChild(filho);
+      }
+      cena.addChild(raiz);
+      expect(estaApoiadoNaMesa(doc)).toBe(false);
+
+      const resultado = await otimizarGlb(await io.writeBinary(doc));
+      expect(resultado.baseAjustada).toBe(true);
+      const publicado = await lerModelo(resultado.bytes);
+      expect(estaApoiadoNaMesa(publicado)).toBe(true);
+      expect(limitesModelo(publicado).min[1]).toBeCloseTo(0, 6);
+      const medidas = medirModelo(publicado);
+      expect(medidas.larguraCm).toBeCloseTo(28);
+      expect(medidas.profundidadeCm).toBeCloseTo(28);
+      expect(medidas.alturaCm).toBeCloseTo(2.5);
+    }
   });
 
   it("recusa textura acima de 4096 px, arquivo acima de 15 MB e GLB sem assinatura", async () => {

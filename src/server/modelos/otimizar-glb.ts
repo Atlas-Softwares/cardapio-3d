@@ -2,6 +2,7 @@ import "server-only";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { dedup, prune } from "@gltf-transform/functions";
+import { apoiarNaMesa, estaApoiadoNaMesa } from "../../features/modelos-3d/models/escala";
 import {
   LIMITE_GLB_BYTES, LIMITE_TEXTURA_ENVIO_PX, LIMITE_TEXTURA_PX, lerModelo, otimizarTexturas, validarArquivo,
 } from "../../features/modelos-3d/models/arquivo";
@@ -16,14 +17,18 @@ export type GlbOtimizado = {
   bytesDepois: number;
   /** Quantas texturas foram reduzidas para caber em 2048 px. */
   texturasReduzidas: number;
+  /** Se a base foi levada para a mesa (Y = 0) e centralizada, por estar fora dela no arquivo enviado. */
+  baseAjustada: boolean;
 };
 
 /**
  * Otimiza no servidor o GLB enviado pelo painel, antes de medir e publicar:
  * - dedup: junta acessores, malhas, materiais e texturas repetidos;
  * - prune: tira o que nenhuma cena usa e troca textura de uma cor só pelo fator de cor equivalente;
- * - texturas acima de 2048 px são reduzidas (mantendo a proporção e o formato original).
- * A geometria não muda, então as medidas do prato (e a escala no AR) continuam as mesmas.
+ * - texturas acima de 2048 px são reduzidas (mantendo a proporção e o formato original);
+ * - base fora da mesa (flutuando ou abaixo de Y = 0) ou fora do centro é levada para Y = 0 e
+ *   centralizada em X e Z (ESCOPO §3 e §6: nem flutuar nem atravessar a mesa). Só translada.
+ * A geometria não muda de tamanho, então as medidas do prato (e a escala no AR) continuam as mesmas.
  * DECISÃO: sem Draco nem meshopt. O model-viewer só decodifica esses formatos com scripts
  * baixados de CDN (gstatic/unpkg), que a CSP do site bloqueia (script-src 'self'), e o Quick
  * Look do iPhone não lê nenhum dos dois; publicar comprimido quebraria o 3D no cardápio.
@@ -45,12 +50,14 @@ export async function otimizarGlb(bytes: Uint8Array): Promise<GlbOtimizado> {
   const grandes = texturas.filter((textura) => textura.getSize()!.some((eixo) => eixo > LIMITE_TEXTURA_PX)).length;
 
   await doc.transform(dedup(), prune());
+  const baseAjustada = !estaApoiadoNaMesa(doc);
+  if (baseAjustada) apoiarNaMesa(doc);
   await otimizarTexturas(doc, LIMITE_TEXTURA_PX, false);
   const otimizado = await new NodeIO().registerExtensions(ALL_EXTENSIONS).writeBinary(doc);
 
-  const original = grandes === 0 && otimizado.length >= bytes.length
+  const original = !baseAjustada && grandes === 0 && otimizado.length >= bytes.length
     ? await validarArquivo(bytes).then(() => true, () => false)
     : false;
   const publicado = original ? bytes : otimizado;
-  return { bytes: publicado, bytesAntes: bytes.length, bytesDepois: publicado.length, texturasReduzidas: grandes };
+  return { bytes: publicado, bytesAntes: bytes.length, bytesDepois: publicado.length, texturasReduzidas: grandes, baseAjustada };
 }

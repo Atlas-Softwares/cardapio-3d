@@ -112,6 +112,15 @@ export function escalarModelo(doc: Document, fator: number): Document {
   return transformarCena(doc, (raiz) => raiz.setScale([fator, fator, fator]));
 }
 
+// DECISÃO: meio milímetro de folga para considerar a base já apoiada (invisível na mesa).
+const FOLGA_APOIO_M = 0.0005;
+
+/** Diz se a base da cena principal já está em Y = 0 e centralizada em X e Z. */
+export function estaApoiadoNaMesa(doc: Document, folga = FOLGA_APOIO_M): boolean {
+  const { min, max } = limitesModelo(doc);
+  return [min[1], (min[0] + max[0]) / 2, (min[2] + max[2]) / 2].every((desvio) => Math.abs(desvio) <= folga);
+}
+
 /** Centraliza a base em X e Z e coloca o ponto mais baixo da cena principal em Y = 0. */
 export function apoiarNaMesa(doc: Document): Document {
   const { min, max } = limitesModelo(doc);
