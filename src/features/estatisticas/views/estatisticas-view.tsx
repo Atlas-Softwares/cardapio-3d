@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { classesPainel as css } from "@/features/admin/views/classes-painel";
-import type { ContadoresEstatisticas } from "../models/estatisticas";
+import { estatisticasParaCsv, nomeArquivoCsv } from "../models/csv-estatisticas";
+import type { ContadoresEstatisticas, EstatisticasPrato, PeriodoEstatisticas } from "../models/estatisticas";
 import { ORDENACOES, taxaDeAbertura, useEstatisticas, type OrdemEstatisticas } from "../view-models/use-estatisticas";
 
 const numero = new Intl.NumberFormat("pt-BR");
@@ -30,6 +31,16 @@ function Metricas({ dados, resumo = false }: {
       <dd className={resumo ? "text-xl font-bold tabular-nums sm:text-2xl" : "font-semibold tabular-nums"}>{valor}</dd>
     </div>)}
   </dl>;
+}
+
+/** Baixa a planilha dos pratos já carregados (na ordem da tela), sem nova consulta ao servidor. */
+function baixarCsv(restaurante: string, periodo: PeriodoEstatisticas, pratos: readonly EstatisticasPrato[]) {
+  const url = URL.createObjectURL(new Blob([estatisticasParaCsv(pratos)], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = nomeArquivoCsv(restaurante, periodo);
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 /** Mostra a adoção de 3D e as ações de AR do cardápio do restaurante ativo. */
@@ -76,6 +87,8 @@ export function EstatisticasView({ restaurante }: {
         <section className={css.secao} aria-labelledby="pratos-estatisticas">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 id="pratos-estatisticas" className={`${css.subtitulo} mb-0`}>Por prato</h3>
+            <button type="button" className={css.secundario}
+              onClick={() => baixarCsv(restaurante, vm.periodo, vm.pratos ?? [])}>Baixar planilha (CSV)</button>
             <label className={css.rotulo}>Ordenar por
               <select className={css.campo} value={vm.ordem}
                 onChange={(evento) => vm.setOrdem(evento.target.value as OrdemEstatisticas)}>

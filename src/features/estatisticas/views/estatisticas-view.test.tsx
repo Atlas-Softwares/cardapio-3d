@@ -54,6 +54,25 @@ describe("EstatisticasView", () => {
     expect(within(cafe).getByText("—")).toBeInTheDocument();
   });
 
+  it("baixa a planilha CSV dos pratos carregados, sem nova consulta", async () => {
+    acoes.consultarEstatisticas.mockResolvedValue(pratos);
+    const criar = vi.fn((blob: Blob) => { void blob; return "blob:planilha"; });
+    const revogar = vi.fn();
+    Object.assign(URL, { createObjectURL: criar, revokeObjectURL: revogar });
+    const clique = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.download).toMatch(/^estatisticas-demo-7-dias-\d{4}-\d{2}-\d{2}\.csv$/);
+      expect(this.href).toBe("blob:planilha");
+    });
+    render(<EstatisticasView restaurante="demo" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Baixar planilha (CSV)" }));
+    expect(clique).toHaveBeenCalledTimes(1);
+    const texto = await (criar.mock.calls[0][0] as Blob).text();
+    expect(texto).toContain("Prato;Visualizações");
+    expect(acoes.consultarEstatisticas).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(revogar).toHaveBeenCalledWith("blob:planilha"));
+    clique.mockRestore();
+  });
+
   it("sem prato cadastrado, pede o cadastro", async () => {
     acoes.consultarEstatisticas.mockResolvedValue([]);
     render(<EstatisticasView restaurante="demo" />);
