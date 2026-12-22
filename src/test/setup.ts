@@ -2,13 +2,18 @@
 // 1. Matchers do Testing Library (toBeInTheDocument, toHaveValue...).
 // 2. Mocks do Next.js (roteador, Link e Image não funcionam fora do Next).
 // 3. Polyfills de APIs que o jsdom não implementa (<dialog>, scrollTo).
+// 4. Caminho do banco modelo dos testes com PGlite (globalSetup).
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup } from "@testing-library/react";
 import { createElement, type AnchorHTMLAttributes, type ImgHTMLAttributes, type MouseEvent, type ReactNode } from "react";
-import { afterEach, vi } from "vitest";
+import { afterEach, inject, vi } from "vitest";
 
 import { navigationMock, resetNavigationMock } from "./navigation-mock";
+
+// Banco modelo do globalSetup (src/test/pglite-modelo.ts), lido por src/server/db/cliente.ts.
+// Sem o globalSetup, fica vazio e cada arquivo cria o PGlite do zero, como antes.
+process.env.CARDAPIO_PGLITE_MODELO = inject("pgliteModelo") ?? "";
 
 // Desmonta o que foi renderizado e zera os mocks entre um teste e outro.
 afterEach(() => {

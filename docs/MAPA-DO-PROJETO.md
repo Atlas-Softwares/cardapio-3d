@@ -95,6 +95,8 @@ Nos testes, quem precisa de um segundo restaurante usa a fixture `src/test/resta
 - `casa-noturna`, com tema escuro, sem link de avaliação e sem 3D;
 - `src/test/semear-restaurante-extra.ts` grava e apaga essa fixture no PGlite do arquivo de teste.
 
+Cada arquivo de teste tem o seu PGlite em memória, mas não cria o banco do zero. O globalSetup `src/test/pglite-modelo.ts` migra um banco uma vez por execução e grava uma cópia numa pasta temporária, que é apagada no fim. `obterBanco()` carrega essa cópia (`CARDAPIO_PGLITE_MODELO`, só com `NODE_ENV=test`) e roda as migrations por cima, sem nada a aplicar. O motivo: o initdb custava cerca de 1,6 s por arquivo e, com a máquina carregada, o `beforeAll` passava dos 10 s do `hookTimeout` (falha intermitente de `painel-idiomas.test.ts`). Carregar a cópia leva cerca de 0,25 s.
+
 O Bistrô Aurora e a Cantina da Praça saíram da semente e de `public/modelos`. Para tirá-los de um banco que já os tem: `docs/DEPLOY.md`, seção "Tirar do ar os exemplos antigos".
 
 | Arquivo | Medidas (L × P × A) | Tamanho | Situação |

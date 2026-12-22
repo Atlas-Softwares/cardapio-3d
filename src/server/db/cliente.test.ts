@@ -9,12 +9,12 @@ const drivers = vi.hoisted(() => {
   const lite = { close: vi.fn() };
   return {
     migrador, pool, lite, construirMigrador: vi.fn(), construirPool: vi.fn(), aplicar: vi.fn(),
-    migrarLite: vi.fn(), construirLite: vi.fn(), mkdir: vi.fn(),
+    migrarLite: vi.fn(), construirLite: vi.fn(), mkdir: vi.fn(), readFile: vi.fn(),
   };
 });
 
 vi.mock("node:fs/promises", async (original) => ({
-  ...await original<typeof import("node:fs/promises")>(), mkdir: drivers.mkdir,
+  ...await original<typeof import("node:fs/promises")>(), mkdir: drivers.mkdir, readFile: drivers.readFile,
 }));
 vi.mock("pg", () => ({
   Client: class {
@@ -34,7 +34,7 @@ vi.mock("./migracoes", async (original) => ({
 vi.mock("@electric-sql/pglite", () => ({
   PGlite: class {
     close = drivers.lite.close;
-    constructor(caminho?: string) { drivers.construirLite(caminho); }
+    constructor(caminho?: unknown) { drivers.construirLite(caminho); }
   },
 }));
 vi.mock("drizzle-orm/pglite", () => ({ drizzle: vi.fn(() => ({ modo: "lite" })) }));
@@ -47,6 +47,7 @@ beforeEach(() => {
   vi.stubEnv("DATABASE_URL_UNPOOLED", undefined);
   vi.stubEnv("CARDAPIO_BANCO_LOCAL", undefined);
   vi.stubEnv("CARDAPIO_PGLITE_DIR", undefined);
+  vi.stubEnv("CARDAPIO_PGLITE_MODELO", "");
 });
 
 afterEach(async () => {
@@ -116,9 +117,27 @@ describe("conexão do banco", () => {
     await expect(obterBanco()).rejects.toThrow("migration falhou");
     expect(drivers.lite.close).toHaveBeenCalledOnce();
     await obterBanco();
-    expect(drivers.construirLite.mock.calls).toEqual([[undefined], [undefined]]);
+    expect(drivers.construirLite.mock.calls).toEqual([[{ loadDataDir: undefined }], [{ loadDataDir: undefined }]]);
     expect(drivers.construirMigrador).not.toHaveBeenCalled();
     expect(drivers.construirPool).not.toHaveBeenCalled();
     expect(drivers.mkdir).not.toHaveBeenCalled();
+  });
+
+  it("nos testes carrega a cópia do banco modelo (sem initdb) e ainda roda as migrations", async () => {
+    vi.stubEnv("CARDAPIO_PGLITE_MODELO", "C:/tmp/modelo.tar");
+    drivers.readFile.mockResolvedValueOnce(Buffer.from("tar"));
+    await obterBanco();
+    expect(drivers.readFile).toHaveBeenCalledExactlyOnceWith("C:/tmp/modelo.tar");
+    const [[opcoes]] = drivers.construirLite.mock.calls as [[{ loadDataDir: Blob }]];
+    await expect(opcoes.loadDataDir.text()).resolves.toBe("tar");
+    expect(drivers.migrarLite).toHaveBeenCalledOnce();
+  });
+
+  it("fora dos testes ignora o banco modelo", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("CARDAPIO_PGLITE_MODELO", "C:/tmp/modelo.tar");
+    await obterBanco();
+    expect(drivers.readFile).not.toHaveBeenCalled();
+    expect(drivers.construirLite).toHaveBeenCalledExactlyOnceWith(resolve(".dados/pglite"));
   });
 });
