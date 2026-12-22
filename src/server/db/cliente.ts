@@ -1,0 +1,68 @@
+import "server-only";
+import { mkdir } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
+import { drizzle as drizzleLite } from "drizzle-orm/pglite";
+import { migrate as migrarLite } from "drizzle-orm/pglite/migrator";
+import { Client, Pool } from "pg";
+import { aplicarMigrations, lerMigrations, urlDasMigrations } from "./migracoes";
+import * as schema from "./schema";
+
+const migrationsFolder = resolve("drizzle");
+
+/** Inicializa o driver configurado e aplica o mesmo histórico de migrations. */
+async function conectar() {
+  if (process.env.NODE_ENV !== "test" && process.env.DATABASE_URL) {
+    // DECISÃO: as migrations usam uma conexão própria e curta, pela URL direta quando existir
+    // (DATABASE_URL_UNPOOLED), com trava de transação; o site usa o pool da DATABASE_URL (pooled).
+    // Ver src/server/db/migracoes.ts e docs/DEPLOY.md ("Trava das migrations").
+    const migrador = new Client({ connectionString: urlDasMigrations() ?? process.env.DATABASE_URL });
+    await migrador.connect();
+    try {
+      await aplicarMigrations(migrador, lerMigrations(migrationsFolder));
+    } finally {
+      await migrador.end().catch(() => undefined);
+    }
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    return { banco: drizzlePg(pool, { schema }), fechar: () => pool.end() };
+  }
+  if (process.env.NODE_ENV === "production" && process.env.CARDAPIO_BANCO_LOCAL !== "1") {
+    throw new Error("Configure DATABASE_URL em produção ou habilite CARDAPIO_BANCO_LOCAL=1 para a demonstração local.");
+  }
+  // DECISÃO: caminho relativo parte da raiz de execução. Valor em branco mantém o padrão.
+  const caminho = process.env.NODE_ENV === "test" ? undefined :
+    resolve(process.env.CARDAPIO_PGLITE_DIR?.trim() || ".dados/pglite");
+  if (caminho) await mkdir(dirname(caminho), { recursive: true });
+  const cliente = new PGlite(caminho);
+  const banco = drizzleLite(cliente, { schema });
+  try {
+    await migrarLite(banco, { migrationsFolder });
+  } catch (erro) {
+    await cliente.close();
+    throw erro;
+  }
+  return { banco, fechar: () => cliente.close() };
+}
+
+/** Conexão reaproveitada inclusive após recarga de módulos em desenvolvimento. */
+const estado = globalThis as typeof globalThis & {
+  /** Inicialização compartilhada entre chamadas concorrentes. */
+  bancoCardapio?: ReturnType<typeof conectar>;
+};
+
+/** Obtém uma conexão pronta e permite nova tentativa após erro na inicialização. */
+export async function obterBanco() {
+  estado.bancoCardapio ??= conectar().catch((erro) => {
+    delete estado.bancoCardapio;
+    throw erro;
+  });
+  return (await estado.bancoCardapio).banco;
+}
+
+/** Libera os recursos do driver ao encerrar scripts ou testes. */
+export async function fecharBanco() {
+  const conexao = estado.bancoCardapio;
+  delete estado.bancoCardapio;
+  if (conexao) await (await conexao).fechar();
+}

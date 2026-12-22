@@ -1,0 +1,76 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796473459776,
+      "tag": "0000_slimy_captain_cross",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796474079138,
+      "tag": "0001_descricao_restaurante",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796475428460,
+      "tag": "0002_limite_tentativas_login",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796477399434,
+      "tag": "0003_papel_plataforma",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796496709119,
+      "tag": "0004_validade_senha_temporaria",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796502182838,
+      "tag": "0005_estatisticas_diarias",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796505089987,
+      "tag": "0006_alergenos_dietas",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796524092773,
+      "tag": "0007_mesa_garcom",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796526042548,
+      "tag": "0008_esgotado_destaque",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796554485977,
+      "tag": "0009_idiomas",
+      "breakpoints": true
+    }
+  ]
+}

@@ -3,10 +3,16 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { formatarPreco } from "@/features/cardapio/models/preco";
 import { listarProdutos, obterProduto, obterRestaurante } from "@/features/cardapio/services/cardapio-service";
+import { caminhoDoProduto, montarCompartilhamento } from "@/features/compartilhar/models/compartilhamento";
+import { comCompartilhamento } from "@/features/compartilhar/view-models/metadados-compartilhamento";
 import { metadadosProduto } from "@/features/cardapio/view-models/metadados-view-model";
 import { montarDetalheProduto } from "@/features/cardapio/view-models/produto-view-model";
 import { ProdutoView } from "@/features/cardapio/views/produto-view";
+
+/** Slug fora do formato de produto, usado quando o restaurante ainda não tem produtos. */
+const SLUG_SEM_PRODUTOS = "-";
 
 /** Parâmetros da rota /[restaurante]/[produto]. */
 type ParamsProduto = Promise<{ restaurante: string; produto: string }>;
@@ -22,7 +28,11 @@ type ProdutoPageProps = {
  * vindo do layout). Produto de outro restaurante nunca entra na lista.
  */
 export async function generateStaticParams({ params }: { params: { restaurante: string } }) {
-  return (await listarProdutos(params.restaurante)).map((p) => ({ produto: p.slug }));
+  const produtos = (await listarProdutos(params.restaurante)).map((p) => ({ produto: p.slug }));
+  // DECISÃO: com Cache Components a lista não pode vir vazia (erro de build), e um restaurante
+  // publicado ainda sem produtos é normal. Entra um slug que nunca é válido ("-"): a página
+  // dele dá 404, e os produtos criados depois são renderizados na primeira visita.
+  return produtos.length ? produtos : [{ produto: SLUG_SEM_PRODUTOS }];
 }
 
 /** Título, descrição e prévia de compartilhamento do produto. */
@@ -32,14 +42,21 @@ export async function generateMetadata({ params }: { params: ParamsProduto }): P
     obterRestaurante(restauranteSlug),
     obterProduto(restauranteSlug, produtoSlug),
   ]);
-  return restaurante && produto ? metadadosProduto(restaurante, produto) : {};
+  return restaurante && produto
+    ? comCompartilhamento(metadadosProduto(restaurante, produto), caminhoDoProduto(restaurante.slug, produto.slug))
+    : {};
 }
 
 /** Detalhe do produto; restaurante ou produto inexistente (ou de outro restaurante) → 404. */
 export default async function ProdutoPage({ params }: ProdutoPageProps) {
   const { restaurante: restauranteSlug, produto: produtoSlug } = await params;
-  const produto = await obterProduto(restauranteSlug, produtoSlug);
-  if (!produto) notFound();
+  const [restaurante, produto] = await Promise.all([obterRestaurante(restauranteSlug), obterProduto(restauranteSlug, produtoSlug)]);
+  if (!restaurante || !produto) notFound();
 
-  return <ProdutoView produto={montarDetalheProduto(restauranteSlug, produto)} />;
+  return (
+    <ProdutoView
+      produto={montarDetalheProduto(restauranteSlug, produto)}
+      compartilhamento={montarCompartilhamento(restaurante, produto, formatarPreco(produto.precoCentavos))}
+    />
+  );
 }

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-labelledby="titulo">
   <title id="titulo">Abacate — modelo demonstrativo</title>
-  <rect width="640" height="400" fill="#e8ecdc"/>
+  <rect width="640" height="400" fill="#1f2a14"/>
   <path d="M320 44c-41 0-50 47-77 76-18 19-26 46-22 73 6 48 48 70 99 70s93-22 99-70c4-27-4-54-22-73-27-29-36-76-77-76Z" fill="#c7db7d" stroke="#385237" stroke-width="10"/>
   <circle cx="320" cy="180" r="42" fill="#9a5e3c" stroke="#6e412e" stroke-width="3"/>
   <text x="320" y="320" text-anchor="middle" font-family="sans-serif" font-size="30" fill="#223a29">Abacate</text>

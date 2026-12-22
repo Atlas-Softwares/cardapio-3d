@@ -29,6 +29,13 @@ describe("preparo de escala", () => {
     expect(() => medirModelo(doc)).toThrow("geometria mensurável");
   });
 
+  it("rejeita documentos sem cena e cenas animadas", () => {
+    expect(() => medirModelo(new Document())).toThrow("cena estática");
+    const animado = modeloDeslocado();
+    animado.createAnimation("Movimento");
+    expect(() => medirModelo(animado)).toThrow("cena estática");
+  });
+
   it("aplica a tolerância de 2% por eixo", () => {
     const cadastro = { larguraCm: 10, profundidadeCm: 5, alturaCm: 2 };
     expect(conferirDimensoes({ ...cadastro, larguraCm: 10.2 }, cadastro).status).toBe("validada-arquivo");
@@ -38,7 +45,7 @@ describe("preparo de escala", () => {
     expect(() => conferirDimensoes(cadastro, { ...cadastro, alturaCm: 0 })).toThrow();
   });
 
-  it("calibra pela maior dimensão e apoia sem modificar o original", () => {
+  it("calibra pela maior dimensão e apoia na mesa", () => {
     const doc = modeloDeslocado();
     const cadastro = { larguraCm: 20, profundidadeCm: 30, alturaCm: 5 };
     const fator = calcularEscalaUniforme(medirModelo(doc), cadastro);
@@ -49,11 +56,20 @@ describe("preparo de escala", () => {
     expect(min[1]).toBeCloseTo(0);
     expect(min[0] + max[0]).toBeCloseTo(0);
     expect(min[2] + max[2]).toBeCloseTo(0);
-    expect(limitesModelo(doc).min).toEqual([1, -2, 3]);
+    expect(calibrado).toBe(doc);
   });
 
   it("rotaciona antes de medir", () => {
     const rotacionado = orientarModelo(modeloDeslocado(), [0.5, 0.5, -0.5, 0.5]);
     expect(medirModelo(rotacionado).larguraCm).toBeCloseTo(10);
+  });
+
+  it("rejeita fatores e dimensões impróprios para calibração", () => {
+    const cadastro = { larguraCm: 28, profundidadeCm: 28, alturaCm: 2.5 };
+    expect(() => calcularEscalaUniforme({ ...cadastro, alturaCm: 0 }, cadastro)).toThrow("dimensões");
+    expect(() => calcularEscalaUniforme(cadastro, { ...cadastro, larguraCm: Infinity })).toThrow("dimensões");
+    expect(() => escalarModelo(modeloDeslocado(), 0)).toThrow("Fator");
+    expect(() => conferirDimensoes(cadastro, cadastro, -0.01)).toThrow("tolerância");
+    expect(() => conferirDimensoes(cadastro, cadastro, NaN)).toThrow("tolerância");
   });
 });

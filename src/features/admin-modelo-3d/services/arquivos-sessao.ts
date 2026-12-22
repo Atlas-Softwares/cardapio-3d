@@ -6,6 +6,8 @@ type ArquivoSessao = {
   restauranteSlug: string;
   /** Nome original exibido no editor. */
   nome: string;
+  /** Arquivo original enviado ao servidor ao salvar. */
+  arquivo: File;
   /** Medidas lidas do GLB. Ausentes para USDZ. */
   medidas?: DimensoesFisicas;
 };
@@ -19,7 +21,7 @@ const arquivos = new Map<string, ArquivoSessao>();
 export function guardarArquivo(restauranteSlug: string, arquivo: File, medidas?: DimensoesFisicas) {
   const mime = medidas ? "model/gltf-binary" : "model/vnd.usdz+zip";
   const url = URL.createObjectURL(new Blob([arquivo], { type: mime }));
-  arquivos.set(url, { restauranteSlug, nome: arquivo.name, medidas });
+  arquivos.set(url, { restauranteSlug, nome: arquivo.name, medidas, arquivo });
   return url;
 }
 
@@ -27,4 +29,13 @@ export function guardarArquivo(restauranteSlug: string, arquivo: File, medidas?:
 export function consultarArquivo(restauranteSlug: string, url?: string) {
   const arquivo = url ? arquivos.get(url) : undefined;
   return arquivo?.restauranteSlug === restauranteSlug ? arquivo : undefined;
+}
+
+/** Libera os arquivos temporários do restaurante ao sair do painel. */
+export function limparArquivosSessao(restauranteSlug: string) {
+  for (const [url, arquivo] of arquivos) {
+    if (arquivo.restauranteSlug !== restauranteSlug) continue;
+    URL.revokeObjectURL(url);
+    arquivos.delete(url);
+  }
 }

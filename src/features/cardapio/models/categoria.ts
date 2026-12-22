@@ -1,4 +1,5 @@
 // Categoria do cardápio (Entradas, Pratos, Bebidas...). Pertence a um restaurante.
+import type { Traducoes } from "@/features/idiomas/models/idiomas";
 
 /** Categoria de produtos de um restaurante. */
 export type Categoria = {
@@ -12,6 +13,8 @@ export type Categoria = {
   nome: string;
   /** Posição no cardápio (menor aparece primeiro). */
   ordem: number;
+  /** Nome em inglês e espanhol, quando o restaurante traduziu. */
+  traducoes?: Traducoes;
 };
 
 /** Ordena categorias pela posição definida pelo restaurante, sem alterar a lista original. */

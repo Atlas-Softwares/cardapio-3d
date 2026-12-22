@@ -1,0 +1,207 @@
+// @vitest-environment node
+
+import "server-only";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { TEMA_PADRAO } from "../../features/cardapio/models/restaurante";
+import { fecharBanco, obterBanco } from "../db/cliente";
+import { gerarTokenMesa } from "../auth/token-mesa";
+import { chamadosMesa, restaurantes, tentativasLogin } from "../db/schema";
+import {
+  atenderChamado, lerConfiguracaoMesas, lerPainelChamados, mesaAceitaChamados, registrarChamado, salvarConfiguracaoMesas,
+} from "./chamados";
+
+const sessao = vi.hoisted(() => ({ restauranteId: "", negar: false }));
+vi.mock("../auth/sessao", () => ({
+  exigirAdminDe: vi.fn(async () => {
+    if (sessao.negar) throw new Error("Acesso administrativo negado.");
+    return { restauranteId: sessao.restauranteId };
+  }),
+}));
+
+/** Token do QR impresso da mesa (segredo de desenvolvimento nos testes). */
+function t(slug: string, mesa: number | string) {
+  return gerarTokenMesa(slug, Number(mesa));
+}
+
+/** Requisição sem IP confiável: vale só o limite do restaurante. */
+const semIp = new Headers();
+
+let casaA: string;
+let casaB: string;
+
+/** Volta a criação dos chamados de uma mesa no tempo, para simular o intervalo vencido. */
+async function envelhecer(restauranteId: string, segundos: number) {
+  const banco = await obterBanco();
+  const linhas = await banco.select().from(chamadosMesa).where(eq(chamadosMesa.restauranteId, restauranteId));
+  for (const linha of linhas) {
+    await banco.update(chamadosMesa).set({ criado: new Date(linha.criado.getTime() - segundos * 1000) })
+      .where(eq(chamadosMesa.id, linha.id));
+  }
+}
+
+beforeAll(async () => {
+  const banco = await obterBanco();
+  const identidade = { nome: "Casa", logoUrl: "/logo.svg", tema: TEMA_PADRAO, avaliacaoGoogleUrl: null };
+  const [a, b] = await banco.insert(restaurantes).values([
+    { ...identidade, slug: "mesa-a", publicado: true, quantidadeMesas: 10, chamadosHabilitados: true },
+    { ...identidade, slug: "mesa-b", publicado: true, quantidadeMesas: 5, chamadosHabilitados: true },
+    { ...identidade, slug: "mesa-desligada", publicado: true, quantidadeMesas: 5 },
+    { ...identidade, slug: "mesa-oculta", publicado: false, quantidadeMesas: 5, chamadosHabilitados: true },
+  ]).returning();
+  casaA = a.id;
+  casaB = b.id;
+});
+
+beforeEach(async () => {
+  await (await obterBanco()).delete(chamadosMesa);
+  await (await obterBanco()).delete(tentativasLogin);
+  sessao.restauranteId = casaA;
+  sessao.negar = false;
+});
+
+afterAll(fecharBanco);
+
+describe("mesaAceitaChamados", () => {
+  it("aceita só mesa válida de restaurante publicado e com chamados ligados", async () => {
+    await expect(mesaAceitaChamados("mesa-a", 10, t("mesa-a", 10))).resolves.toBe(true);
+    await expect(mesaAceitaChamados("mesa-a", "3", t("mesa-a", "3"))).resolves.toBe(true);
+    await expect(mesaAceitaChamados("mesa-a", 11, t("mesa-a", 11))).resolves.toBe(false);
+    await expect(mesaAceitaChamados("mesa-a", "0", t("mesa-a", "0"))).resolves.toBe(false);
+    await expect(mesaAceitaChamados("mesa-desligada", 1, t("mesa-desligada", 1))).resolves.toBe(false);
+    await expect(mesaAceitaChamados("mesa-oculta", 1, t("mesa-oculta", 1))).resolves.toBe(false);
+    await expect(mesaAceitaChamados("nao-existe", 1, t("nao-existe", 1))).resolves.toBe(false);
+  });
+});
+
+describe("registrarChamado", () => {
+  it("grava o chamado e recusa repetir antes de 1 minuto na mesma mesa", async () => {
+    await expect(registrarChamado("mesa-a", 4, "garcom", t("mesa-a", 4), semIp)).resolves.toEqual({ tipo: "enviado" });
+    // Mesmo motivo ainda aberto.
+    const repetido = await registrarChamado("mesa-a", 4, "garcom", t("mesa-a", 4), semIp);
+    expect(repetido).toMatchObject({ tipo: "aberto" });
+    expect(repetido.tipo === "aberto" && repetido.espera).toBeGreaterThan(55_000);
+    // Outro motivo, mas dentro do intervalo da mesa.
+    await expect(registrarChamado("mesa-a", 4, "conta", t("mesa-a", 4), semIp)).resolves.toMatchObject({ tipo: "aguarde" });
+    // Outra mesa e outro restaurante não são afetados.
+    await expect(registrarChamado("mesa-a", 5, "conta", t("mesa-a", 5), semIp)).resolves.toEqual({ tipo: "enviado" });
+    await expect(registrarChamado("mesa-b", 4, "garcom", t("mesa-b", 4), semIp)).resolves.toEqual({ tipo: "enviado" });
+  });
+
+  it("libera outro motivo depois do intervalo, mas mantém 1 aberto por mesa e motivo", async () => {
+    await registrarChamado("mesa-a", 2, "garcom", t("mesa-a", 2), semIp);
+    await envelhecer(casaA, 61);
+    await expect(registrarChamado("mesa-a", 2, "conta", t("mesa-a", 2), semIp)).resolves.toEqual({ tipo: "enviado" });
+    await envelhecer(casaA, 61);
+    await expect(registrarChamado("mesa-a", 2, "garcom", t("mesa-a", 2), semIp)).resolves.toEqual({ tipo: "aberto", espera: 0 });
+  });
+
+  it("recusa mesa, motivo ou restaurante inválidos sem gravar nada", async () => {
+    await expect(registrarChamado("mesa-a", 11, "garcom", t("mesa-a", 11), semIp)).resolves.toEqual({ tipo: "indisponivel" });
+    await expect(registrarChamado("mesa-a", "1.5", "garcom", t("mesa-a", "1.5"), semIp)).resolves.toEqual({ tipo: "indisponivel" });
+    await expect(registrarChamado("mesa-a", 1, "sobremesa", t("mesa-a", 1), semIp)).resolves.toEqual({ tipo: "indisponivel" });
+    await expect(registrarChamado("mesa-desligada", 1, "garcom", t("mesa-desligada", 1), semIp)).resolves.toEqual({ tipo: "indisponivel" });
+    await expect(registrarChamado("mesa-oculta", 1, "garcom", t("mesa-oculta", 1), semIp)).resolves.toEqual({ tipo: "indisponivel" });
+    await expect(registrarChamado("nao-existe", 1, "garcom", t("nao-existe", 1), semIp)).resolves.toEqual({ tipo: "indisponivel" });
+    expect(await (await obterBanco()).select().from(chamadosMesa)).toHaveLength(0);
+  });
+
+  it("serializa chamados simultâneos da mesma mesa", async () => {
+    const resultados = await Promise.all([
+      registrarChamado("mesa-a", 7, "garcom", t("mesa-a", 7), semIp), registrarChamado("mesa-a", 7, "garcom", t("mesa-a", 7), semIp), registrarChamado("mesa-a", 7, "conta", t("mesa-a", 7), semIp),
+    ]);
+    expect(resultados.filter((resultado) => resultado.tipo === "enviado")).toHaveLength(1);
+  });
+});
+
+describe("painel de chamados", () => {
+  it("lista só os abertos do restaurante da sessão, do mais antigo ao mais novo", async () => {
+    await registrarChamado("mesa-a", 1, "garcom", t("mesa-a", 1), semIp);
+    await envelhecer(casaA, 120);
+    await registrarChamado("mesa-a", 2, "conta", t("mesa-a", 2), semIp);
+    await registrarChamado("mesa-b", 1, "garcom", t("mesa-b", 1), semIp);
+    const painel = await lerPainelChamados("mesa-a");
+    expect(painel.configuracao).toEqual({ quantidade: 10, habilitado: true });
+    expect(painel.chamados.map(({ mesa, motivo }) => [mesa, motivo])).toEqual([[1, "garcom"], [2, "conta"]]);
+    expect(typeof painel.chamados[0].criado).toBe("number");
+  });
+
+  it("marca como atendido só um chamado aberto do próprio restaurante", async () => {
+    await registrarChamado("mesa-a", 1, "garcom", t("mesa-a", 1), semIp);
+    await registrarChamado("mesa-b", 1, "garcom", t("mesa-b", 1), semIp);
+    const [deA] = (await lerPainelChamados("mesa-a")).chamados;
+    sessao.restauranteId = casaB;
+    const [deB] = (await lerPainelChamados("mesa-b")).chamados;
+    // A sessão de B não atende o chamado de A.
+    await expect(atenderChamado("mesa-b", deA.id)).resolves.toBe(false);
+    await expect(atenderChamado("mesa-b", "nao-e-uuid")).resolves.toBe(false);
+    await expect(atenderChamado("mesa-b", deB.id)).resolves.toBe(true);
+    await expect(atenderChamado("mesa-b", deB.id)).resolves.toBe(false);
+    expect((await lerPainelChamados("mesa-b")).chamados).toHaveLength(0);
+    sessao.restauranteId = casaA;
+    expect((await lerPainelChamados("mesa-a")).chamados).toHaveLength(1);
+  });
+
+  it("salva a configuração validada e exige a sessão do restaurante", async () => {
+    await salvarConfiguracaoMesas("mesa-a", { quantidade: 25, habilitado: false });
+    await expect(lerConfiguracaoMesas("mesa-a")).resolves.toEqual({ quantidade: 25, habilitado: false });
+    await expect(registrarChamado("mesa-a", 1, "garcom", t("mesa-a", 1), semIp)).resolves.toEqual({ tipo: "indisponivel" });
+    await expect(salvarConfiguracaoMesas("mesa-a", { quantidade: 1000, habilitado: true })).rejects.toThrow("1 a 999");
+    await expect(salvarConfiguracaoMesas("mesa-a", { quantidade: 5, habilitado: "sim" as unknown as boolean })).rejects.toThrow();
+    await salvarConfiguracaoMesas("mesa-a", { quantidade: 10, habilitado: true });
+    sessao.negar = true;
+    await expect(lerPainelChamados("mesa-a")).rejects.toThrow("negado");
+    await expect(atenderChamado("mesa-a", crypto.randomUUID())).rejects.toThrow("negado");
+  });
+});
+
+describe("proteção dos chamados públicos", () => {
+  it("sem o token do QR (ou com o de outra mesa) a mesa não aceita chamados e nada é gravado", async () => {
+    for (const token of [undefined, "", "x".repeat(22), t("mesa-a", 5), t("mesa-b", 4)]) {
+      await expect(mesaAceitaChamados("mesa-a", 4, token)).resolves.toBe(false);
+      await expect(registrarChamado("mesa-a", 4, "garcom", token, semIp)).resolves.toEqual({ tipo: "indisponivel" });
+    }
+    expect(await (await obterBanco()).select().from(chamadosMesa)).toEqual([]);
+    // Token recusado não gasta o limite do restaurante.
+    expect(await (await obterBanco()).select().from(tentativasLogin)).toEqual([]);
+  });
+
+  it("limita o restaurante por minuto e devolve a espera da janela", async () => {
+    for (let mesa = 1; mesa <= 10; mesa++) {
+      await expect(registrarChamado("mesa-a", mesa, "garcom", t("mesa-a", mesa), semIp)).resolves.toEqual({ tipo: "enviado" });
+    }
+    // Esgota o contador do restaurante (30 por minuto) sem esperar o relógio.
+    await (await obterBanco()).update(tentativasLogin).set({ total: 30 })
+      .where(eq(tentativasLogin.chave, `chamado:restaurante:${casaA}`));
+    await (await obterBanco()).delete(chamadosMesa);
+    const recusado = await registrarChamado("mesa-a", 1, "conta", t("mesa-a", 1), semIp);
+    expect(recusado).toMatchObject({ tipo: "aguarde" });
+    expect(recusado.tipo === "aguarde" && recusado.espera).toBeGreaterThan(0);
+    expect(await (await obterBanco()).select().from(chamadosMesa)).toEqual([]);
+    // Outro restaurante segue normal.
+    await expect(registrarChamado("mesa-b", 1, "garcom", t("mesa-b", 1), semIp)).resolves.toEqual({ tipo: "enviado" });
+  });
+
+  it("limita cada IP confiável, sem guardar o IP em claro", async () => {
+    vi.stubEnv("LOGIN_IP_HEADER", "x-cliente-ip");
+    try {
+      const cliente = new Headers({ "x-cliente-ip": "192.0.2.10" });
+      for (let mesa = 1; mesa <= 6; mesa++) {
+        await expect(registrarChamado("mesa-a", mesa, "garcom", t("mesa-a", mesa), cliente)).resolves.toEqual({ tipo: "enviado" });
+      }
+      await expect(registrarChamado("mesa-a", 7, "garcom", t("mesa-a", 7), cliente)).resolves.toMatchObject({ tipo: "aguarde" });
+      await expect(registrarChamado("mesa-a", 7, "garcom", t("mesa-a", 7), new Headers({ "x-cliente-ip": "192.0.2.11" })))
+        .resolves.toEqual({ tipo: "enviado" });
+      const chaves = (await (await obterBanco()).select().from(tentativasLogin)).map(({ chave }) => chave).join();
+      expect(chaves).not.toContain("192.0.2.10");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("restaurante sem chamados não cria contador", async () => {
+    await expect(registrarChamado("mesa-desligada", 1, "garcom", t("mesa-desligada", 1), semIp))
+      .resolves.toEqual({ tipo: "indisponivel" });
+    expect(await (await obterBanco()).select().from(tentativasLogin)).toEqual([]);
+  });
+});

@@ -1,5 +1,7 @@
 // Produto do cardápio, com foto e, opcionalmente, modelo 3D para AR.
 import type { DimensoesFisicas, Modelo3D, ValidacaoEscala } from "@/shared/types/modelo-3d";
+import type { Traducoes } from "@/features/idiomas/models/idiomas";
+import type { Alergeno, Dieta } from "./alimentacao";
 
 /** Foto de capa do produto. */
 export type FotoProduto = {
@@ -13,6 +15,10 @@ export type FotoProduto = {
 
 /** Produto de um restaurante. */
 export type Produto = {
+  /** Dietas declaradas pelo restaurante. Ausente em cadastros antigos. */
+  dietas?: Dieta[];
+  /** Alergênicos declarados pelo restaurante. Ausência indica falta de informação. */
+  alergenos?: Alergeno[];
   /** Identificador único. */
   id: string;
   /** Restaurante dono do produto (isolamento entre restaurantes). */
@@ -25,12 +31,18 @@ export type Produto = {
   nome: string;
   /** Descrição exibida na página do produto. */
   descricao: string;
+  /** Nome e descrição em inglês e espanhol, quando o restaurante traduziu. */
+  traducoes?: Traducoes;
   /** Preço em centavos (2590 = R$ 25,90). */
   precoCentavos: number;
   /** Foto de capa; todo produto tem uma, com ou sem modelo 3D. */
   foto: FotoProduto;
   /** Modelo 3D publicado; ausente nos produtos que aparecem só com foto. */
   modelo?: Modelo3D;
+  /** Dia (AAAA-MM-DD, Brasília) em que o prato foi marcado como esgotado; ausente se está disponível. */
+  esgotadoEm?: string;
+  /** Aparece na seção "Destaques" do topo do cardápio. */
+  destaque?: boolean;
 };
 
 /**
@@ -46,7 +58,7 @@ export function temModeloUtilizavel(produto: Produto): produto is Produto & { mo
 
 /**
  * Diz se o botão de AR pode aparecer: modelo utilizável e AR ligado no cadastro.
- * Controla o selo "Ver em 3D" do card (docs/ESCOPO.md, item 5).
+ * Controla o botão "Ver na minha mesa" da página do produto (docs/ESCOPO.md, item 5).
  */
 export function temArDisponivel(produto: Produto): boolean {
   return temModeloUtilizavel(produto) && produto.modelo.arHabilitado;

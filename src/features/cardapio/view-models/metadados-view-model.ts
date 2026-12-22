@@ -16,12 +16,24 @@ export function encurtarDescricao(texto: string, limite = LIMITE_DESCRICAO): str
 }
 
 /**
- * Prévia (Open Graph) simples: título, descrição, nome do site e idioma.
- * DECISÃO: sem imagem por enquanto. Os logos e fotos são SVG, que WhatsApp e
- * redes sociais não mostram na prévia; entra quando houver fotos em JPG/PNG.
+ * Prévia (Open Graph): título, descrição, nome do site e idioma. A imagem vem dos
+ * `opengraph-image.tsx` das rotas (PNG gerado com foto, nome e preço), e o endereço
+ * canônico e o cartão do X vêm de `features/compartilhar`.
  */
 function openGraph(titulo: string, descricao: string, restaurante: Restaurante): Metadata["openGraph"] {
   return { title: titulo, description: descricao, siteName: restaurante.nome, locale: "pt_BR", type: "website" };
+}
+
+/** Título da aba de toda página não encontrada (restaurante, produto ou endereço qualquer). */
+export const TITULO_NAO_ENCONTRADO = "Página não encontrada — Cardápio 3D";
+
+/**
+ * Metadados de um restaurante inexistente. O layout de /[restaurante] gera os
+ * metadados antes do notFound(); sem isto a aba ficava com o título padrão
+ * "Cardápio 3D", diferente do 404 de produto.
+ */
+export function metadadosNaoEncontrado(): Metadata {
+  return { title: TITULO_NAO_ENCONTRADO };
 }
 
 /** Metadados do cardápio do restaurante. */

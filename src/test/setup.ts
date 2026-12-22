@@ -74,7 +74,7 @@ if (typeof HTMLDialogElement !== "undefined" && !HTMLDialogElement.prototype.sho
 
 // --- matchMedia: o jsdom não implementa; simula uma tela que NÃO é desktop
 //     (os testes de layout definem o valor desejado com vi.spyOn quando preciso) ---
-if (!window.matchMedia) {
+if (typeof window !== "undefined" && !window.matchMedia) {
   window.matchMedia = ((query: string) => ({
     matches: false,
     media: query,
@@ -88,7 +88,9 @@ if (!window.matchMedia) {
 }
 
 // --- window.scrollTo: o jsdom só avisa "não implementado" ---
-window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+if (typeof window !== "undefined") {
+  window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+}
 
 // --- URL.createObjectURL: o jsdom não implementa (usado nas prévias de imagem) ---
 let objectUrlCounter = 0;

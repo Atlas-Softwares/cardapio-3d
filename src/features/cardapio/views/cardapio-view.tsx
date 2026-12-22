@@ -1,7 +1,11 @@
+"use client";
+
 // Página do cardápio: título acessível e a lista interativa (busca, filtro,
 // navegação por categorias e cards).
+import { useIdioma } from "@/features/idiomas/view-models/contexto-idioma";
 import type { SecaoCardapioViewModel } from "../view-models/cardapio-view-model";
 import { CardapioInterativo } from "./cardapio-interativo";
+import { TransicaoCardapio } from "./transicoes-cardapio";
 
 /** Props da página do cardápio. */
 type CardapioViewProps = {
@@ -11,16 +15,21 @@ type CardapioViewProps = {
   secoes: SecaoCardapioViewModel[];
 };
 
-/** Cardápio pensado para o celular; sem produtos, mostra um aviso no lugar da lista. */
+/**
+ * Cardápio pensado para o celular; sem produtos, mostra um aviso no lugar da lista.
+ * Componente de cliente para os textos seguirem o idioma escolhido (as props são só dados).
+ */
 export function CardapioView({ nomeRestaurante, secoes }: CardapioViewProps) {
-  return (
+  const { t } = useIdioma();
+  const conteudo = (
     <main className="mx-auto max-w-3xl pb-10">
-      <h1 className="sr-only">Cardápio — {nomeRestaurante}</h1>
+      <h1 className="sr-only">{t.cardapio.titulo(nomeRestaurante)}</h1>
       {secoes.length === 0 ? (
-        <p className="px-4 py-10 text-center text-marca-texto/70">Cardápio em preparação. Volte em breve.</p>
+        <p className="px-4 py-10 text-center text-base leading-6 text-marca-texto-suave">{t.cardapio.emPreparacao}</p>
       ) : (
         <CardapioInterativo secoes={secoes} />
       )}
     </main>
   );
+  return <TransicaoCardapio>{conteudo}</TransicaoCardapio>;
 }

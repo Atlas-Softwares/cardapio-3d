@@ -5,18 +5,20 @@
 import { useParams } from "next/navigation";
 
 import { NaoEncontradoView } from "./nao-encontrado-view";
+import { useIdioma } from "@/features/idiomas/view-models/contexto-idioma";
 
 /** Tela de produto inexistente, com volta ao cardápio do restaurante da URL. */
 export function ProdutoNaoEncontradoView() {
   const params = useParams<{ restaurante?: string }>();
   const slug = typeof params?.restaurante === "string" ? params.restaurante : null;
+  const { t } = useIdioma();
 
   return (
     <NaoEncontradoView
-      titulo="Produto não encontrado"
-      mensagem="Este item não está no cardápio. Ele pode ter saído do cardápio ou o endereço está incompleto."
+      titulo={t.produto.naoEncontrado}
+      mensagem={t.produto.naoEncontradoTexto}
       href={slug ? `/${encodeURIComponent(slug)}` : "/"}
-      rotuloLink={slug ? "Voltar ao cardápio" : "Ver os restaurantes"}
+      rotuloLink={slug ? t.produto.voltarAoCardapio : t.produto.verRestaurantes}
     />
   );
 }

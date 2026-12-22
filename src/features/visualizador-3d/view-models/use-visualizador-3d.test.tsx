@@ -74,3 +74,39 @@ it("encerra a consulta cinco segundos após a carga e preserva o aviso de AR ind
     vi.useRealTimers();
   }
 });
+
+it("ignora progresso de outras operações e tenta novamente preservando o fragmento existente", async () => {
+  const { result } = renderHook(() => useVisualizador3D("/prato.glb#origem", false));
+  const elemento = document.createElement("model-viewer");
+  const abrir = vi.fn();
+  Object.assign(elemento, { canActivateAR: true, activateAR: abrir });
+  result.current.elementoRef.current = elemento as ModelViewerElement;
+  act(() => result.current.carregar());
+  await waitFor(() => expect(elemento).toHaveAttribute("src", "/prato.glb#origem"));
+  act(() => {
+    elemento.dispatchEvent(new CustomEvent("progress", { detail: { totalProgress: 0.8 } }));
+    elemento.dispatchEvent(new CustomEvent("progress", { detail: { totalProgress: 0.2, reason: "environment-update" } }));
+    result.current.abrirAr();
+  });
+  expect(result.current.percentual).toBe(80);
+  expect(abrir).not.toHaveBeenCalled();
+  act(() => {
+    elemento.dispatchEvent(new Event("error"));
+    result.current.carregar();
+  });
+  await waitFor(() => expect(elemento.getAttribute("src")).toMatch(/^\/prato\.glb#origem&tentativa-3d=\d+$/));
+});
+
+it("preserva o 3D quando a ativação rejeita a conversão para AR", async () => {
+  const { result } = renderHook(() => useVisualizador3D("/prato.glb", true));
+  const elemento = document.createElement("model-viewer");
+  const abrir = vi.fn().mockRejectedValue(new Error("conversão falhou"));
+  Object.assign(elemento, { canActivateAR: true, activateAR: abrir });
+  result.current.elementoRef.current = elemento as ModelViewerElement;
+  act(() => result.current.carregar());
+  await waitFor(() => expect(elemento).toHaveAttribute("src", "/prato.glb"));
+  act(() => elemento.dispatchEvent(new Event("load")));
+  await act(async () => result.current.abrirAr());
+  expect(abrir).toHaveBeenCalledOnce();
+  expect(result.current).toMatchObject({ carga: "pronto", ar: "ar-falhou" });
+});

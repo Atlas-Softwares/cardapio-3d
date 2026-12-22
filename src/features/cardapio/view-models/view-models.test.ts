@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Categoria } from "../models/categoria";
 import type { Produto } from "../models/produto";
 import type { Restaurante } from "../models/restaurante";
+import { CATEGORIAS_EXTRA, PRODUTOS_EXTRA, RESTAURANTE_EXTRA } from "@/test/restaurante-extra";
 import { CATEGORIAS_DEMO, PRODUTOS_DEMO, RESTAURANTES_DEMO } from "../services/dados-demo";
 import { estiloDoTema, montarCabecalho } from "./cabecalho-view-model";
 import { contarProdutos, filtrarCardapio, montarCardapio, normalizarBusca } from "./cardapio-view-model";
@@ -55,41 +56,42 @@ describe("montarCabecalho", () => {
 });
 
 describe("montarCardapio", () => {
-  it("agrupa a demo por categoria, na ordem, com selo 3D só onde há AR", () => {
+  it("agrupa a demo por categoria, na ordem, com selo 3D onde há modelo utilizável", () => {
     const secoes = montarCardapio("demo", CATEGORIAS_DEMO, PRODUTOS_DEMO);
     expect(secoes.map((s) => s.slug)).toEqual(["teste-de-escala", "entradas", "bebidas"]);
     expect(secoes[0].ancora).toBe("categoria-teste-de-escala");
 
     const entradas = secoes[1].produtos;
-    expect(entradas.map((p) => [p.nome, p.ver3d])).toEqual([
+    expect(entradas.map((p) => [p.nome, p.tem3d])).toEqual([
       ["Abacate (modelo demonstrativo)", true],
       ["Pão de queijo (porção)", false],
     ]);
     expect(entradas[0].href).toBe("/demo/abacate-demonstrativo");
+    expect(entradas[0].descricao).not.toBe("");
     expect(normalizar(entradas[0].preco)).toBe("R$ 12,90");
   });
 
   it("não mistura restaurantes e omite categorias vazias", () => {
     const categorias: Categoria[] = [
-      ...CATEGORIAS_DEMO,
-      { id: "vazia", restauranteSlug: "bistro-aurora", slug: "vazia", nome: "Vazia", ordem: 0 },
+      ...CATEGORIAS_DEMO, ...CATEGORIAS_EXTRA,
+      { id: "vazia", restauranteSlug: RESTAURANTE_EXTRA.slug, slug: "vazia", nome: "Vazia", ordem: 0 },
     ];
-    const secoes = montarCardapio("bistro-aurora", categorias, PRODUTOS_DEMO);
+    const secoes = montarCardapio(RESTAURANTE_EXTRA.slug, categorias, [...PRODUTOS_DEMO, ...PRODUTOS_EXTRA]);
     expect(secoes.map((s) => s.slug)).toEqual(["pratos", "sobremesas"]);
     const ids = secoes.flatMap((s) => s.produtos.map((p) => p.id));
-    expect(ids.every((id) => id.startsWith("aurora-"))).toBe(true);
+    expect(ids).toEqual(["extra-risoto", "extra-pudim"]);
   });
 });
 
 describe("montarDetalheProduto", () => {
   it("produto com modelo traz medidas, situação da escala e link de volta à categoria", () => {
     const detalhe = montarDetalheProduto("demo", produtoDemo("prato-referencia-28cm"));
-    expect(detalhe.hrefVoltar).toBe("/demo#categoria-teste-de-escala");
+    expect(detalhe.hrefVoltar).toBe("/demo#produto-prato-referencia-28cm");
     expect(detalhe.modelo?.resumoMedidas).toBe("28 × 28 × 2,5 cm");
     expect(detalhe.modelo?.medidas).toEqual([
-      { rotulo: "Largura", valor: "28 cm" },
-      { rotulo: "Profundidade", valor: "28 cm" },
-      { rotulo: "Altura", valor: "2,5 cm" },
+      { chave: "largura", rotulo: "Largura", valor: "28 cm" },
+      { chave: "profundidade", rotulo: "Profundidade", valor: "28 cm" },
+      { chave: "altura", rotulo: "Altura", valor: "2,5 cm" },
     ]);
     expect(detalhe.modelo?.situacaoEscala).toBe("Escala conferida no arquivo 3D");
     expect(detalhe.modelo?.arDisponivel).toBe(true);
@@ -118,14 +120,14 @@ describe("montarDetalheProduto", () => {
 
 describe("montarListaRestaurantes", () => {
   it("gera link e estilo de tema para cada restaurante", () => {
-    const lista = montarListaRestaurantes(RESTAURANTES_DEMO);
-    expect(lista.map((r) => r.href)).toEqual(["/demo", "/bistro-aurora", "/cantina-da-praca"]);
+    const lista = montarListaRestaurantes([...RESTAURANTES_DEMO, RESTAURANTE_EXTRA]);
+    expect(lista.map((r) => r.href)).toEqual(["/demo", "/casa-noturna"]);
     expect(lista[1].estilo).toMatchObject({ "--marca-primaria": "#7c2d12" });
   });
 });
 
 describe("filtrarCardapio", () => {
-  const secoes = montarCardapio("cantina-da-praca", CATEGORIAS_DEMO, PRODUTOS_DEMO);
+  const secoes = montarCardapio("demo", CATEGORIAS_DEMO, PRODUTOS_DEMO);
 
   it("normaliza a busca sem acentos e sem maiúsculas", () => {
     expect(normalizarBusca("  ÁGUA Mineral ")).toBe("agua mineral");
@@ -133,24 +135,46 @@ describe("filtrarCardapio", () => {
 
   it("sem busca nem filtro devolve tudo", () => {
     expect(filtrarCardapio(secoes, { busca: "", so3d: false })).toEqual(secoes);
-    expect(contarProdutos(secoes)).toBe(6);
+    expect(contarProdutos(secoes)).toBe(4);
   });
 
   it("busca pelo nome ignorando acentos e remove seções vazias", () => {
-    const resultado = filtrarCardapio(secoes, { busca: "agua", so3d: false });
-    expect(resultado.map((s) => s.slug)).toEqual(["bebidas"]);
-    expect(resultado[0].produtos.map((p) => p.nome)).toEqual(["Água mineral"]);
-    expect(filtrarCardapio(secoes, { busca: "NHOQUE", so3d: false })[0].produtos[0].nome).toBe("Nhoque ao sugo");
+    const resultado = filtrarCardapio(secoes, { busca: "pao", so3d: false });
+    expect(resultado.map((s) => s.slug)).toEqual(["entradas"]);
+    expect(resultado[0].produtos.map((p) => p.nome)).toEqual(["Pão de queijo (porção)"]);
+    expect(filtrarCardapio(secoes, { busca: "SUCO", so3d: false })[0].produtos[0].nome).toBe("Suco de laranja");
   });
 
   it("filtro 3D deixa só produtos com modelo utilizável", () => {
     const resultado = filtrarCardapio(secoes, { busca: "", so3d: true });
-    expect(resultado.flatMap((s) => s.produtos.map((p) => p.id))).toEqual(["cantina-prato-referencia"]);
-    expect(resultado[0].produtos[0].tem3d).toBe(true);
+    expect(resultado.flatMap((s) => s.produtos.map((p) => p.id))).toEqual(["demo-prato-referencia", "demo-abacate"]);
+    expect(resultado.every((s) => s.produtos.every((p) => p.tem3d))).toBe(true);
   });
 
   it("combina busca e filtro; sem resultado devolve lista vazia", () => {
-    expect(filtrarCardapio(secoes, { busca: "lasanha", so3d: true })).toEqual([]);
+    expect(filtrarCardapio(secoes, { busca: "suco", so3d: true })).toEqual([]);
     expect(filtrarCardapio(secoes, { busca: "xyz", so3d: false })).toEqual([]);
+  });
+});
+
+describe("dietas e alergênicos", () => {
+  const secoes = montarCardapio("demo", CATEGORIAS_DEMO, PRODUTOS_DEMO);
+  const ids = (filtro: Parameters<typeof filtrarCardapio>[1]) => filtrarCardapio(secoes, filtro).flatMap((s) => s.produtos.map((p) => p.id));
+
+  it("o card e o detalhe levam o que o restaurante declarou", () => {
+    const abacate = secoes.flatMap((s) => s.produtos).find((p) => p.id === "demo-abacate");
+    expect(abacate?.dietas).toEqual(["vegano", "vegetariano", "sem-gluten", "sem-lactose"]);
+    expect(montarDetalheProduto("demo", produtoDemo("pao-de-queijo"))).toMatchObject({ dietas: undefined, alergenos: ["leite", "ovo"] });
+  });
+
+  it("cada dieta escolhida precisa estar declarada no prato", () => {
+    expect(ids({ busca: "", so3d: false, dietas: ["vegano"] })).toEqual(["demo-abacate"]);
+    expect(ids({ busca: "", so3d: false, dietas: ["vegano", "sem-gluten"] })).toEqual(["demo-abacate"]);
+    expect(ids({ busca: "", so3d: false, dietas: [] })).toHaveLength(contarProdutos(secoes));
+  });
+
+  it("combina dieta com busca e com o filtro 3D", () => {
+    expect(ids({ busca: "abacate", so3d: true, dietas: ["sem-lactose"] })).toEqual(["demo-abacate"]);
+    expect(ids({ busca: "suco", so3d: false, dietas: ["vegano"] })).toEqual([]);
   });
 });

@@ -1,7 +1,9 @@
 // Dados prontos para a página de detalhe do produto.
 import type { Modelo3D } from "@/shared/types/modelo-3d";
+import type { ProdutoDoEvento } from "@/features/estatisticas/models/evento";
+import type { Traducoes } from "@/features/idiomas/models/idiomas";
+import type { Alergeno, Dieta } from "../models/alimentacao";
 
-import { ancoraDaCategoria } from "../models/categoria";
 import { formatarPreco } from "../models/preco";
 import {
   formatarCm,
@@ -15,7 +17,9 @@ import {
 
 /** Uma linha da lista de medidas (ex.: "Largura" / "28 cm"). */
 export type MedidaViewModel = {
-  /** Nome da medida. */
+  /** Qual medida é (a tela busca o nome no idioma escolhido). */
+  chave: "largura" | "profundidade" | "altura";
+  /** Nome da medida em português. */
   rotulo: string;
   /** Valor formatado. */
   valor: string;
@@ -41,18 +45,28 @@ export type ModeloProdutoViewModel = {
 
 /** O que a página do produto precisa mostrar. */
 export type DetalheProdutoViewModel = {
+  /** Identidade pública para os contadores da página. */
+  contextoEvento: ProdutoDoEvento;
+  /** Dietas cadastradas pelo restaurante. */
+  dietas?: Dieta[];
+  /** Alergênicos cadastrados pelo restaurante. */
+  alergenos?: Alergeno[];
   /** Nome do produto. */
   nome: string;
   /** Descrição. */
   descricao: string;
+  /** Nome e descrição em inglês e espanhol, aplicados no navegador. */
+  traducoes?: Traducoes;
   /** Preço formatado em reais. */
   preco: string;
   /** Foto de capa. */
   foto: FotoProduto;
-  /** Link de volta ao cardápio, já na categoria do produto. */
+  /** Link de volta ao cardápio, já no card do produto. */
   hrefVoltar: string;
   /** Dados 3D; `null` quando o produto aparece só com foto. */
   modelo: ModeloProdutoViewModel | null;
+  /** Dia (Brasília) da marcação de esgotado entregue pelo servidor; ausente se disponível. */
+  esgotadoEm?: string;
 };
 
 /** Monta a parte 3D a partir de um modelo utilizável. */
@@ -63,9 +77,9 @@ function montarModelo(produto: Produto & { modelo: Modelo3D }): ModeloProdutoVie
     modelo,
     resumoMedidas: formatarMedidas(modelo.dimensoes),
     medidas: [
-      { rotulo: "Largura", valor: formatarCm(larguraCm) },
-      { rotulo: "Profundidade", valor: formatarCm(profundidadeCm) },
-      { rotulo: "Altura", valor: formatarCm(alturaCm) },
+      { chave: "largura", rotulo: "Largura", valor: formatarCm(larguraCm) },
+      { chave: "profundidade", rotulo: "Profundidade", valor: formatarCm(profundidadeCm) },
+      { chave: "altura", rotulo: "Altura", valor: formatarCm(alturaCm) },
     ],
     situacaoEscala: TEXTO_VALIDACAO_ESCALA[modelo.validacaoEscala],
     arDisponivel: temArDisponivel(produto),
@@ -77,11 +91,16 @@ function montarModelo(produto: Produto & { modelo: Modelo3D }): ModeloProdutoVie
 /** Monta a página do produto. Modelo ausente ou não utilizável → só a foto. */
 export function montarDetalheProduto(restauranteSlug: string, produto: Produto): DetalheProdutoViewModel {
   return {
+    contextoEvento: { restaurante: restauranteSlug, produto: produto.slug },
     nome: produto.nome,
     descricao: produto.descricao,
+    traducoes: produto.traducoes,
     preco: formatarPreco(produto.precoCentavos),
     foto: produto.foto,
-    hrefVoltar: `/${restauranteSlug}#${ancoraDaCategoria(produto.categoriaSlug)}`,
+    dietas: produto.dietas,
+    alergenos: produto.alergenos,
+    hrefVoltar: `/${restauranteSlug}#produto-${produto.slug}`,
     modelo: temModeloUtilizavel(produto) ? montarModelo(produto) : null,
+    esgotadoEm: produto.esgotadoEm,
   };
 }
