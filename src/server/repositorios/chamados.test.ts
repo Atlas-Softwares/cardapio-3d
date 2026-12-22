@@ -71,6 +71,10 @@ describe("mesaAceitaChamados", () => {
     await expect(mesaAceitaChamados("mesa-desligada", 1, t("mesa-desligada", 1))).resolves.toBe(false);
     await expect(mesaAceitaChamados("mesa-oculta", 1, t("mesa-oculta", 1))).resolves.toBe(false);
     await expect(mesaAceitaChamados("nao-existe", 1, t("nao-existe", 1))).resolves.toBe(false);
+    // Slug que não é texto no formato público (Server Action chamada à mão) nem chega ao banco.
+    await expect(mesaAceitaChamados({ slug: "mesa-a" }, 10, t("mesa-a", 10))).resolves.toBe(false);
+    await expect(mesaAceitaChamados("MESA-A", 10, t("MESA-A", 10))).resolves.toBe(false);
+    await expect(registrarChamado(["mesa-a"], 4, "garcom", t("mesa-a", 4), semIp)).resolves.toEqual({ tipo: "indisponivel" });
   });
 });
 
