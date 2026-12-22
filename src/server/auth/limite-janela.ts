@@ -14,11 +14,27 @@ function diaUtc(agora: Date) {
 }
 
 /**
+ * Origem usada nos limites públicos: o IPv4 inteiro ou, no IPv6, só a rede /64.
+ * DECISÃO: uma casa ou um celular recebe uma /64 inteira e troca o endereço à vontade;
+ * contar cada IPv6 separado deixaria uma pessoa só passar do limite por IP.
+ */
+export function origemDoIp(ip: string): string {
+  if (!ip.includes(":")) return ip;
+  const [esquerda, direita = ""] = ip.split("::");
+  const partes = (texto: string) => (texto ? texto.split(":") : []);
+  const inicio = partes(esquerda);
+  const fim = partes(direita);
+  const grupos = ip.includes("::") ? [...inicio, ...Array(8 - inicio.length - fim.length).fill("0"), ...fim] : inicio;
+  return `${grupos.slice(0, 4).map((grupo) => grupo.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
+/**
  * Chave de um contador por IP sem guardar o IP: HMAC com sal diário (segredo dos QRs + dia).
  * O mesmo IP gera outra chave no dia seguinte, e sem o segredo não dá para testar IPs.
+ * IPv6 conta pela rede /64 (origemDoIp).
  */
 export function chaveHashDoIp(prefixo: string, ip: string, agora = new Date(), segredo = segredoDosQr() ?? "sem-segredo") {
-  return `${prefixo}${createHmac("sha256", segredo).update(`${diaUtc(agora)}:${ip}`).digest("hex")}`;
+  return `${prefixo}${createHmac("sha256", segredo).update(`${diaUtc(agora)}:${origemDoIp(ip)}`).digest("hex")}`;
 }
 
 /** Tira os contadores vencidos (de login e dos limites públicos) em lotes pequenos. */
