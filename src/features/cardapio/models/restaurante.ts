@@ -40,10 +40,10 @@ export type Restaurante = {
 /**
  * Slugs que nunca podem ser de restaurante, porque são rotas ou pastas do próprio
  * sistema: /painel (admin do restaurante), /plataforma (admin da Atlas), /prova-ar,
- * /arquivos (arquivos enviados), /modelos (arquivos públicos de demonstração) e /api.
+ * /arquivos (arquivos enviados), /modelos (arquivos públicos de demonstração), /api e /privacidade.
  * O proxy também usa esta lista para não consultar o banco nessas rotas.
  */
-export const SLUGS_RESERVADOS = ["painel", "plataforma", "prova-ar", "arquivos", "modelos", "api"] as const;
+export const SLUGS_RESERVADOS = ["painel", "plataforma", "prova-ar", "arquivos", "modelos", "api", "privacidade"] as const;
 
 /** Diz se o slug é reservado pelo sistema (e por isso não pode ser de um restaurante). */
 export function slugReservado(slug: string): boolean {
