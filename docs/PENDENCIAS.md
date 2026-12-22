@@ -1,0 +1,86 @@
+# Pendências do escopo
+
+Comparação item por item do `docs/ESCOPO.md` (com foco nos critérios de aceitação, §9) e do `docs/VALIDACAO.md` com o código.
+
+- **Data:** 22/12/2026.
+- **Código comparado:** a `develop` local do maestro (`9108020`). Ela já inclui a carga do 3D com "Tentar de novo" (`feat/carregamento-modelo`), a página `/privacidade` e `fix/seguranca-onda-7`. O `origin/develop` (`cf17f7e`) ainda não tem esses três.
+- **Branches ainda fora da develop, citadas na tabela:**
+  - `feat/modelo-otimizar-no-envio` (item 14);
+  - `fix/glb-apoiado-na-mesa` (feita neste pente fino, por cima do item 14).
+
+**Situações:**
+- **Feito:** está no código, com teste automatizado.
+- **Parcial:** parte está no código; o que falta vem descrito na linha.
+- **Falta:** não existe no código.
+- **Só o usuário:** depende de um aparelho, de um prato real ou de uma decisão que não temos daqui.
+
+> Câmera, ancoragem e escala real **não** estão validadas. Nenhum teste físico foi registrado até hoje (tabela "Testes físicos realizados" vazia no `VALIDACAO.md`). Build, testes e navegador de desktop não contam (ESCOPO §9).
+
+## Resumo das lacunas
+
+1. **Teste físico do AR em Android e iPhone (só o usuário).** É o que falta para fechar 6 dos 10 critérios do §9: AR abre, prato apoiado na mesa, ver de vários ângulos, escala travada e real, GLB = USDZ, voltar do visualizador nativo com o QR à mão. O roteiro está na seção "Testes físicos pendentes" do `VALIDACAO.md` e no passo 4 do cadastro ("Testar no celular").
+2. **Modelo 3D de um prato real do restaurante (só o usuário).** É dependência da entrega (ESCOPO §4). Hoje existem só o abacate demonstrativo (Khronos, CC0, com crédito) e o prato de teste de 28 cm.
+   - O "Criar 3D com uma foto" não resolve: gera um prato redondo com a foto por cima e não avisa, nem no painel nem no cardápio, que é uma aproximação. O ESCOPO §4 pede não apresentar isso como reprodução fiel. Decisão do usuário (ver §4 na tabela).
+3. **USDZ enviado pelo restaurante (parcial).** O servidor não consegue medir o USDZ, então a equivalência com o GLB só se confirma no iPhone. Por isso o AR desse produto fica desligado até o "Sim, bateu" no celular. Sem USDZ, o Quick Look usa o arquivo que o model-viewer gera do próprio GLB (mesma escala por construção, a conferir no aparelho).
+4. **Base do prato na mesa para GLB enviado direto (corrigido em `fix/glb-apoiado-na-mesa`, `c14e4a0`).** Antes, só o script de preparo e a calibração do painel punham a base em Y = 0; um GLB enviado sem calibrar podia flutuar ou atravessar a mesa. Falta integrar (depende de `feat/modelo-otimizar-no-envio`).
+5. **`VALIDACAO.md` desatualizado (corrigido nesta branch).** Os achados A1 (roteiro 4) e A2/A3 (roteiro 5) estavam "Aberto", mas foram corrigidos (A1 conferido no roteiro 5; A2/A3 em `06d050c`, ainda sem nova passada no navegador). A tabela de testes automatizados parava em 05/12.
+6. **Fora do código, mas bloqueia a entrega:**
+   - **Repositório que a Vercel publica.** O commit no ar já não existia no repositório Atlas; confirme qual repositório a Vercel lê antes de dizer que uma correção está no ar.
+   - **`fix/segredo-qr-por-restaurante`** continua fora da develop: conflita com `fix/seguranca-onda-7` e exige soltar a trava antiga no Neon (DEPLOY.md, seção 6).
+
+## Critérios de aceitação (ESCOPO §9)
+
+| Requisito | Situação | Onde está no código | O que falta |
+|---|---|---|---|
+| O produto abre em 3D no cardápio | Feito | `features/visualizador-3d/views/visualizador-3d.tsx` (model-viewer com capa, "Girar em 3D", progresso e dica de gesto); conferido nos roteiros de navegador 1 a 5 | Nada no código. No celular, entra no roteiro físico |
+| O botão de AR inicia a experiência em aparelhos compatíveis | Parcial (só o usuário) | `use-visualizador-3d.ts` (`canActivateAR`, `activateAR`, evento `ar-status` com "failed"); `atributos-ar.ts` (`ar-modes="webxr scene-viewer quick-look"`) | Teste físico em Android (WebXR/Scene Viewer) e iPhone (Quick Look) |
+| O prato fica sobre uma superfície horizontal | Parcial (só o usuário) | `ar-placement="floor"` em `atributos-ar.ts`. A base em Y = 0 vem do script (`scripts/modelos/cli.mjs`), da calibração do painel (`escalar-glb.ts`) e, para envio direto, de `fix/glb-apoiado-na-mesa` (`otimizar-glb.ts`) | Integrar `fix/glb-apoiado-na-mesa`; teste físico (ancoragem) |
+| Dá para observar de vários ângulos movendo o celular | Só o usuário | Feito pelo próprio visualizador do sistema (WebXR, Scene Viewer ou Quick Look) | Teste físico |
+| Escala corresponde às medidas e está travada | Parcial (só o usuário) | `ar-scale="fixed"`; conferência do arquivo contra o cadastro com 2% de tolerância (`modelos-3d/models/escala.ts`, `server/modelos/validar-upload.ts`); AR bloqueado com escala reprovada (`podeOferecerAr`, `gravarModeloDaFicha`); aviso acima de 10% na lista (item 14) | Comparar com um prato físico medido (28 cm) em Android e iPhone e registrar no `VALIDACAO.md` |
+| GLB e USDZ representam o mesmo tamanho | Parcial (só o usuário) | Com USDZ enviado, a escala fica "pendente" e o AR fica desligado até o "Sim, bateu" (`gravarModeloDaFicha`). Sem USDZ, o model-viewer gera o do Quick Look a partir do GLB | O servidor não mede USDZ (não há leitor de USD no projeto). Confirmar no iPhone |
+| Aparelhos incompatíveis acessam o cardápio e o 3D | Feito | Aviso "Este aparelho não abre a câmera em 3D…" e 3D na página (`visualizador-3d.tsx`, `aviso-visualizador.tsx`); produtos sem modelo ficam com foto | Conferir num aparelho real sem AR (item da lista de pendentes físicos) |
+| O administrador troca o modelo sem editar código | Feito | Painel, etapa 3 "Modelo 3D" (`admin-modelo-3d/views/editor-modelo-3d.tsx`: "Trocar", "Remover modelo"); servidor em `salvarProdutoComArquivos` | Nada |
+| Identidade e arquivos isolados por restaurante | Feito | Chave `<restauranteId>/<produtoId>/<sha256>.<ext>` (`server/armazenamento/local.ts`); `exigirAdminDe` em todo repositório do painel; temporários só do próprio slug (`temporarios.ts`); testes de isolamento | Nada |
+| Link e QR de avaliação continuam funcionando | Parcial (só o usuário) | QR no cabeçalho, com diálogo e link `writereview` (`cardapio/views/qr-avaliacao.tsx`, `cabecalho-restaurante.tsx`) | Teste físico: voltar do Quick Look e do Scene Viewer com o QR ainda acessível |
+
+## Demais requisitos do escopo
+
+| § | Requisito | Situação | Onde está no código | O que falta |
+|---|---|---|---|---|
+| 1 | Fluxo cardápio → produto → foto, descrição, preço e 3D → "Ver na minha mesa" → voltar | Feito (no navegador) | `features/cardapio`, `visualizador-3d`; folha "Como funciona" (`folha-como-funciona.tsx`) | Teste físico do trecho com câmera |
+| 1 | Prato ancorado enquanto o celular se move | Só o usuário | Responsabilidade do visualizador nativo / WebXR | Teste físico |
+| 2 | model-viewer com WebXR, Scene Viewer e Quick Look | Feito | `atributos-ar.ts`, `@google/model-viewer` 4.x | — |
+| 2 | HTTPS no teste de AR e em produção | Feito | Produção na Vercel (`cardapio-3d-atlas.vercel.app`); o passo 4 do painel avisa quando o endereço não é HTTPS | Confirmar qual repositório a Vercel publica (resumo, item 6) |
+| 2 | Detectar suporte e tratar falha de abertura | Feito | `canActivateAR`, `ar-status` "failed" e `activateAR().catch` em `use-visualizador-3d.ts`, com aviso na tela | — |
+| 3 | Registrar largura, profundidade e altura reais | Feito | Etapa 2 do cadastro; colunas `largura_cm`, `profundidade_cm`, `altura_cm` | — |
+| 3 | Conferir o modelo contra as medidas | Feito | `conferirDimensoes` no navegador e no servidor; tabela "O tamanho do arquivo confere?" no editor | — |
+| 3 | Padronizar unidades e escala na preparação | Feito | `scripts/modelos/cli.mjs` (medir, calibrar, validar); calibração "Aplicar tamanho real" no painel | — |
+| 3 | Posicionar e girar sem mudar o tamanho | Parcial (só o usuário) | `ar-scale="fixed"` | Teste físico |
+| 3 | Origem do modelo apoiada na mesa | Parcial | Script e calibração já faziam; envio direto em `fix/glb-apoiado-na-mesa` | Integrar a correção |
+| 4 | Receber modelos de fotogrametria, modelagem ou do restaurante | Feito | Campo "origem" do modelo; guia "Escanear o prato" (`guia-escanear.tsx`); envio de GLB/USDZ | — |
+| 4 | Não tratar uma foto como reconstrução fiel do prato | Parcial (decisão do usuário) | "Criar 3D com uma foto" (`foto-para-3d.tsx`, `prato-da-foto.ts`) gera um prato redondo com a foto por cima, gravado com origem "restaurante" (`use-editor-modelo-3d.ts`). Nem o painel nem o cardápio dizem que é uma aproximação | Decidir com o usuário: (a) uma frase na folha do painel ("É uma aproximação: o formato do prato com a sua foto por cima"); (b) um selo "3D aproximado" no cardápio, que pede uma nova origem do modelo (migration) |
+| 4 | Modelo demonstrativo com licença e origem | Feito | Abacate Khronos (CC0), com selo "demonstrativo" e crédito na ficha (`produto-view.tsx`) | — |
+| 4 | Modelo de um prato real | Só o usuário | — | Produzir ou escanear um prato real do restaurante |
+| 5 | Foto de capa, GLB, USDZ, medidas, situação da escala, liga/desliga AR, prévia 3D | Feito | Cadastro em 4 etapas (`admin/views/produtos-view.tsx`, `admin-modelo-3d`) | — |
+| 5 | Orientações para testar no celular | Feito | Etapa 4 "Testar no celular" (`teste-no-celular.tsx`: passos, QR do produto, aviso de HTTPS, "O tamanho bateu?") | O item 16 (`feat/orientacoes-teste-celular`) acrescenta o passo a passo na etapa 3 |
+| 5 | Atualizar modelos sem código; arquivos separados por restaurante com a mesma autorização | Feito | Ver §9 | — |
+| 5 | Validar tamanho, formato e carregamento dos arquivos | Feito | Limites de 15 MB, GLB v2 autocontido, sem Draco/meshopt/KTX2, texturas (`arquivo.ts`, `leitor-modelo.ts`, `validar-upload.ts`), USDZ como ZIP armazenado; o servidor carrega o GLB inteiro para medir | — |
+| 5 | Não ligar AR público sem modelo utilizável; prato sem modelo continua com foto | Feito | `temModeloUtilizavel`, `podeOferecerAr`; `arHabilitado` só com escala conferida no servidor | — |
+| 6 | Capa antes do modelo | Feito | `poster` e capa sobre o palco até o modelo carregar | — |
+| 6 | Modelos sob demanda | Feito | O model-viewer só monta depois de "Girar em 3D" ou "Ver na minha mesa"; a antecipação do GLB começa só com a intenção no botão (`use-antecipar-glb.ts`) | — |
+| 6 | Progresso e "Tentar de novo" | Feito | `carga-3d.ts`, `use-visualizador-3d.ts` (`feat/carregamento-modelo`, na develop local) | Push da develop |
+| 6 | Otimizar geometria e texturas preservando a aparência | Parcial | Script de preparo (texturas, JPEG opcional); no envio pelo painel, `feat/modelo-otimizar-no-envio` (dedup, prune, texturas ≤ 2048 px). Sem compressão de geometria (decisão: Draco/meshopt dependeriam de CDN bloqueada pela CSP) | Integrar o item 14. Se a geometria pesar, avaliar hospedar o decodificador meshopt no próprio site (pede o pacote `meshoptimizer`) |
+| 6 | Otimizações compatíveis com os visualizadores | Parcial (só o usuário) | Só formatos que todos leem (sem Draco, meshopt nem KTX2) | Confirmar no teste físico |
+| 6 | Nada flutuando, atravessando a mesa ou com escala errada | Parcial | Escala: conferência e bloqueio do AR. Base: ver §3 | Integrar `fix/glb-apoiado-na-mesa`; teste físico |
+| 7 | QR clicável no canto superior direito, independente do AR | Feito | Cabeçalho do cardápio; aparece com ou sem AR | — |
+| 7 | Avaliação acessível ao voltar do visualizador nativo | Parcial (só o usuário) | O cardápio não depende do visualizador nativo para o cabeçalho | Teste físico |
+| 8 | Prova funcional antes do painel | Feito | `/prova-ar` e onda 1 (histórico no plano) | Falta a parte física da prova |
+| 9 | Registrar testes automatizados, de navegador e físicos | Parcial | `docs/VALIDACAO.md` | Registrar os testes físicos quando acontecerem |
+
+## Achados abertos no `VALIDACAO.md`
+
+| Achado | Situação | Onde | O que falta |
+|---|---|---|---|
+| Roteiro 4, A1: foco no `<body>` ao abrir e voltar do prato | Corrigido e conferido no roteiro 5 (2a, 2b) | `titulo-produto.tsx`, `foco-navegacao.ts` | Nada (status atualizado nesta branch) |
+| Roteiro 5, A2: produto aberto de lista rolada fica sob o cabeçalho | Corrigido em `06d050c` (`scrollTo(0, 0)` antes de focar o título) | `titulo-produto.tsx` | Conferir no próximo roteiro de navegador |
+| Roteiro 5, A3: "Ver cardápio completo" deixa o foco no `<body>` | Corrigido em `06d050c` (foco vai para a busca) | `busca-sem-resultado.tsx`, `cardapio-interativo.tsx` | Conferir no próximo roteiro de navegador |

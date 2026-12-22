@@ -6,6 +6,7 @@ Cardápio digital white-label com realidade aumentada. Outros documentos:
 
 - Escopo: [`ESCOPO.md`](./ESCOPO.md).
 - Registro de testes: [`VALIDACAO.md`](./VALIDACAO.md).
+- Pendências do escopo (o que falta para os critérios de aceitação): [`PENDENCIAS.md`](./PENDENCIAS.md).
 - Preparo dos arquivos 3D: [`MODELOS.md`](./MODELOS.md).
 - Design (Figma, tokens, telas): [`DESIGN.md`](./DESIGN.md).
 
