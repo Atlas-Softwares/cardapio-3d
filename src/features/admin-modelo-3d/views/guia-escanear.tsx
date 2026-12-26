@@ -1,7 +1,7 @@
 "use client";
 
-// Folha "Escanear com o celular": apps gratuitos que exportam GLB/USDZ, dicas de captura e
-// QR que abre o painel no celular para enviar o arquivo direto de lá.
+// Folha "Escanear com o celular": preparar o prato, escanear com um app, exportar o GLB certo e
+// QR que abre o painel no celular para enviar o arquivo e calibrar o diâmetro.
 import QRCode from "qrcode";
 import { ScanLine, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
@@ -31,8 +31,9 @@ function svgDoQr(link: string) {
  * DECISÃO: fotogrametria no navegador não é viável e APIs de escaneamento são pagas; o
  * restaurante usa um app gratuito no celular e envia o GLB pelo próprio painel no celular.
  * DECISÃO: os preços dos apps não são prometidos; o texto pede para conferir na loja.
- * DECISÃO: as dicas de realismo não citam nomes de modos de cada app (mudam entre versões e
- * não foram conferidos); falam do efeito: qualidade maior, textura grande, menos redução.
+ * DECISÃO: nenhum app é citado pelo nome nem por botões ou modos (mudam entre versões e não
+ * foram conferidos); o texto pede GLB, sem Draco/meshopt (leitor-modelo.ts recusa), texturas até
+ * 2048 px (otimizar-glb.ts reduz o que passar) e metros, como a calibração espera.
  */
 export function GuiaEscanear({ restauranteSlug, nomeProduto, produtoSlug, classeBotao }: PropsGuiaEscanear) {
   const dialogo = useRef<HTMLDialogElement>(null);
@@ -62,38 +63,40 @@ export function GuiaEscanear({ restauranteSlug, nomeProduto, produtoSlug, classe
             onClick={() => dialogo.current?.close()}><X aria-hidden="true" className="mx-auto size-5" /></button>
         </div>
 
-        <section aria-labelledby={`${titulo}-apps`} className="grid gap-2">
-          <h3 id={`${titulo}-apps`} className="font-semibold">1. Instale um app de escaneamento</h3>
+        <section aria-labelledby={`${titulo}-preparar`} className="grid gap-2">
+          <h3 id={`${titulo}-preparar`} className="font-semibold">1. Prepare o prato</h3>
           <ul className="grid list-disc gap-1 pl-5">
-            <li><strong>Scaniverse</strong> (Android e iPhone): exporta <strong>GLB</strong> e USDZ.</li>
-            <li><strong>Polycam</strong> (Android e iPhone): tem modo gratuito com limites; confira no app quais formatos de exportação o seu plano libera.</li>
-            <li><strong>Reality Composer</strong> (app da Apple, iPhone ou iPad com LiDAR e iOS 17 ou mais novo): a captura de objetos gera <strong>USDZ</strong>.</li>
+            <li><strong>Prato sozinho</strong> sobre a mesa: sem talheres, copos ou guardanapo encostados.</li>
+            <li>Luz difusa: perto de uma janela ou em dia nublado, sem sol direto e sem flash.</li>
+            <li>Fundo com textura (madeira, toalha estampada); evite superfícies lisas ou brilhantes.</li>
+            <li>Deixe espaço livre em volta da mesa para dar a volta inteira no prato.</li>
           </ul>
-          <p className="text-marca-texto-suave">Os preços e planos mudam: confira na loja antes de instalar. Prefira exportar <strong>GLB</strong>: é o arquivo que o painel mede e ajusta ao tamanho real; o iPhone usa um USDZ gerado a partir dele.</p>
         </section>
 
-        <section aria-labelledby={`${titulo}-dicas`} className="grid gap-2">
-          <h3 id={`${titulo}-dicas`} className="font-semibold">2. Capture o prato</h3>
+        <section aria-labelledby={`${titulo}-escanear`} className="grid gap-2">
+          <h3 id={`${titulo}-escanear`} className="font-semibold">2. Escaneie com um app no celular</h3>
+          <p>Use um app de <strong>escaneamento 3D por fotos</strong>. Há opções para Android e iPhone; antes de instalar, confira na loja se o app <strong>exporta em GLB</strong>. Planos, limites e preços mudam: confira no app.</p>
           <ul className="grid list-disc gap-1 pl-5">
-            <li>Luz difusa: perto de uma janela ou em dia nublado, sem sol direto e sem flash.</li>
-            <li>Prato sobre uma mesa com textura (madeira, toalha estampada); evite superfícies lisas ou brilhantes.</li>
             <li>Dê <strong>2 voltas completas</strong> em alturas diferentes: uma na altura do prato e outra de cima, inclinada.</li>
             <li>No modo de fotos, tire de <strong>60 a 80 fotos</strong>, com o prato inteiro no quadro e sem mexer nele.</li>
-            <li>No app, recorte a mesa para sobrar só o prato.</li>
-          </ul>
-          <h4 className="font-semibold">Para ficar mais realista</h4>
-          <ul className="grid list-disc gap-1 pl-5">
-            <li>Se o app oferecer um modo ou processamento de maior qualidade, use-o: demora mais, mas a textura sai melhor.</li>
-            <li>Na exportação, escolha a textura na maior resolução que couber em 15 MB.</li>
-            <li>Não reduza demais os polígonos: bordas do prato e a comida perdem volume.</li>
-            <li>Sol direto e flash deixam reflexos e sombras duras gravados na textura; prefira luz difusa.</li>
-            <li>Limpe o recorte: restos da mesa em volta do prato aparecem no AR.</li>
+            <li>No app, recorte a mesa para sobrar só o prato: restos da mesa em volta aparecem no AR.</li>
+            <li>Se o app oferecer um processamento de maior qualidade, use-o: demora mais, mas a textura sai melhor.</li>
           </ul>
         </section>
 
         <section aria-labelledby={`${titulo}-exportar`} className="grid gap-2">
-          <h3 id={`${titulo}-exportar`} className="font-semibold">3. Exporte e envie pelo celular</h3>
-          <p>Exporte em <strong>GLB</strong> (Android ou iPhone) ou, no iPhone, em <strong>USDZ</strong>, com até 15 MB. Depois aponte a câmera do celular para o código:</p>
+          <h3 id={`${titulo}-exportar`} className="font-semibold">3. Exporte o arquivo certo</h3>
+          <ul className="grid list-disc gap-1 pl-5">
+            <li>Formato <strong>GLB</strong>: vale para Android e iPhone (o iPhone usa um arquivo gerado a partir dele).</li>
+            <li><strong>Sem compressão</strong> Draco ou meshopt: se a exportação tiver essa opção, deixe desligada.</li>
+            <li>Texturas de até <strong>2048 px</strong> e arquivo de até <strong>15 MB</strong>; não reduza demais os polígonos, senão a comida perde volume.</li>
+            <li>Se o app pedir a unidade, escolha <strong>metros</strong>. O tamanho exato você acerta no painel, no passo 4.</li>
+          </ul>
+        </section>
+
+        <section aria-labelledby={`${titulo}-enviar`} className="grid gap-2">
+          <h3 id={`${titulo}-enviar`} className="font-semibold">4. Envie pelo celular e calibre</h3>
+          <p>Aponte a câmera do celular para o código:</p>
           {qr && (
             <div className="flex flex-wrap items-center gap-4">
               <svg className="block size-36 shrink-0" role="img" aria-label="QR Code do painel para abrir no celular" shapeRendering="crispEdges"
@@ -109,7 +112,7 @@ export function GuiaEscanear({ restauranteSlug, nomeProduto, produtoSlug, classe
             {produtoSlug
               ? <li>Depois de entrar, o celular abre {nomeProduto ? <strong>{nomeProduto}</strong> : "o prato"} direto no Modelo 3D: toque em <strong>Selecionar arquivo GLB</strong>.</li>
               : <li>Abra Produtos → {nomeProduto ? <strong>{nomeProduto}</strong> : "o prato"} → Modelo 3D e toque em <strong>Selecionar arquivo GLB</strong>.</li>}
-            <li>Informe o diâmetro real do prato em <strong>Calibrar o tamanho</strong>, aplique e salve o produto.</li>
+            <li>Meça o prato com uma régua, de uma borda à outra passando pelo centro, informe o <strong>diâmetro real</strong> em <strong>Calibrar o tamanho</strong>, aplique e salve o produto.</li>
           </ol>
           <p className="text-marca-texto-suave">{produtoSlug ? "" : "Produto novo: salve-o antes (mesmo sem modelo) para o código abrir o prato direto. "}Depois de salvar pelo celular, recarregue esta página antes de editar aqui.</p>
         </section>

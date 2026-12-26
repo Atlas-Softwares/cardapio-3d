@@ -1,5 +1,5 @@
 import { Document, NodeIO } from "@gltf-transform/core";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { beforeAll, expect, it, vi } from "vitest";
 import type { DimensoesFisicas, Modelo3D } from "@/shared/types/modelo-3d";
@@ -60,11 +60,20 @@ it("abre o guia de escaneamento com apps, dicas e o QR do painel, avisando do lo
   fireEvent.click(screen.getByRole("button", { name: "Escanear com o celular" }));
 
   const guia = screen.getByRole("dialog", { name: "Escanear o prato com o celular" });
-  expect(guia).toHaveTextContent("Scaniverse");
-  expect(guia).toHaveTextContent("Polycam");
+  // Passo a passo do prato na mesa até o arquivo certo, sem citar app pelo nome.
+  expect(within(guia).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+    "1. Prepare o prato", "2. Escaneie com um app no celular", "3. Exporte o arquivo certo", "4. Envie pelo celular e calibre",
+  ]);
+  expect(guia).toHaveTextContent("Prato sozinho");
+  expect(guia).toHaveTextContent("2 voltas completas");
   expect(guia).toHaveTextContent("60 a 80 fotos");
-  expect(guia).toHaveTextContent("Para ficar mais realista");
-  expect(guia).toHaveTextContent("Não reduza demais os polígonos");
+  expect(guia).toHaveTextContent("confira na loja se o app exporta em GLB");
+  expect(guia).toHaveTextContent("vale para Android e iPhone");
+  expect(guia).toHaveTextContent("Sem compressão Draco ou meshopt");
+  expect(guia).toHaveTextContent("Texturas de até 2048 px");
+  expect(guia).toHaveTextContent("escolha metros");
+  expect(guia).toHaveTextContent("informe o diâmetro real em Calibrar o tamanho");
+  expect(guia).not.toHaveTextContent(/Scaniverse|Polycam|Reality Composer/);
   expect(guia).toHaveTextContent("No celular, entre no painel com o mesmo e-mail e senha");
   expect(guia).toHaveTextContent("Risoto");
   expect(screen.getByRole("img", { name: "QR Code do painel para abrir no celular" })).toBeInTheDocument();
