@@ -7,7 +7,8 @@ Você vai precisar de três coisas na Vercel: um banco Postgres (Neon), um armaz
 ## 1. Banco de dados (Neon)
 
 1. No projeto da Vercel, abra **Storage → Create Database → Neon (Postgres)** e ligue o banco ao projeto.
-2. A integração cria a variável **`DATABASE_URL`** sozinha. Confira em **Settings → Environment Variables** que ela existe para **Production** (e para **Preview**, se for usar).
+2. A integração cria a variável **`DATABASE_URL`** sozinha. Confira em **Settings → Environment Variables** que ela existe para **Production**.
+3. **Preview usa outro banco.** Não marque **Preview** na `DATABASE_URL` de produção. Para os deploys de branch, crie no Neon uma **branch do banco** (**Branches → Create branch**, a partir da principal) e cadastre a URL dela como `DATABASE_URL` (e `DATABASE_URL_UNPOOLED`) só no ambiente **Preview**, junto com `CARDAPIO_BANCO_PREVIEW=1`. Veja "Preview (deploys de branch)" na seção 3.
 
 **Tabelas:** você não precisa criar nada à mão. Na **primeira conexão**, o app aplica as migrations da pasta `drizzle/` (com uma trava no banco, para duas funções não migrarem ao mesmo tempo). As próximas versões também migram sozinhas.
 
@@ -19,6 +20,8 @@ O disco das funções da Vercel não guarda arquivos. Por isso fotos, logos e mo
 
 1. Em **Storage → Create → Blob**, crie um store e ligue-o ao projeto.
 2. A integração cria a variável **`BLOB_READ_WRITE_TOKEN`**. Com ela, o app passa a usar o Blob sozinho; sem ela, usa o disco, o que só serve no computador.
+
+**Preview:** de preferência, crie um segundo store só para o Preview e cadastre o token dele no ambiente **Preview**. Com o mesmo store, um teste no preview grava e apaga arquivos que a produção também usa.
 
 **Tipo de acesso: o store precisa ser privado.** O código grava e lê com `access: "private"`. Um store público não serve.
 
@@ -73,6 +76,27 @@ Em **Settings → Environment Variables**, para **Production**:
 **Depois de criar ou mudar uma variável, faça um novo deploy** (**Deployments → ⋯ → Redeploy**): as variáveis só valem para deploys novos. As que começam com `NEXT_PUBLIC_` entram no build.
 
 Não configure `CARDAPIO_BANCO_LOCAL` nem `CARDAPIO_PGLITE_DIR` na Vercel: são só para o banco local.
+
+### Preview (deploys de branch)
+
+Cada push de branch gera um deploy de **Preview**. Ele roda o código da branch, inclusive migrations que ainda não estão na `main`. Se o Preview usar o banco de produção, uma branch altera o banco do site no ar. Isso já aconteceu: a produção ficou com a `0011_versao_qr`, que só existia numa branch.
+
+Por isso, com `VERCEL_ENV=preview` (a Vercel preenche sozinha), **o app não aplica migrations**, a menos que `CARDAPIO_BANCO_PREVIEW=1` declare que o banco é só do preview:
+
+- Banco em dia: o preview funciona normalmente.
+- Migration pendente: o preview para com a mensagem *"Deploy de preview com migration pendente: as migrations não são aplicadas no preview para não alterar o banco de produção…"*, sem mexer no banco.
+
+Para o preview funcionar com migrations novas, cadastre **só no ambiente Preview**:
+
+| Variável | Valor |
+|---|---|
+| `DATABASE_URL` e `DATABASE_URL_UNPOOLED` | URLs da **branch do Neon** do preview (seção 1). Nunca as de produção. |
+| `CARDAPIO_BANCO_PREVIEW` | `1`. Só com a `DATABASE_URL` acima: é a declaração de que o banco não é o de produção. |
+| `BLOB_READ_WRITE_TOKEN` | De preferência, o token de um store só do Preview (seção 2). |
+| `CARDAPIO_SEGREDO_QR` | Um segredo diferente do de produção. |
+| `LOGIN_IP_HEADER` | `x-real-ip`, como na produção. |
+
+A branch do Neon começa como cópia da produção no momento da criação. Para recomeçar, apague a branch e crie de novo.
 
 ## 4. Primeiros dados
 
@@ -180,6 +204,7 @@ A cada cold start, o app confere as migrations (`src/server/db/migracoes.ts`):
 
 1. **Caminho rápido:** se a última migration do código já está aplicada, segue sem trava. É o caso normal.
 2. **Faltou migration:** numa única transação, pega a trava `pg_advisory_xact_lock(4203956)`, aplica o que falta e faz commit. A trava sai sozinha no commit ou no erro, inclusive com o pooler. Se outra conexão segurar a trava por mais de **15 s**, desiste com erro (`lock timeout`) em vez de travar.
+3. **Preview sem banco próprio** (`VERCEL_ENV=preview` sem `CARDAPIO_BANCO_PREVIEW=1`): em vez de aplicar, para com erro claro, sem transação nem trava (seção 3, "Preview").
 
 **Versões até `7aa9802`** usavam trava de sessão (`pg_advisory_lock`/`unlock`). Pela `DATABASE_URL` pooled (PgBouncer em modo transação), o unlock caía noutra conexão e a trava ficava presa. Sintomas: `/api/saude` com `banco=erro` depois de ~8 s, imagens de compartilhamento estourando 30 s, páginas abrindo só do cache. Depois do deploy da correção, o caminho rápido já não precisa da trava. Se uma trava antiga ainda atrapalhar (por exemplo, numa migration nova):
 
@@ -211,6 +236,17 @@ A cada cold start, o app confere as migrations (`src/server/db/migracoes.ts`):
 | Ninguém consegue entrar (*"Limite de tentativas atingido"*) | Falta `LOGIN_IP_HEADER=x-real-ip`. Configure, faça **Redeploy** e espere 15 minutos para o bloqueio vencer. |
 | QR das mesas com o endereço errado | Ajuste `NEXT_PUBLIC_SITE_URL` e faça **Redeploy** (ela entra no build). |
 | QR da mesa não mostra *Chamar garçom* | Falta `CARDAPIO_SEGREDO_QR`, o segredo mudou ou o QR foi impresso antes da assinatura: configure, faça **Redeploy** e imprima os cartões de novo em `/painel/qr-mesas`. |
+| Preview para com *"Deploy de preview com migration pendente…"* | Correto: a branch tem migration nova e o preview não tem banco próprio. Cadastre a branch do Neon e `CARDAPIO_BANCO_PREVIEW=1` no ambiente Preview (seção 3, "Preview") e faça **Redeploy**. |
 | Página de um restaurante dá 404 | O restaurante não está publicado. Publique em `/plataforma`. |
 
 Ainda deu errado? Para voltar à versão anterior, use **Deployments → o deploy anterior → ⋯ → Promote to Production** e depois investigue com calma.
+
+## 7. Testar pelo celular
+
+A câmera e o "Ver na minha mesa" só funcionam em **HTTPS**. Pelo `http://<IP do PC>:3000` da rede local, o celular abre o cardápio, mas não abre a câmera. Há três jeitos de testar no aparelho, do mais simples ao mais trabalhoso:
+
+1. **Produção já no ar** (`https://cardapio-3d-theta.vercel.app`). Já tem HTTPS. Entre no painel pelo celular, cadastre ou edite um prato do restaurante demo e use **Escanear o prato com o celular** ou **Criar o 3D com uma foto do prato**. Só tem o que já foi para a `main`, e o que você salvar fica no banco de produção.
+2. **Túnel HTTPS do PC**: um túnel (Cloudflare Tunnel, ngrok…) dá um endereço HTTPS público para o servidor de desenvolvimento. Testa o código local antes do commit, mas deixa o PC acessível pela internet enquanto o túnel está aberto e exige o `next dev` rodando (pesado com 8 GB). **Só com OK do Isaac**, e feche o túnel ao terminar.
+3. **Preview com banco separado**: faça push da branch e abra a URL do deploy de Preview no celular. Testa a branch sem tocar na produção, mas só depois de configurar o ambiente Preview (seção 3, "Preview"). Se a Vercel pedir login (**Deployment Protection**), entre com a conta da Vercel no celular.
+
+Para escanear um prato de verdade, o roteiro do painel está em `docs/GUIA-DO-RESTAURANTE.md` (seções 6 a 8), e o registro do teste físico, em `docs/VALIDACAO.md`.
