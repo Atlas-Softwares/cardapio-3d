@@ -33,6 +33,9 @@ export default defineConfig({
     // Mocks do Next.js, polyfills e matchers extras (toBeInTheDocument...).
     setupFiles: ["./src/test/setup.ts"],
 
+    // Banco migrado uma vez por execução; cada arquivo carrega a cópia (ver src/test/pglite-modelo.ts).
+    globalSetup: ["./src/test/pglite-modelo.ts"],
+
     // Os testes ficam ao lado do código: arquivo.test.ts(x).
     projects: [
       {
