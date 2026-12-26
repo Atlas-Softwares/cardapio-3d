@@ -1,6 +1,6 @@
 # Deploy na Vercel
 
-Guia para colocar o Cardápio 3D no ar. A produção atual é `https://cardapio-3d-theta.vercel.app`, publicada a partir da branch `main`.
+Guia para colocar o Cardápio 3D no ar. A produção atual é `https://cardapio-3d-atlas.vercel.app`, publicada a partir da branch `main`.
 
 Você vai precisar de três coisas na Vercel: um banco Postgres (Neon), um armazenamento de arquivos (Vercel Blob) e algumas variáveis de ambiente. O resto o próprio app faz.
 
@@ -66,7 +66,7 @@ Em **Settings → Environment Variables**, para **Production**:
 | `DATABASE_URL` | criada pelo Neon | Banco. Obrigatória. É a URL **pooled** (com `-pooler` no host): o site usa ela. |
 | `DATABASE_URL_UNPOOLED` | criada pelo Neon | URL **direta** (sem pooler). Só as migrations usam, numa conexão curta a cada cold start. Sem ela, as migrations vão pela `DATABASE_URL`, o que também funciona (seção 6, "Trava das migrations"). |
 | `BLOB_READ_WRITE_TOKEN` | criada pelo Blob | Fotos, logos e modelos 3D. Obrigatória para o painel funcionar. |
-| `NEXT_PUBLIC_SITE_URL` | `https://cardapio-3d-theta.vercel.app` (ou o domínio definitivo) | Endereço que vai no **QR das mesas**. Use o domínio final antes de imprimir os QRs. |
+| `NEXT_PUBLIC_SITE_URL` | `https://cardapio-3d-atlas.vercel.app` (ou o domínio definitivo) | Endereço que vai no **QR das mesas**. Use o domínio final antes de imprimir os QRs. |
 | `LOGIN_IP_HEADER` | `x-real-ip` | Cabeçalho que a Vercel preenche com o IP real do visitante. Sem ele, todos os logins dividem o mesmo contador por IP (30 tentativas a cada 15 minutos) e o painel pode travar para todo mundo. Também separa por cliente os limites de chamados de mesa (6 por minuto) e de eventos das estatísticas (60 por minuto); sem ele, valem só os limites do restaurante (30 chamados e 600 eventos por minuto). |
 | `CARDAPIO_SEGREDO_QR` | 32+ caracteres aleatórios (`node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`) | Assina o link de cada mesa no QR (`?mesa=N&t=...`). Sem ele, em produção, o botão **Chamar garçom** não aparece e `/painel/qr-mesas` avisa. Trocar o segredo invalida os QRs já impressos. |
 
@@ -129,7 +129,7 @@ Para apagar de vez, é opcional. Despublicar já basta. Se quiser apagar:
 Depois de cada deploy, rode (troque pelo seu domínio):
 
 ```bash
-curl -i https://cardapio-3d-theta.vercel.app/api/saude
+curl -i https://cardapio-3d-atlas.vercel.app/api/saude
 ```
 
 Com tudo certo, a resposta é **200** e parecida com esta:

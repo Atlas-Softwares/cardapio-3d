@@ -1,6 +1,6 @@
 # Mapa do projeto — Cardápio 3D
 
-_Última atualização: 22/12/2026, com a onda 9 (planilha das estatísticas, carga do 3D, página de privacidade e limites por mesa e por rede IPv6). Antes dela: `develop` (`0efce8f`) com as ondas 5, 6 e 7 (estatísticas, alergênicos e dietas, mesa com "Chamar garçom", esgotado e destaques, compartilhar, idiomas e diagnóstico do deploy). O maestro integra direto em `develop`, e `develop` vai para `main`, que é a produção (`cardapio-3d-theta.vercel.app`). Deploy e conferência: [`DEPLOY.md`](./DEPLOY.md)._
+_Última atualização: 22/12/2026, com a onda 9 (planilha das estatísticas, carga do 3D, página de privacidade e limites por mesa e por rede IPv6). Antes dela: `develop` (`0efce8f`) com as ondas 5, 6 e 7 (estatísticas, alergênicos e dietas, mesa com "Chamar garçom", esgotado e destaques, compartilhar, idiomas e diagnóstico do deploy). O maestro integra direto em `develop`, e `develop` vai para `main`, que é a produção (`cardapio-3d-atlas.vercel.app`). Deploy e conferência: [`DEPLOY.md`](./DEPLOY.md)._
 
 Cardápio digital white-label com realidade aumentada. Outros documentos:
 
