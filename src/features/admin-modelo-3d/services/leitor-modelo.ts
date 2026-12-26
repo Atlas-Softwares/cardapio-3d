@@ -59,7 +59,10 @@ export async function lerGlb(arquivo: File) {
   const suportadas = new Set(extensoes.map(({ EXTENSION_NAME }) => EXTENSION_NAME));
   if (json.extensionsUsed?.some((ext) => extensoesBloqueadas.has(ext)) ||
     json.extensionsRequired?.some((ext) => !suportadas.has(ext))) {
-    throw new Error("O GLB usa uma extensão incompatível. Exporte sem Draco, meshopt ou KTX2.");
+    // Mesma mensagem de MENSAGEM_GLB_COMPRIMIDO (modelos-3d/models/arquivo.ts, só do servidor).
+    throw new Error(json.extensionsUsed?.some((ext) => extensoesBloqueadas.has(ext))
+      ? "Este GLB veio comprimido (Draco, meshopt ou KTX2), e o cardápio não consegue abrir esse formato. Exporte de novo no app de escaneamento em GLB sem compressão: desligue a compressão de malha e de textura nas opções de exportação, se houver."
+      : "O GLB usa uma extensão incompatível. Exporte de novo sem extensões extras.");
   }
 
   let documento: Document;

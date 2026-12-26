@@ -69,7 +69,7 @@ describe("lerGlb", () => {
   it.each(["KHR_draco_mesh_compression", "EXT_meshopt_compression", "KHR_texture_basisu"])(
     "rejeita a extensão bloqueada %s",
     async (extensao) => {
-      await expect(lerGlb(glb({ asset, extensionsUsed: [extensao] }))).rejects.toThrow(/extensão incompatível/);
+      await expect(lerGlb(glb({ asset, extensionsUsed: [extensao] }))).rejects.toThrow(/veio comprimido \(Draco, meshopt ou KTX2\).*GLB sem compressão/);
     },
   );
 
