@@ -12,6 +12,7 @@ import { classesPainel as css } from "@/features/admin/views/classes-painel";
 import type { PropsTesteNoCelular } from "../models/editor-modelo-3d";
 import { useTesteNoCelular } from "../view-models/use-teste-no-celular";
 import { AvisoStatus } from "./aviso-status";
+import { origemDoNavegador, situacaoEndereco } from "../models/endereco-teste";
 
 /** Formato dos identificadores públicos do cardápio. */
 const slugPublico = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -34,7 +35,7 @@ function useQrDoProduto(caminho?: string) {
   useEffect(() => {
     if (!caminho) return;
     let ativo = true;
-    const url = new URL(caminho, window.location.origin).href;
+    const url = new URL(caminho, origemDoNavegador()).href;
     void import("qrcode").then(({ default: QRCode }) =>
       QRCode.toDataURL(url, { width: 180, margin: 4, errorCorrectionLevel: "M" }),
     ).then((imagem) => {
@@ -112,7 +113,12 @@ export function TesteNoCelular(props: PropsTesteNoCelular) {
 
       <section aria-labelledby={`${id}-qr`} className={`${css.secao} grid grid-cols-1 justify-items-center gap-4 text-center max-sm:p-4`}>
         <h3 id={`${id}-qr`} className="justify-self-start text-lg leading-6 font-semibold">Abra no celular</h3>
-        {qr ? (
+        {qr && situacaoEndereco(qr.url) === "local" ? (
+          <AvisoStatus tom="atencao" titulo="Este endereço só abre neste computador">
+            O painel está aberto em {semProtocolo(qr.url).split("/")[0]}, que o celular não alcança. Para testar,
+            entre no painel pelo celular no endereço publicado do cardápio (com https://) e abra este produto.
+          </AvisoStatus>
+        ) : qr ? (
           <>
             {qr.imagem ? (
               <Image src={qr.imagem} alt="QR Code da página pública do produto" width={180} height={180} unoptimized
@@ -132,9 +138,16 @@ export function TesteNoCelular(props: PropsTesteNoCelular) {
           </p>
         )}
         <div className="w-full text-left">
-          <AvisoStatus tom="info" titulo="Precisa de HTTPS">
-            A câmera só abre em endereço seguro (https://). No computador não dá para testar.
-          </AvisoStatus>
+          {qr && situacaoEndereco(qr.url) === "sem-https" ? (
+            <AvisoStatus tom="atencao" titulo="Este endereço não tem HTTPS">
+              O celular abre a página e gira o 3D, mas a câmera do “Ver na minha mesa” não abre sem https://.
+              Use o endereço publicado do cardápio para o teste completo.
+            </AvisoStatus>
+          ) : (
+            <AvisoStatus tom="info" titulo="Precisa de HTTPS">
+              A câmera só abre em endereço seguro (https://). No computador não dá para testar.
+            </AvisoStatus>
+          )}
         </div>
       </section>
     </div>
