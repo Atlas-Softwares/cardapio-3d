@@ -73,10 +73,10 @@ describe("lerGlb", () => {
     },
   );
 
-  it("rejeita textura de 2049 px", async () => {
-    // Cabeçalho PNG com IHDR de 2049 por 1 px, suficiente para medir a textura.
+  it("rejeita textura de 4097 px (o servidor só reduz até 4096)", async () => {
+    // Cabeçalho PNG com IHDR de 4097 por 1 px, suficiente para medir a textura.
     const png = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13,
-      73, 72, 68, 82, 0, 0, 8, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0);
+      73, 72, 68, 82, 0, 0, 16, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0);
     const arquivo = glb({
       asset,
       buffers: [{ byteLength: png.length }],
@@ -84,7 +84,7 @@ describe("lerGlb", () => {
       images: [{ bufferView: 0, mimeType: "image/png" }],
       textures: [{ source: 0 }],
     }, png);
-    await expect(lerGlb(arquivo)).rejects.toThrow(/acima de 2048 px/);
+    await expect(lerGlb(arquivo)).rejects.toThrow(/acima de 4096 px/);
   });
 });
 

@@ -213,3 +213,45 @@ it("pede medidas positivas para um GLB e mostra falhas de leitura", async () => 
   expect(await screen.findByText(/Preencha largura, profundidade e altura/)).toBeVisible();
   expect(screen.getByRole("switch")).toBeDisabled();
 });
+
+it("modelo já salvo: compara as medidas lidas pelo servidor e mostra a tabela quando não confere", () => {
+  const salvo: Modelo3D = {
+    glbUrl: "/arquivos/demo/modelo.glb", posterUrl: "", dimensoes, validacaoEscala: "reprovada",
+    arHabilitado: false, origem: "restaurante",
+    // Exportado em centímetros: 100 vezes maior que o prato.
+    medidasArquivo: { larguraCm: 2800, profundidadeCm: 2800, alturaCm: 250 },
+  };
+  render(<Formulario restauranteSlug="demo" dimensoes={dimensoes} valor={salvo} onChange={vi.fn()} />);
+  expect(screen.getByText("O modelo está maior que o prato")).toBeVisible();
+  expect(screen.getByText(/O arquivo mede 2\.800 cm de largura, mas você cadastrou 28 cm/)).toBeVisible();
+  const tabela = screen.getByRole("table");
+  expect(within(tabela).getAllByText("2.800 cm")).toHaveLength(2);
+  expect(screen.getByText("Trocar o arquivo")).toBeVisible();
+});
+
+it("modelo já salvo sem as medidas do servidor mantém o aviso geral", () => {
+  const salvo: Modelo3D = {
+    glbUrl: "/arquivos/demo/modelo.glb", posterUrl: "", dimensoes, validacaoEscala: "reprovada",
+    arHabilitado: false, origem: "restaurante",
+  };
+  render(<Formulario restauranteSlug="demo" dimensoes={dimensoes} valor={salvo} onChange={vi.fn()} />);
+  expect(screen.getByText("O tamanho do arquivo não confere")).toBeVisible();
+  expect(screen.queryByRole("table")).not.toBeInTheDocument();
+});
+
+it("modelo salvo criado a partir de uma foto: avisa que é aproximação e oferece o escaneamento", () => {
+  const base: Modelo3D = {
+    glbUrl: "/arquivos/demo/prato-da-foto.glb", posterUrl: "", dimensoes, validacaoEscala: "validada-arquivo",
+    arHabilitado: false, origem: "restaurante",
+  };
+  const { rerender } = render(<Formulario restauranteSlug="demo" dimensoes={dimensoes} valor={{ ...base, pratoDaFoto: true }} onChange={vi.fn()} />);
+  const titulo = screen.getByText("Este 3D é uma aproximação");
+  const aviso = titulo.closest("div.movimento-aparecer") as HTMLElement;
+  expect(aviso).toHaveTextContent(/formato do prato com a sua foto por cima/);
+  expect(aviso).toHaveTextContent(/a comida não tem o volume nem os detalhes reais/);
+  expect(within(aviso).getByRole("button", { name: "Escanear com o celular" })).toBeVisible();
+
+  // Outro arquivo (sem a marca): o aviso some.
+  rerender(<EditorModelo3D restauranteSlug="demo" produtoSlug="outro" dimensoes={dimensoes} valor={base} onChange={vi.fn()} />);
+  expect(screen.queryByText("Este 3D é uma aproximação")).not.toBeInTheDocument();
+});

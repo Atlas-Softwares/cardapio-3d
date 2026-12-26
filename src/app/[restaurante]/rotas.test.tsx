@@ -66,6 +66,8 @@ describe("layout /[restaurante]", () => {
 
     expect(screen.getByTestId("tema-restaurante").style.getPropertyValue("--marca-primaria")).toBe("#ff5a1f");
     expect(screen.getByRole("link", { name: "Restaurante Demonstração (exemplo)" })).toHaveAttribute("href", "/demo");
+    expect(screen.getByRole("contentinfo")).toContainElement(screen.getByRole("link", { name: "Privacidade e uso de dados" }));
+    expect(screen.getByRole("link", { name: "Privacidade e uso de dados" })).toHaveAttribute("href", "/privacidade");
     const qr = screen.getByRole("button", { name: "Avalie no Google" });
     expect(qr.querySelector("svg")).toBeInTheDocument();
     fireEvent.click(qr);

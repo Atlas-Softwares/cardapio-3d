@@ -130,6 +130,12 @@ export type Dicionario = {
     erroTitulo: string;
     /** Explicação da falha ao carregar. */
     erroTexto: string;
+    /** Explicação quando a carga parou de avançar (rede lenta). */
+    erroLentoTexto: string;
+    /** Falha por falta de conexão. */
+    semInternetTitulo: string;
+    /** Explicação da falta de conexão (o 3D volta sozinho). */
+    semInternetTexto: string;
     /** Botão de nova tentativa. */
     tentarDeNovo: string;
     /** Falha ao abrir a câmera. */
@@ -283,6 +289,9 @@ const PT: Dicionario = {
     dicaGesto: "Arraste para girar · pince para aproximar",
     erroTitulo: "Não foi possível carregar o 3D",
     erroTexto: "Pode ser a internet. A foto e as medidas continuam aqui.",
+    erroLentoTexto: "A internet está lenta e o 3D parou de carregar. A foto e as medidas continuam aqui.",
+    semInternetTitulo: "Você está sem internet",
+    semInternetTexto: "O 3D carrega sozinho quando a conexão voltar. A foto e as medidas continuam aqui.",
     tentarDeNovo: "Tentar de novo",
     arFalhouTitulo: "Não foi possível abrir a câmera",
     arFalhouTexto: "Gire o prato aqui com o dedo. Você pode tentar de novo depois.",
@@ -394,6 +403,9 @@ const EN: Dicionario = {
     dicaGesto: "Drag to rotate · pinch to zoom",
     erroTitulo: "Couldn't load the 3D view",
     erroTexto: "It may be the connection. The photo and measurements are still here.",
+    erroLentoTexto: "The connection is slow and the 3D view stopped loading. The photo and measurements are still here.",
+    semInternetTitulo: "You are offline",
+    semInternetTexto: "The 3D view loads by itself when the connection is back. The photo and measurements are still here.",
     tentarDeNovo: "Try again",
     arFalhouTitulo: "Couldn't open the camera",
     arFalhouTexto: "Rotate the dish here with your finger. You can try again later.",
@@ -506,6 +518,9 @@ const ES: Dicionario = {
     dicaGesto: "Arrastra para girar · pellizca para acercar",
     erroTitulo: "No se pudo cargar el 3D",
     erroTexto: "Puede ser la conexión. La foto y las medidas siguen aquí.",
+    erroLentoTexto: "La conexión está lenta y el 3D dejó de cargar. La foto y las medidas siguen aquí.",
+    semInternetTitulo: "Estás sin internet",
+    semInternetTexto: "El 3D se carga solo cuando vuelva la conexión. La foto y las medidas siguen aquí.",
     tentarDeNovo: "Intentar de nuevo",
     arFalhouTitulo: "No se pudo abrir la cámara",
     arFalhouTexto: "Gira el plato aquí con el dedo. Puedes intentarlo de nuevo más tarde.",

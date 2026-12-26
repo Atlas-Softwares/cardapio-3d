@@ -11,6 +11,7 @@ import { metadadosNaoEncontrado, metadadosRestaurante } from "@/features/cardapi
 import { comCompartilhamento } from "@/features/compartilhar/view-models/metadados-compartilhamento";
 import { CabecalhoRestaurante } from "@/features/cardapio/views/cabecalho-restaurante";
 import { TemaRestaurante } from "@/features/cardapio/views/tema-restaurante";
+import { RodapeCardapio } from "@/features/privacidade/views/rodape-cardapio";
 import { idiomasAtivos } from "@/features/idiomas/models/idiomas";
 import { ProvedorIdioma } from "@/features/idiomas/view-models/contexto-idioma";
 
@@ -45,7 +46,7 @@ export async function generateMetadata({ params }: { params: ParamsRestaurante }
     : metadadosNaoEncontrado();
 }
 
-/** Layout com tema, cabeçalho (logo, nome) e QR de avaliação; slug inexistente → 404. */
+/** Layout com tema, cabeçalho (logo, nome), QR de avaliação e rodapé com o link de privacidade; slug inexistente → 404. */
 export default async function RestauranteLayout({ children, params }: RestauranteLayoutProps) {
   const { restaurante: slug } = await params;
   const restaurante = await obterRestaurante(slug);
@@ -60,6 +61,7 @@ export default async function RestauranteLayout({ children, params }: Restaurant
       <ProvedorIdioma habilitados={idiomasAtivos(restaurante.idiomas)}>
         <CabecalhoRestaurante cabecalho={montarCabecalho(restaurante, qrSvg)} />
         {children}
+        <RodapeCardapio />
       </ProvedorIdioma>
     </TemaRestaurante>
   );

@@ -62,7 +62,7 @@ describe("slugReservado", () => {
     expect(slugReservado("painel")).toBe(true);
     expect(slugReservado("Painel")).toBe(true);
     expect(slugReservado("prova-ar")).toBe(true);
-    for (const slug of ["plataforma", "arquivos", "modelos", "api"]) expect(slugReservado(slug)).toBe(true);
+    for (const slug of ["plataforma", "arquivos", "modelos", "api", "privacidade"]) expect(slugReservado(slug)).toBe(true);
     expect(slugReservado("demo")).toBe(false);
   });
 });

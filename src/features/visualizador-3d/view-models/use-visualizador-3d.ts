@@ -1,6 +1,14 @@
 import type { ModelViewerElement } from "@google/model-viewer";
 import { useEffect, useRef, useState } from "react";
 
+import {
+  estaOnline,
+  LIMITE_SEM_PROGRESSO_MS,
+  motivoDaFalha,
+  percentualExibido,
+  type MotivoFalha,
+} from "../models/carga-3d";
+
 /** Estado da carga 3D, independente da disponibilidade de AR. */
 type Carga = "capa" | "carregando" | "pronto" | "erro";
 
@@ -17,6 +25,7 @@ export function useVisualizador3D(glbUrl: string, arPermitido: boolean) {
   const [carga, setCarga] = useState<Carga>("capa");
   const [percentual, setPercentual] = useState(0);
   const [ar, setAr] = useState<Ar>("verificando");
+  const [motivoFalha, setMotivoFalha] = useState<MotivoFalha | null>(null);
 
   useEffect(() => {
     const elemento = elementoRef.current;
@@ -25,6 +34,16 @@ export function useVisualizador3D(glbUrl: string, arPermitido: boolean) {
     let ativo = true;
     let verificacao: ReturnType<typeof setInterval> | undefined;
     let limiteVerificacao: ReturnType<typeof setTimeout> | undefined;
+    // Prazo sem progresso: zera a cada avanço e encerra a tentativa se a rede parar.
+    let prazoSemProgresso: ReturnType<typeof setTimeout> | undefined;
+    // Depois de uma falha, eventos atrasados do elemento antigo não mudam mais nada.
+    let encerrada = false;
+
+    /** (Re)começa a contar o prazo sem progresso. */
+    function vigiarProgresso() {
+      clearTimeout(prazoSemProgresso);
+      prazoSemProgresso = setTimeout(() => falhar(true), LIMITE_SEM_PROGRESSO_MS);
+    }
 
     /** Encerra a consulta de suporte e cancela seu prazo. */
     function encerrarVerificacao() {
@@ -41,9 +60,9 @@ export function useVisualizador3D(glbUrl: string, arPermitido: boolean) {
         /** Operação que originou o evento. */
         reason?: string;
       }>).detail;
-      if (!reason || reason === "model-load") {
-        setPercentual(Math.round(totalProgress * 100));
-      }
+      if (encerrada || (reason && reason !== "model-load")) return;
+      vigiarProgresso();
+      setPercentual(percentualExibido(totalProgress));
     }
 
     /** Consulta o suporte após o model-viewer resolver seus modos de AR. */
@@ -55,6 +74,8 @@ export function useVisualizador3D(glbUrl: string, arPermitido: boolean) {
 
     /** Conclui o carregamento e atualiza o suporte disponível. */
     function aoCarregar() {
+      if (encerrada) return;
+      clearTimeout(prazoSemProgresso);
       setCarga("pronto");
       verificarAr();
       setAr((atual) => atual === "verificando" ? "ar-indisponivel" : atual);
@@ -64,10 +85,19 @@ export function useVisualizador3D(glbUrl: string, arPermitido: boolean) {
       }
     }
 
+    /** Encerra a tentativa e guarda o motivo, para o aviso dizer o que fazer. */
+    function falhar(travou: boolean) {
+      if (encerrada) return;
+      encerrada = true;
+      clearTimeout(prazoSemProgresso);
+      encerrarVerificacao();
+      setMotivoFalha(motivoDaFalha(estaOnline(globalThis.navigator), travou));
+      setCarga("erro");
+    }
+
     /** Mantém a opção de repetir a carga em caso de erro. */
     function aoErro() {
-      encerrarVerificacao();
-      setCarga("erro");
+      falhar(false);
     }
 
     /** Preserva o 3D após falhas de abertura no visualizador de AR. */
@@ -82,6 +112,7 @@ export function useVisualizador3D(glbUrl: string, arPermitido: boolean) {
     elemento.addEventListener("load", aoCarregar);
     elemento.addEventListener("error", aoErro);
     elemento.addEventListener("ar-status", aoEstadoAr);
+    vigiarProgresso();
 
     // O src entra após o registro dos listeners, inclusive quando a biblioteca já está em cache.
     void import("@google/model-viewer").then(() => {
@@ -100,6 +131,7 @@ export function useVisualizador3D(glbUrl: string, arPermitido: boolean) {
 
     return () => {
       ativo = false;
+      clearTimeout(prazoSemProgresso);
       encerrarVerificacao();
       elemento.removeEventListener("progress", aoProgresso);
       elemento.removeEventListener("load", aoCarregar);
@@ -113,6 +145,7 @@ export function useVisualizador3D(glbUrl: string, arPermitido: boolean) {
     setCarga("carregando");
     setPercentual(0);
     setAr("verificando");
+    setMotivoFalha(null);
     setTentativa((atual) => atual + 1);
   }
 
@@ -125,5 +158,5 @@ export function useVisualizador3D(glbUrl: string, arPermitido: boolean) {
     });
   }
 
-  return { elementoRef, tentativa, carga, percentual, ar, carregar, abrirAr };
+  return { elementoRef, tentativa, carga, percentual, ar, motivoFalha, carregar, abrirAr };
 }

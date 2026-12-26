@@ -1,6 +1,9 @@
 // Situação de cada produto na lista do painel (docs/DESIGN.md, seções 5 e 7):
 // diz ao dono do restaurante, em linguagem simples, o que falta para o prato aparecer
 // em 3D na mesa do cliente.
+import { formatarCm, formatarPercentual, NOME_MEDIDA } from "@/features/admin-modelo-3d/models/texto-escala";
+import { maiorDivergencia } from "@/features/modelos-3d/models/escala";
+
 import type { ProdutoPainel } from "./painel";
 
 /** As situações possíveis, da mais resolvida à mais simples. */
@@ -45,6 +48,23 @@ export function situacaoDoProduto(produto: ProdutoPainel): SituacaoProduto {
   if (modelo.validacaoEscala === "reprovada") return "revise-a-escala";
   if (modelo.validacaoEscala === "validada-aparelho") return "testado-no-celular";
   return "falta-testar";
+}
+
+/**
+ * Aviso da lista quando o arquivo 3D salvo diverge mais de 10% do cadastro em alguma medida
+ * (medidas lidas pelo servidor no envio). Ex.: "O arquivo 3D mede 2.800 cm de largura e o
+ * cadastro diz 28 cm (diferença de 9.900%). Confira as medidas ou a unidade do arquivo."
+ * Sem modelo, sem medidas lidas ou dentro do limite, devolve null.
+ */
+export function avisoDeDivergencia(produto: ProdutoPainel): string | null {
+  const modelo = produto.modelo;
+  const cadastro = produto.dimensoes ?? modelo?.dimensoes;
+  if (!modelo?.medidasArquivo || !cadastro) return null;
+  const pior = maiorDivergencia(modelo.medidasArquivo, cadastro);
+  if (!pior) return null;
+  const diferenca = Number.isFinite(pior.erroRelativo) ? ` (diferença de ${formatarPercentual(pior.erroRelativo)})` : "";
+  return `O arquivo 3D mede ${formatarCm(pior.medidoCm)} de ${NOME_MEDIDA[pior.eixo].toLowerCase()} e o cadastro diz ` +
+    `${formatarCm(pior.esperadoCm)}${diferenca}. Confira as medidas ou a unidade em que o arquivo foi exportado.`;
 }
 
 /**

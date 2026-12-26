@@ -3,7 +3,7 @@
 // Produtos do painel (Figma 10:28 e 10:193; docs/DESIGN.md, seção 7): lista com a
 // situação de cada prato e o cadastro em etapas (Foto e dados → Medidas do prato →
 // Modelo 3D → Testar no celular), com confirmação antes de excluir.
-import { ArrowLeft, ArrowRight, Ban, Check, Plus, Smartphone, Star, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Ban, Camera, Check, Plus, Smartphone, Star, Trash2, TriangleAlert } from "lucide-react";
 import { idiomasAtivos, type Traducoes } from "@/features/idiomas/models/idiomas";
 import { CamposTraducao } from "@/features/idiomas/views/campos-traducao";
 import Image from "next/image";
@@ -17,7 +17,7 @@ import { formatarPreco } from "@/features/cardapio/models/preco";
 import type { DimensoesFisicas, Modelo3D } from "@/shared/types/modelo-3d";
 
 import { slugDoNome, type ProdutoPainel } from "../models/painel";
-import { resumoDasSituacoes, situacaoDoProduto } from "../models/situacao-produto";
+import { avisoDeDivergencia, resumoDasSituacoes, situacaoDoProduto } from "../models/situacao-produto";
 import { DialogoConfirmacao, useConfirmacao } from "../view-models/use-confirmacao";
 import { usePainel } from "../view-models/painel-store";
 import type { RascunhoProduto } from "../view-models/use-rascunho-produto";
@@ -602,6 +602,14 @@ export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho, produtoI
                 {[nomeCategoria.get(item.categoriaSlug), formatarPreco(item.precoCentavos),
                   item.esgotadoHoje && TEXTO_ESGOTADO, item.destaque && "Em destaque"].filter(Boolean).join(" · ")}
               </p>
+              <AvisoDivergencia texto={avisoDeDivergencia(item)} />
+              {item.modelo?.pratoDaFoto && (
+                // ESCOPO §4: o 3D feito a partir de uma foto é uma aproximação (detalhes no editor).
+                <p className="mt-1 flex items-start gap-1.5 text-sm text-marca-texto-suave">
+                  <Camera aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                  <span>3D aproximado, criado a partir de uma foto</span>
+                </p>
+              )}
             </div>
             <div className="col-start-2 md:col-start-auto"><SeloSituacao situacao={situacaoDoProduto(item)} /></div>
             <div className={`${classesPainel.acoes} col-start-2 md:col-start-auto`}>
@@ -631,4 +639,15 @@ export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho, produtoI
     </div>
     {solicitado && <DialogoConfirmacao pedido={pedido} responder={responder} />}
   </section>;
+}
+
+/** Aviso da lista quando o arquivo 3D salvo diverge mais de 10% do cadastro (ícone + texto, nunca só cor). */
+function AvisoDivergencia({ texto }: { texto: string | null }) {
+  if (!texto) return null;
+  return (
+    <p className="mt-1 flex items-start gap-1.5 text-sm font-semibold text-status-atencao-texto">
+      <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      <span>{texto}</span>
+    </p>
+  );
 }

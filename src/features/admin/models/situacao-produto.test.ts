@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Modelo3D } from "@/shared/types/modelo-3d";
 
 import type { ProdutoPainel } from "./painel";
-import { resumoDasSituacoes, situacaoDoProduto } from "./situacao-produto";
+import { avisoDeDivergencia, resumoDasSituacoes, situacaoDoProduto } from "./situacao-produto";
 
 const medidas = { larguraCm: 28, profundidadeCm: 28, alturaCm: 4 };
 
@@ -54,5 +54,26 @@ describe("resumoDasSituacoes", () => {
     );
     expect(resumoDasSituacoes([produto(undefined, false)])).toBeNull();
     expect(resumoDasSituacoes([])).toBeNull();
+  });
+});
+
+describe("avisoDeDivergencia", () => {
+  it("avisa quando o arquivo salvo diverge mais de 10% em alguma medida, citando a pior", () => {
+    const aviso = avisoDeDivergencia(produto({ medidasArquivo: { larguraCm: 2800, profundidadeCm: 2800, alturaCm: 400 } }));
+    expect(aviso).toMatch(/^O arquivo 3D mede 2\.800 cm de largura e o cadastro diz 28 cm \(diferença de 9\.900%\)\./);
+    expect(aviso).toMatch(/unidade em que o arquivo foi exportado/);
+    expect(avisoDeDivergencia(produto({ medidasArquivo: { larguraCm: 28, profundidadeCm: 28, alturaCm: 5 } })))
+      .toMatch(/4 cm \(diferença de 25%\)/);
+  });
+
+  it("fica quieto até 10%, sem modelo ou sem as medidas lidas do arquivo", () => {
+    expect(avisoDeDivergencia(produto({ medidasArquivo: { larguraCm: 30.8, profundidadeCm: 28, alturaCm: 4 } }))).toBeNull();
+    expect(avisoDeDivergencia(produto({ medidasArquivo: undefined }))).toBeNull();
+    expect(avisoDeDivergencia(produto())).toBeNull();
+  });
+
+  it("arquivo sem volume em um eixo também gera o aviso", () => {
+    expect(avisoDeDivergencia(produto({ medidasArquivo: { larguraCm: 28, profundidadeCm: 28, alturaCm: 0 } })))
+      .toMatch(/mede 0 cm de altura e o cadastro diz 4 cm \(diferença de 100%\)/);
   });
 });

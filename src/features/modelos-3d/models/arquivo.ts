@@ -5,6 +5,9 @@ import { compressTexture, getTextureChannelMask, listTextureSlots } from "@gltf-
 // DECISÃO: limites de publicação, em bytes decimais e pixels.
 export const LIMITE_GLB_BYTES = 15_000_000;
 export const LIMITE_TEXTURA_PX = 2048;
+// DECISÃO: no envio pelo painel, aceita texturas de até 4096 px (16,7 milhões de pixels,
+// o mesmo teto das fotos); o servidor reduz para 2048 px antes de publicar.
+export const LIMITE_TEXTURA_ENVIO_PX = 4096;
 const slotsJpeg = ["baseColorTexture", "occlusionTexture", "metallicRoughnessTexture"];
 const extensoesBloqueadas = ["KHR_draco_mesh_compression", "EXT_meshopt_compression", "KHR_texture_basisu"];
 

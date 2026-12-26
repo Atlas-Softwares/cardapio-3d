@@ -14,6 +14,7 @@ export async function obterDadosPainel(restauranteSlug: string): Promise<DadosPa
     restaurante: {
       slug: identidade.slug, nome: identidade.nome, logo: identidade.logoUrl, tema: identidade.tema,
       avaliacaoGoogleUrl: identidade.avaliacaoGoogleUrl ?? undefined, idiomas: identidade.idiomas,
+      horarios: identidade.horarios,
     },
     categorias: categorias.map(({ id, slug, nome, ordem, traducoes }) => ({ id, slug, nome, ordem, restauranteSlug, traducoes })),
     produtos: produtos.map(({ produtos: produto, modelos_3d: modelo }) => {
@@ -32,6 +33,8 @@ export async function obterDadosPainel(restauranteSlug: string): Promise<DadosPa
           usdzUrl: modelo.usdzChave ? urlModelo(modelo.usdzChave, restauranteSlug, "usdz") : undefined,
           posterUrl: modelo.posterUrl, validacaoEscala: modelo.validacaoEscala,
           arHabilitado: modelo.arHabilitado, origem: modelo.origem, credito: modelo.credito ?? undefined,
+          medidasArquivo: modelo.medidasArquivo,
+          ...(modelo.medidasArquivo.pratoDaFoto ? { pratoDaFoto: true } : {}),
         } : undefined,
       };
     }),
