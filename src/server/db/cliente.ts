@@ -6,7 +6,7 @@ import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
 import { drizzle as drizzleLite } from "drizzle-orm/pglite";
 import { migrate as migrarLite } from "drizzle-orm/pglite/migrator";
 import { Client, Pool } from "pg";
-import { aplicarMigrations, lerMigrations, urlDasMigrations } from "./migracoes";
+import { aplicarMigrations, lerMigrations, podeAplicarMigrations, urlDasMigrations } from "./migracoes";
 import * as schema from "./schema";
 
 const migrationsFolder = resolve("drizzle");
@@ -17,10 +17,11 @@ async function conectar() {
     // DECISÃO: as migrations usam uma conexão própria e curta, pela URL direta quando existir
     // (DATABASE_URL_UNPOOLED), com trava de transação; o site usa o pool da DATABASE_URL (pooled).
     // Ver src/server/db/migracoes.ts e docs/DEPLOY.md ("Trava das migrations").
+    // No preview da Vercel só migra com CARDAPIO_BANCO_PREVIEW=1 (banco só do preview).
     const migrador = new Client({ connectionString: urlDasMigrations() ?? process.env.DATABASE_URL });
     await migrador.connect();
     try {
-      await aplicarMigrations(migrador, lerMigrations(migrationsFolder));
+      await aplicarMigrations(migrador, lerMigrations(migrationsFolder), { podeAplicar: podeAplicarMigrations() });
     } finally {
       await migrador.end().catch(() => undefined);
     }

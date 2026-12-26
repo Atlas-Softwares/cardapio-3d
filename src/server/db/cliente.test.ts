@@ -47,6 +47,8 @@ beforeEach(() => {
   vi.stubEnv("DATABASE_URL_UNPOOLED", undefined);
   vi.stubEnv("CARDAPIO_BANCO_LOCAL", undefined);
   vi.stubEnv("CARDAPIO_PGLITE_DIR", undefined);
+  vi.stubEnv("VERCEL_ENV", undefined);
+  vi.stubEnv("CARDAPIO_BANCO_PREVIEW", undefined);
 });
 
 afterEach(async () => {
@@ -62,11 +64,24 @@ describe("conexão do banco", () => {
     const [primeiro, segundo] = await Promise.all([obterBanco(), obterBanco()]);
     expect(primeiro).toBe(segundo);
     expect(drivers.construirMigrador).toHaveBeenCalledExactlyOnceWith({ connectionString: "postgres://ep-x.neon.tech/cardapio" });
-    expect(drivers.aplicar).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ query: drivers.migrador.query }), []);
+    expect(drivers.aplicar).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ query: drivers.migrador.query }), [], { podeAplicar: true });
     expect(drivers.migrador.end).toHaveBeenCalledOnce();
     expect(drivers.construirPool).toHaveBeenCalledExactlyOnceWith({ connectionString: "postgres://ep-x-pooler.neon.tech/cardapio" });
     await fecharBanco();
     expect(drivers.pool.end).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["preview sem banco próprio só confere", "preview", undefined, false],
+    ["preview com banco próprio declarado migra", "preview", "1", true],
+    ["produção na Vercel migra", "production", undefined, true],
+  ])("%s", async (_caso, vercel, bancoPreview, podeAplicar) => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("DATABASE_URL", "postgres://ep-x-pooler.neon.tech/cardapio");
+    vi.stubEnv("VERCEL_ENV", vercel);
+    vi.stubEnv("CARDAPIO_BANCO_PREVIEW", bancoPreview);
+    await obterBanco();
+    expect(drivers.aplicar).toHaveBeenCalledExactlyOnceWith(expect.anything(), [], { podeAplicar });
   });
 
   it("sem a URL direta, migra pela DATABASE_URL", async () => {
