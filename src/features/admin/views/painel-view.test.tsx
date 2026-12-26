@@ -246,6 +246,21 @@ describe("telas do painel", () => {
     expect(nome).toHaveAccessibleDescription("Já existe uma categoria com esse nome.");
   });
 
+  it("no celular, “Tirar foto agora” abre a câmera e vale como capa; a galeria continua no outro campo", () => {
+    render(<PainelView base={base} EditorModelo3D={EditorTeste} />);
+    fireEvent.click(screen.getByRole("button", { name: "Produtos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Novo produto" }));
+    const galeria = screen.getByLabelText("Foto de capa");
+    expect(galeria).not.toHaveAttribute("capture");
+    expect(galeria).toBeRequired();
+    const camera = screen.getByLabelText("Tirar foto agora");
+    expect(camera).toHaveAttribute("capture", "environment");
+    expect(camera).toHaveAttribute("accept", "image/jpeg,image/png,image/webp");
+    fireEvent.change(camera, { target: { files: [new File(["foto"], "camera.jpg", { type: "image/jpeg" })] } });
+    // A foto tirada na hora preenche a capa: o campo da galeria deixa de ser obrigatório.
+    expect(galeria).not.toBeRequired();
+  });
+
   it("envia a foto e o GLB e usa o status do modelo devolvido pelo servidor", async () => {
     const foto = { url: "/arquivos/foto.webp", descricao: "Salada", ilustrativa: false };
     const dimensoes = { larguraCm: 20, profundidadeCm: 18, alturaCm: 4.5 };

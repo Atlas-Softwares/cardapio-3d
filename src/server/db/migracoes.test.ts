@@ -2,7 +2,10 @@
 import { PGlite } from "@electric-sql/pglite";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { aplicarMigrations, CHAVE_TRAVA_MIGRATIONS, lerMigrations, urlDasMigrations, type ExecutorSql } from "./migracoes";
+import {
+  aplicarMigrations, CHAVE_TRAVA_MIGRATIONS, ERRO_PREVIEW_SEM_BANCO_PROPRIO, lerMigrations, podeAplicarMigrations, urlDasMigrations,
+  type ExecutorSql,
+} from "./migracoes";
 
 const migrations = lerMigrations(resolve("drizzle"));
 const bancos: PGlite[] = [];
@@ -57,6 +60,23 @@ describe("aplicarMigrations", () => {
     expect(rows[0].total).toBe(migrations.length);
   });
 
+  it("sem permissão (preview): em dia segue pelo caminho rápido; pendente falha sem alterar o banco", async () => {
+    const { banco, executor, query } = novoBanco();
+    await aplicarMigrations(executor, migrations.slice(0, -1));
+    query.mockClear();
+    await expect(aplicarMigrations(executor, migrations, { podeAplicar: false })).rejects.toThrow(ERRO_PREVIEW_SEM_BANCO_PROPRIO);
+    expect(comandos(query).some((texto) => /begin|advisory|create (schema|table)|insert into/.test(texto))).toBe(false);
+    const { rows } = await banco.query<{ total: number }>("select count(*)::int as total from drizzle.__drizzle_migrations");
+    expect(rows[0].total).toBe(migrations.length - 1);
+    // Banco vazio também não é criado.
+    const vazio = novoBanco();
+    await expect(aplicarMigrations(vazio.executor, migrations, { podeAplicar: false })).rejects.toThrow(/preview/);
+    expect(comandos(vazio.query).some((texto) => /begin|create (schema|table)/.test(texto))).toBe(false);
+    // Em dia: nada a aplicar, não falha.
+    await aplicarMigrations(executor, migrations);
+    expect(await aplicarMigrations(executor, migrations, { podeAplicar: false })).toEqual({ tipo: "em-dia" });
+  });
+
   it("erro no meio: desfaz tudo (rollback) e repassa o erro", async () => {
     const { banco, executor } = novoBanco();
     const quebrada = [...migrations, { ...migrations.at(-1)!, folderMillis: Number.MAX_SAFE_INTEGER, sql: ["select * from tabela_que_nao_existe"] }];
@@ -71,5 +91,19 @@ describe("urlDasMigrations", () => {
     expect(urlDasMigrations({ DATABASE_URL: "postgres://pooler", DATABASE_URL_UNPOOLED: " postgres://direta " })).toBe("postgres://direta");
     expect(urlDasMigrations({ DATABASE_URL: "postgres://pooler", DATABASE_URL_UNPOOLED: "" })).toBe("postgres://pooler");
     expect(urlDasMigrations({})).toBeNull();
+  });
+});
+
+describe("podeAplicarMigrations", () => {
+  it.each([
+    [{}, true],
+    [{ VERCEL_ENV: "production" }, true],
+    [{ VERCEL_ENV: "development" }, true],
+    [{ VERCEL_ENV: "preview" }, false],
+    [{ VERCEL_ENV: "preview", CARDAPIO_BANCO_PREVIEW: "0" }, false],
+    [{ VERCEL_ENV: "preview", CARDAPIO_BANCO_PREVIEW: "true" }, false],
+    [{ VERCEL_ENV: " preview ", CARDAPIO_BANCO_PREVIEW: " 1 " }, true],
+  ])("%o → %s", (ambiente, esperado) => {
+    expect(podeAplicarMigrations(ambiente)).toBe(esperado);
   });
 });

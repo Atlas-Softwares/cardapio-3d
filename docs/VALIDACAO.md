@@ -316,8 +316,8 @@ Prints: `C:/Users/cicer/cardapio-wt/validacao-navegador-2/*.png` (relatório com
 
 | Achado | Severidade | Onde | Status |
 |---|---|---|---|
-| A2: em 390 px, o produto aberto de uma lista rolada até o fim abre com `scrollY` 49, e o link "Cardápio" fica coberto pelo cabeçalho fixo: topo do link em 31 px, cabeçalho até 64 px, e `elementFromPoint` no centro do link devolve o cabeçalho. Quem toca no topo para voltar acerta o link do cabeçalho (vai para `/demo` sem a busca e sem a posição). Acontece na 1ª e na 2ª abertura. **Passo a passo:** em 390×844, abra `/demo`, role até o fim (`scrollY` 108), toque no card "Pão de queijo". O produto (893 px de altura) abre em `scrollY` 49. **Causa provável:** o roteador só rola até a nova página quando o topo dela não está visível; como o produto é curto, a rolagem da lista é limitada a 49 px e o topo do `main` continua visível. Em 1280 não ocorre, porque a lista não rola. **Sugestão:** no `TituloProduto`, quando o foco vem do card (`consumirFoco("produto")`), rolar para o topo (`scrollTo(0, 0)`) antes de focar o `h1` | Média | `features/cardapio/views/titulo-produto.tsx` | Corrigido em `06d050c` (`scrollTo(0, 0)` antes de focar o título, com teste). Falta conferir no navegador |
-| A3: "Ver cardápio completo" (no estado vazio) some ao ser ativado, e o foco cai no `<body>`. **Passo a passo:** em `/demo?dieta=vegano`, busque "suco", ative "Ver cardápio completo"; `activeElement` = `BODY`. O "×" da busca já devolve o foco ao campo; sugestão: fazer o mesmo aqui | Baixa | `features/cardapio/views/cardapio-interativo.tsx` | Corrigido em `06d050c` (o foco vai para a busca, com teste). Falta conferir no navegador |
+| A2: em 390 px, o produto aberto de uma lista rolada até o fim abre com `scrollY` 49, e o link "Cardápio" fica coberto pelo cabeçalho fixo: topo do link em 31 px, cabeçalho até 64 px, e `elementFromPoint` no centro do link devolve o cabeçalho. Quem toca no topo para voltar acerta o link do cabeçalho (vai para `/demo` sem a busca e sem a posição). Acontece na 1ª e na 2ª abertura. **Passo a passo:** em 390×844, abra `/demo`, role até o fim (`scrollY` 108), toque no card "Pão de queijo". O produto (893 px de altura) abre em `scrollY` 49. **Causa provável:** o roteador só rola até a nova página quando o topo dela não está visível; como o produto é curto, a rolagem da lista é limitada a 49 px e o topo do `main` continua visível. Em 1280 não ocorre, porque a lista não rola. **Sugestão:** no `TituloProduto`, quando o foco vem do card (`consumirFoco("produto")`), rolar para o topo (`scrollTo(0, 0)`) antes de focar o `h1` | Média | `features/cardapio/views/titulo-produto.tsx` | Corrigido em `06d050c` (`scrollTo(0, 0)` antes de focar o título, com teste). **Conferido** no roteiro 6 (26/12) |
+| A3: "Ver cardápio completo" (no estado vazio) some ao ser ativado, e o foco cai no `<body>`. **Passo a passo:** em `/demo?dieta=vegano`, busque "suco", ative "Ver cardápio completo"; `activeElement` = `BODY`. O "×" da busca já devolve o foco ao campo; sugestão: fazer o mesmo aqui | Baixa | `features/cardapio/views/cardapio-interativo.tsx` | Corrigido em `06d050c` (o foco vai para a busca, com teste). **Conferido** no roteiro 6 (26/12) |
 
 **Observações (não bloqueiam):**
 - **O1:** no passo 1 do cadastro não há "Salvar produto" ("Fechar formulário" e "Continuar: medidas"). Para mudar só uma dieta de um prato pronto, é preciso ir até "Medidas do prato" para salvar.
@@ -327,6 +327,26 @@ Prints: `C:/Users/cicer/cardapio-wt/validacao-navegador-2/*.png` (relatório com
 - **O5 (já existia):** no produto sem modelo, "Imagem ilustrativa" aparece duas vezes: dentro do próprio SVG de demonstração e na legenda. **Corrigida em `fix/observacoes-teste-5`:** o texto saiu dos 13 SVGs de demonstração; fica só a legenda da página, que é lida pelo leitor de tela e traduzida.
 
 **Dados de teste no banco do `teste5`:** os admins da Cantina `teste5-320@`, `teste5-390@`, `teste5-1280@` e `teste5b-1280@cantina.test`, e as visitas extras somadas às estatísticas.
+
+### Roteiro 6 de 26/12/2026 (`2b49aa4`, develop, maestro)
+
+Conferência só dos achados A2 e A3 do roteiro 5.
+
+- **Ambiente:** repositório principal com o código da `develop` (`2b49aa4`), `next dev -p 3000` e o PGlite local fora do OneDrive (`CARDAPIO_PGLITE_DIR=C:/Users/cicer/cardapio-dados/pglite`).
+- **Método:** Edge headless pelo `playwright-core` que já está no projeto (canal `msedge`, sem baixar navegador).
+  - A2 em 390×844, móvel e com toque.
+  - A3 em 1280×900, com o foco no botão e Enter.
+  - Leitura de `scrollY`, `getBoundingClientRect`, `elementFromPoint` e `document.activeElement`.
+- Sem prints.
+
+**Nada aqui valida câmera, AR, ancoragem ou escala real.**
+
+| # | O que | Resultado |
+|---|---|---|
+| 1 | A2: produto aberto da lista rolada até o fim | OK: a lista estava em `scrollY` 489. O "Pão de queijo (porção)" abre em `/demo/pao-de-queijo` com `scrollY` 0. O link "Cardápio" fica com o topo a 80 px, abaixo do cabeçalho, e `elementFromPoint` no centro dele devolve o próprio link. O foco vai para o `h1` |
+| 2 | A3: "Ver cardápio completo" no estado vazio | OK: em `/demo?dieta=vegano` com a busca "suco", o estado vazio aparece. Ativado pelo teclado, ele limpa tudo (URL `/demo`, busca vazia), e o foco vai para o campo "Buscar prato ou bebida" (`input type=search`), não para o `body` |
+
+**Achados:** nenhum.
 
 ## Testes físicos realizados
 

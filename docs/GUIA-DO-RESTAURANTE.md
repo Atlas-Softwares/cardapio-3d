@@ -49,19 +49,35 @@ A etapa **Modelo 3D** oferece três caminhos. Escolha o mais prático para você
 
 ### A. Escanear o prato com o celular (mais realista)
 
-Abra **Escanear o prato com o celular** e siga os 3 passos da tela:
+Abra **Escanear o prato com o celular** e siga os 4 passos da tela. Você vai precisar do celular, de uma régua e de uns 15 minutos.
 
-1. **Instale um app de escaneamento**: Polycam ou Scaniverse (Android e iPhone), ou Reality Composer (iPhone ou iPad com LiDAR e iOS 17 ou mais novo). Os planos e os preços mudam, então confira na loja antes de instalar.
-2. **Capture o prato**: tire de 60 a 80 fotos em 2 voltas completas, uma na altura do prato e outra de cima, inclinada. Mantenha o prato inteiro no quadro e não mexa nele.
-3. **Exporte e envie pelo celular**: exporte em GLB, com até 15 MB. Aponte a câmera do celular para o QR Code do painel e entre com o mesmo e-mail e a mesma senha, porque o login do computador não passa para o celular. Depois toque em **Selecionar arquivo GLB**.
+**1. Prepare o prato**
 
-Para o prato ficar mais realista:
-
+- Deixe o **prato sozinho** na mesa: sem talheres, copos ou guardanapo encostados.
 - Use luz difusa: perto de uma janela ou num dia nublado, sem sol direto e sem flash. Sol e flash deixam reflexos e sombras gravados no prato.
-- Ponha o prato sobre uma mesa com textura (madeira, toalha estampada). Superfícies lisas ou brilhantes confundem o app.
+- Ponha o prato sobre um fundo com textura (madeira, toalha estampada). Superfícies lisas ou brilhantes confundem o app.
+- Deixe espaço livre em volta da mesa para dar a volta inteira no prato.
+
+**2. Escaneie com um app no celular**
+
+- Use um app de **escaneamento 3D por fotos**. Há opções para Android e iPhone. Antes de instalar, confira na loja se o app **exporta em GLB**. Planos, limites e preços mudam: confira no app.
+- Dê **2 voltas completas** em alturas diferentes: uma na altura do prato e outra de cima, inclinada.
+- No modo de fotos, tire de **60 a 80 fotos**, com o prato inteiro no quadro e sem mexer nele.
 - No app, recorte a mesa para sobrar só o prato. Os restos de mesa em volta aparecem no AR.
-- Se o app tiver um modo de maior qualidade, use-o. Demora mais, mas a textura sai melhor.
-- Na exportação, escolha a maior resolução de textura que couber em 15 MB e não reduza demais os polígonos.
+- Se o app tiver um processamento de maior qualidade, use-o. Demora mais, mas a textura sai melhor.
+
+**3. Exporte o arquivo certo**
+
+- Formato **GLB**. Ele vale para Android e iPhone: o iPhone usa um arquivo gerado a partir dele.
+- **Sem compressão** Draco ou meshopt. Se a exportação tiver essa opção, deixe desligada: o painel recusa arquivos comprimidos assim.
+- Texturas de até **2.048 pixels** e arquivo de até **15 MB**. Não reduza demais os polígonos, senão a comida perde volume.
+- Se o app pedir a unidade, escolha **metros**. O tamanho exato você acerta no painel, no passo 4.
+
+**4. Envie pelo celular e calibre**
+
+1. Aponte a câmera do celular para o QR Code da tela e entre no painel com o mesmo e-mail e a mesma senha, porque o login do computador não passa para o celular.
+2. No Modelo 3D do prato, toque em **Selecionar arquivo GLB** e escolha o arquivo exportado.
+3. Meça o prato com a régua, de uma borda à outra passando pelo centro, e informe o **diâmetro real** em **Calibrar o tamanho**. Aplique e salve o produto (mais detalhes na seção 7).
 
 Se o produto é novo, salve-o antes, mesmo sem modelo, para o QR Code abrir o prato direto no celular.
 
@@ -157,5 +173,5 @@ O que o cardápio guarda sobre os clientes (câmera, estatísticas, chamados do 
 - **"Ver na minha mesa" não aparece no prato**: confira se o prato tem modelo, se **Mostrar “Ver na minha mesa” no cardápio** está ligado e se o tamanho foi conferido. Em aparelhos sem AR, o botão não aparece de propósito.
 - **O prato aparece grande ou pequeno demais**: meça de novo e use **Calibrar o tamanho** (seção 7).
 - **O 3D não carrega no celular do cliente**: o cardápio avisa e oferece **Tentar de novo**. Se a internet estiver lenta, o aviso diz isso. Sem internet, o 3D carrega sozinho quando a conexão volta. A foto e as medidas continuam na página o tempo todo.
-- **O arquivo foi recusado**: o painel aceita GLB de até 15 MB. Exporte de novo com texturas menores.
+- **O arquivo foi recusado**: o painel aceita GLB de até 15 MB, sem compressão Draco ou meshopt. Exporte de novo sem compressão e com texturas menores.
 - **"Chamar garçom" não aparece**: confira se **Permitir chamados no cardápio** está ligado, se o cliente leu o QR impresso pelo painel e se a casa está dentro do **Horário de funcionamento** (fora dele, o botão some de propósito; seção 11).
