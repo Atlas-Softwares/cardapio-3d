@@ -9,6 +9,9 @@ export const LIMITE_TEXTURA_PX = 2048;
 // o mesmo teto das fotos); o servidor reduz para 2048 px antes de publicar.
 export const LIMITE_TEXTURA_ENVIO_PX = 4096;
 const slotsJpeg = ["baseColorTexture", "occlusionTexture", "metallicRoughnessTexture"];
+/** Mensagem para GLB com Draco, meshopt ou KTX2 (igual à do leitor do navegador). */
+export const MENSAGEM_GLB_COMPRIMIDO =
+  "Este GLB veio comprimido (Draco, meshopt ou KTX2), e o cardápio não consegue abrir esse formato. Exporte de novo no app de escaneamento em GLB sem compressão: desligue a compressão de malha e de textura nas opções de exportação, se houver.";
 const extensoesBloqueadas = ["KHR_draco_mesh_compression", "EXT_meshopt_compression", "KHR_texture_basisu"];
 
 /** Lê um GLB v2 autocontido sem resolver arquivos externos. */
@@ -25,7 +28,8 @@ export async function lerModelo(bytes: Uint8Array) {
     throw new Error("O GLB deve incorporar buffers e texturas no binário.");
   }
   if (json.json.extensionsUsed?.some((ext) => extensoesBloqueadas.includes(ext))) {
-    throw new Error("Use um GLB sem Draco, meshopt ou KTX2.");
+    // Apps de escaneamento costumam exportar comprimido: a mensagem diz o que fazer, não só o que falta.
+    throw new Error(MENSAGEM_GLB_COMPRIMIDO);
   }
   return io.readJSON(json);
 }
