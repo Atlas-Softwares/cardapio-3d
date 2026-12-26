@@ -166,6 +166,12 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
   const [dimensoes, setDimensoes] = useState(produto?.dimensoes ?? medidasVazias);
   const [foto, setFoto] = useState(produto?.foto);
   const [arquivoFoto, setArquivoFoto] = useState<File>();
+  /** Usa a foto escolhida na galeria ou tirada na hora como capa (com prévia). */
+  function escolherFoto(arquivo: File | undefined) {
+    if (!arquivo) return;
+    setArquivoFoto(arquivo);
+    setFoto({ url: carregarImagem(arquivo), descricao: nome || "Foto de capa", ilustrativa: false });
+  }
   const [modelo, setModelo] = useState(produto?.modelo);
   const [erro, setErro] = useState<string>();
   const [etapa, setEtapa] = useState(etapaInicial);
@@ -366,13 +372,19 @@ function FormularioProduto({ produto, categorias, concluir, salvo, EditorModelo3
           </div>
           <label className={classesPainel.rotulo}>Foto de capa
             <input className={classesPainel.arquivo} type="file" accept="image/png,image/jpeg,image/webp" required={!foto?.url}
-              aria-invalid={erroFoto || undefined} aria-describedby={erroFoto ? "produto-erro" : undefined} onChange={(evento) => {
-              const arquivo = evento.target.files?.[0];
-              if (arquivo) {
-                setArquivoFoto(arquivo);
-                setFoto({ url: carregarImagem(arquivo), descricao: nome || "Foto de capa", ilustrativa: false });
-              }
-            }} />
+              aria-invalid={erroFoto || undefined} aria-describedby={erroFoto ? "produto-erro" : undefined}
+              onChange={(evento) => escolherFoto(evento.target.files?.[0])} />
+          </label>
+          {/* DECISÃO: no celular, um botão à parte abre direto a câmera traseira (capture); o campo
+              acima continua abrindo a galeria e os arquivos, porque capture sozinho esconde a galeria no Android. */}
+          <label className={`${classesPainel.secundario} cursor-pointer justify-self-start`}>
+            <Camera aria-hidden="true" className="size-5" />
+            Tirar foto agora
+            <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only"
+              onChange={(evento) => {
+                escolherFoto(evento.target.files?.[0]);
+                evento.target.value = "";
+              }} />
           </label>
           {foto?.url && <Image className={classesPainel.miniatura} unoptimized src={foto.url} alt={foto.descricao || "Foto de capa"}
             width={112} height={84} />}
