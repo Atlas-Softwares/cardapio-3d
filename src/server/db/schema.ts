@@ -6,7 +6,7 @@ import type { TemaRestaurante } from "../../features/cardapio/models/restaurante
 import { TIPOS_EVENTO } from "../../features/estatisticas/models/evento";
 import type { HorarioSemana } from "../../features/horario/models/horario";
 import type { IdiomaExtra, Traducoes } from "../../features/idiomas/models/idiomas";
-import type { DimensoesFisicas, OrigemModelo, ValidacaoEscala } from "../../shared/types/modelo-3d";
+import type { LeituraArquivo, OrigemModelo, ValidacaoEscala } from "../../shared/types/modelo-3d";
 
 /** Estados de conferência compatíveis com o cardápio. */
 export const validacaoEscala = pgEnum("validacao_escala", ["pendente", "validada-arquivo", "validada-aparelho", "reprovada"] as const satisfies readonly ValidacaoEscala[]);
@@ -159,7 +159,9 @@ export const modelos3d = pgTable("modelos_3d", {
   usdzChave: text("usdz_chave"),
   posterUrl: text("poster_url").notNull(),
   validacaoEscala: validacaoEscala("validacao_escala").default("pendente").notNull(),
-  medidasArquivo: jsonb("medidas_arquivo").$type<DimensoesFisicas>().notNull(),
+  // DECISÃO: a marca do "Criar 3D com uma foto" (pratoDaFoto) é lida do próprio GLB no envio e
+  // fica junto às medidas do arquivo, no mesmo jsonb, sem migration.
+  medidasArquivo: jsonb("medidas_arquivo").$type<LeituraArquivo>().notNull(),
   validadoAparelhoPor: uuid("validado_aparelho_por").references(() => usuarios.id),
   validadoAparelhoEm: timestamp("validado_aparelho_em", { withTimezone: true }),
   arHabilitado: boolean("ar_habilitado").default(false).notNull(),

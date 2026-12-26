@@ -1,6 +1,7 @@
 // Gera no navegador o GLB do "prato da foto": malha de prato com a foto no tampo.
 // Sem servidor nem serviço pago: tudo roda no aparelho de quem cadastra.
 import { Document, WebIO } from "@gltf-transform/core";
+import { MARCA_PRATO_DA_FOTO, TEXTURA_PRATO_DA_FOTO } from "@/features/modelos-3d/models/leitura-arquivo";
 import { gerarMalhaPrato, type MedidasPratoFoto } from "../models/prato-da-foto";
 
 /** Círculo do prato na foto, em frações: centro na largura/altura e raio no menor lado. */
@@ -16,7 +17,7 @@ export async function montarGlbDoPrato(medidas: MedidasPratoFoto, fotoJpeg: Uint
   const buffer = documento.createBuffer();
   const acessor = (tipo: "VEC2" | "VEC3" | "SCALAR", dados: Float32Array<ArrayBuffer> | Uint32Array<ArrayBuffer>) =>
     documento.createAccessor().setType(tipo).setArray(dados).setBuffer(buffer);
-  const textura = documento.createTexture("foto-do-prato").setImage(fotoJpeg).setMimeType("image/jpeg");
+  const textura = documento.createTexture(TEXTURA_PRATO_DA_FOTO).setImage(fotoJpeg).setMimeType("image/jpeg");
   // Louça e comida: sem metal, brilho moderado (a luz do ambiente HDR dá o reflexo).
   const material = documento.createMaterial("prato").setBaseColorTexture(textura).setMetallicFactor(0).setRoughnessFactor(0.55);
   const primitiva = documento.createPrimitive()
@@ -26,7 +27,8 @@ export async function montarGlbDoPrato(medidas: MedidasPratoFoto, fotoJpeg: Uint
     .setIndices(acessor("SCALAR", malha.indices))
     .setMaterial(material);
   const no = documento.createNode("prato").setMesh(documento.createMesh("prato").addPrimitive(primitiva));
-  documento.createScene("cena").addChild(no);
+  // Marca o arquivo como aproximação: o painel avisa enquanto este for o modelo do prato.
+  documento.createScene("cena").setExtras({ [MARCA_PRATO_DA_FOTO]: true }).addChild(no);
   const bytes = await new WebIO().writeBinary(documento);
   return new File([bytes as BlobPart], `${nome}.glb`, { type: "model/gltf-binary" });
 }

@@ -43,6 +43,9 @@ it("cria o 3D a partir de uma foto, no tamanho real, e grava as medidas no produ
   render(<Formulario aoCalibrar={aoCalibrar} />);
   fireEvent.click(screen.getByRole("button", { name: "Criar 3D com uma foto" }));
   const folha = screen.getByRole("dialog", { name: "Criar o 3D com uma foto do prato" });
+  // Antes de gerar, a folha avisa que o resultado é uma aproximação (ESCOPO §4).
+  expect(within(folha).getByText(/O resultado é uma aproximação:/).closest("p"))
+    .toHaveTextContent(/prefira escanear o prato ou o arquivo 3D do fornecedor/);
 
   // Sem foto, explica o que falta.
   fireEvent.click(within(folha).getByRole("button", { name: "Gerar modelo 3D" }));
@@ -69,4 +72,7 @@ it("cria o 3D a partir de uma foto, no tamanho real, e grava as medidas no produ
   expect(recortarFoto).toHaveBeenCalledWith(expect.anything(), { x: 0.5, y: 0.5, raio: 0.4 });
   expect(await screen.findByText("risoto-de-cogumelos-da-foto.glb")).toBeVisible();
   expect(folha).not.toHaveAttribute("open");
+  // O modelo gerado fica marcado como aproximação no editor, com o caminho para o escaneamento.
+  expect(screen.getByText("Este 3D é uma aproximação")).toBeVisible();
+  expect(screen.getByText(/escaneie o prato com o celular ou peça o arquivo 3D a quem fez o modelo/)).toBeVisible();
 });

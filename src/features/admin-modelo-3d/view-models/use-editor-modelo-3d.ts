@@ -3,6 +3,7 @@ import type { DimensoesFisicas, Modelo3D } from "@/shared/types/modelo-3d";
 import { calcularCalibracao, medidasDoProduto } from "../models/calibracao";
 import { atualizarModelo, conferirGlb, medidasValidas } from "../models/conferencia-escala";
 import type { PropsEditorModelo3D } from "../models/editor-modelo-3d";
+import { marcaDaFoto } from "@/features/modelos-3d/models/leitura-arquivo";
 import { consultarArquivo, guardarArquivo } from "../services/arquivos-sessao";
 
 /** Coordena a edição de arquivos, a conferência e o valor controlado pelo formulário. */
@@ -67,6 +68,7 @@ export function useEditorModelo3D({ restauranteSlug, dimensoes, valor, onChange,
           validacaoEscala: "pendente",
           arHabilitado: false,
           origem: "restaurante",
+          ...marcaDaFoto(medidas),
         };
         onChange(atualizarModelo(novo, dimensoes, medidas));
       } else if (vigente) {
@@ -113,6 +115,7 @@ export function useEditorModelo3D({ restauranteSlug, dimensoes, valor, onChange,
         validacaoEscala: "pendente",
         arHabilitado: false,
         origem: "restaurante",
+        ...marcaDaFoto(medidas),
       };
       aoCalibrar?.(novas);
       onChange(atualizarModelo(novo, novas, medidas));
@@ -147,6 +150,7 @@ export function useEditorModelo3D({ restauranteSlug, dimensoes, valor, onChange,
         validacaoEscala: "pendente",
         arHabilitado: false,
         origem: "restaurante",
+        ...marcaDaFoto(medidas),
       };
       aoCalibrar?.(novas);
       onChange(atualizarModelo(novo, novas, medidas));

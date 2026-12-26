@@ -3,6 +3,8 @@ import { NodeIO } from "@gltf-transform/core";
 import { gerarPratoTeste } from "../../features/modelos-3d/models/prato-teste";
 import { zipArmazenado } from "../../test/zip-armazenado";
 import { describe, expect, it } from "vitest";
+import { MARCA_PRATO_DA_FOTO } from "../../features/modelos-3d/models/leitura-arquivo";
+import { otimizarGlb } from "./otimizar-glb";
 import { validarUploadGlb, validarUploadUsdz } from "./validar-upload";
 
 const medidas = { larguraCm: 28, profundidadeCm: 28, alturaCm: 2.5 };
@@ -34,6 +36,18 @@ describe("validação de upload", () => {
     await expect(validarUploadGlb(bytes, { ...medidas, larguraCm: 40 })).resolves.toMatchObject({
       validacaoEscala: "reprovada",
     });
+  });
+
+  it("guarda nas medidas do arquivo a marca do prato da foto, mesmo depois da otimização", async () => {
+    const doc = await gerarPratoTeste();
+    doc.getRoot().listScenes()[0].setExtras({ [MARCA_PRATO_DA_FOTO]: true });
+    const enviado = await new NodeIO().writeBinary(doc);
+    const { bytes } = await otimizarGlb(enviado);
+    const { medidasArquivo } = await validarUploadGlb(bytes, medidas);
+    expect(medidasArquivo.pratoDaFoto).toBe(true);
+    expect(medidasArquivo.larguraCm).toBeCloseTo(28);
+    const comum = await validarUploadGlb(await new NodeIO().writeBinary(await gerarPratoTeste()), medidas);
+    expect(comum.medidasArquivo).not.toHaveProperty("pratoDaFoto");
   });
 
   it("recusa GLB e USDZ sem assinatura", async () => {

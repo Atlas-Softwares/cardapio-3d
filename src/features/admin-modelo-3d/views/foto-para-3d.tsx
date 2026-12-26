@@ -136,6 +136,12 @@ export function FotoPara3D({ classeBotao, ocupado, aoGerar, nomeProduto }: Props
           <li>Ajuste o círculo na borda do prato e informe as medidas reais.</li>
         </ol>
 
+        {/* ESCOPO §4: uma foto não reconstrói a comida em 3D. Avisa antes de gerar. */}
+        <p className="rounded-controle bg-status-info-fundo p-3 text-status-info-texto">
+          <strong className="font-semibold">O resultado é uma aproximação:</strong> o formato do prato com a sua foto por cima,
+          no tamanho que você informar. Para a escala e a aparência exatas, prefira escanear o prato ou o arquivo 3D do fornecedor.
+        </p>
+
         <label className={`${classeBotao} justify-self-start`}>
           <Camera aria-hidden="true" className="size-5 shrink-0" />
           {foto ? "Trocar a foto" : "Tirar ou escolher a foto"}

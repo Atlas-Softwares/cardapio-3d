@@ -3,7 +3,7 @@
 // Produtos do painel (Figma 10:28 e 10:193; docs/DESIGN.md, seção 7): lista com a
 // situação de cada prato e o cadastro em etapas (Foto e dados → Medidas do prato →
 // Modelo 3D → Testar no celular), com confirmação antes de excluir.
-import { ArrowLeft, ArrowRight, Ban, Check, Plus, Smartphone, Star, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, Ban, Camera, Check, Plus, Smartphone, Star, Trash2, TriangleAlert } from "lucide-react";
 import { idiomasAtivos, type Traducoes } from "@/features/idiomas/models/idiomas";
 import { CamposTraducao } from "@/features/idiomas/views/campos-traducao";
 import Image from "next/image";
@@ -603,6 +603,13 @@ export function ProdutosView({ EditorModelo3D, TesteModelo3D, rascunho, produtoI
                   item.esgotadoHoje && TEXTO_ESGOTADO, item.destaque && "Em destaque"].filter(Boolean).join(" · ")}
               </p>
               <AvisoDivergencia texto={avisoDeDivergencia(item)} />
+              {item.modelo?.pratoDaFoto && (
+                // ESCOPO §4: o 3D feito a partir de uma foto é uma aproximação (detalhes no editor).
+                <p className="mt-1 flex items-start gap-1.5 text-sm text-marca-texto-suave">
+                  <Camera aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                  <span>3D aproximado, criado a partir de uma foto</span>
+                </p>
+              )}
             </div>
             <div className="col-start-2 md:col-start-auto"><SeloSituacao situacao={situacaoDoProduto(item)} /></div>
             <div className={`${classesPainel.acoes} col-start-2 md:col-start-auto`}>

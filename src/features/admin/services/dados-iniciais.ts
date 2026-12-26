@@ -34,6 +34,7 @@ export async function obterDadosPainel(restauranteSlug: string): Promise<DadosPa
           posterUrl: modelo.posterUrl, validacaoEscala: modelo.validacaoEscala,
           arHabilitado: modelo.arHabilitado, origem: modelo.origem, credito: modelo.credito ?? undefined,
           medidasArquivo: modelo.medidasArquivo,
+          ...(modelo.medidasArquivo.pratoDaFoto ? { pratoDaFoto: true } : {}),
         } : undefined,
       };
     }),
