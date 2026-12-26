@@ -25,7 +25,7 @@ Comparação item por item do `docs/ESCOPO.md` (com foco nos critérios de aceit
    - O "Criar 3D com uma foto" não resolve: gera um prato redondo com a foto por cima. Desde `fix/foto-3d-aproximado`, o painel avisa que é uma aproximação. No cardápio público ainda não aparece nada; o selo é decisão do usuário (ver §4 na tabela).
 3. **USDZ enviado pelo restaurante (parcial).** O servidor não consegue medir o USDZ, então a equivalência com o GLB só se confirma no iPhone. Por isso o AR desse produto fica desligado até o "Sim, bateu" no celular. Sem USDZ, o Quick Look usa o arquivo que o model-viewer gera do próprio GLB (mesma escala por construção, a conferir no aparelho).
 4. **Base do prato na mesa para GLB enviado direto (resolvido na develop).** `fix/glb-apoiado-na-mesa` entrou junto com o item 14: o envio direto também põe a base em Y = 0. Falta só o teste físico, e a correção chega ao ar com a atualização da `main`.
-5. **Achados A2/A3 do roteiro 5:** corrigidos em `06d050c`; a conferência no navegador está no `VALIDACAO.md`.
+5. **Achados A2/A3 do roteiro 5 (resolvidos):** corrigidos em `06d050c` e conferidos no navegador no roteiro 6 do `VALIDACAO.md` (26/12).
 6. **Fora do código, mas bloqueia a entrega:**
    - **Repositório que a Vercel publica (conferido em 26/12).** `https://cardapio-3d-atlas.vercel.app/api/saude` responde `versao: "0513c87"`, que é a `origin/main` de Atlas-Softwares/cardapio-3d. A produção sai, portanto, da `main` deste repositório. O endereço `cardapio-3d-theta` do `DEPLOY.md` não existe mais (404 `DEPLOYMENT_NOT_FOUND`). A `main` está 39 commits atrás da develop: nada da onda 9 está no ar.
    - **Banco de produção já tem a migration `0011_versao_qr`.** A mesma `/api/saude` mostra `ultimaMigration: "desconhecida (1797957425308)"`, que é o `when` da `0011_versao_qr` de `fix/segredo-qr-por-restaurante`. Provavelmente um deploy de preview dessa branch rodou contra o Neon de produção (as variáveis de Preview apontam para o mesmo banco). Consequências:
@@ -89,5 +89,5 @@ Comparação item por item do `docs/ESCOPO.md` (com foco nos critérios de aceit
 | Achado | Situação | Onde | O que falta |
 |---|---|---|---|
 | Roteiro 4, A1: foco no `<body>` ao abrir e voltar do prato | Corrigido e conferido no roteiro 5 (2a, 2b) | `titulo-produto.tsx`, `foco-navegacao.ts` | Nada (status atualizado nesta branch) |
-| Roteiro 5, A2: produto aberto de lista rolada fica sob o cabeçalho | Corrigido em `06d050c` (`scrollTo(0, 0)` antes de focar o título) | `titulo-produto.tsx` | Conferir no próximo roteiro de navegador |
-| Roteiro 5, A3: "Ver cardápio completo" deixa o foco no `<body>` | Corrigido em `06d050c` (foco vai para a busca) | `busca-sem-resultado.tsx`, `cardapio-interativo.tsx` | Conferir no próximo roteiro de navegador |
+| Roteiro 5, A2: produto aberto de lista rolada fica sob o cabeçalho | Corrigido em `06d050c` (`scrollTo(0, 0)` antes de focar o título); conferido no roteiro 6 (26/12) | `titulo-produto.tsx` | Nada |
+| Roteiro 5, A3: "Ver cardápio completo" deixa o foco no `<body>` | Corrigido em `06d050c` (foco vai para a busca); conferido no roteiro 6 (26/12) | `busca-sem-resultado.tsx`, `cardapio-interativo.tsx` | Nada |
