@@ -33,7 +33,9 @@ it("calibra o modelo escaneado pelo diâmetro real e libera a conferência", asy
   const aoCalibrar = vi.fn();
   render(<Formulario aoCalibrar={aoCalibrar} />);
   const entrada = screen.getByLabelText("Selecionar arquivo GLB", { exact: true });
-  expect(entrada).toHaveAttribute("accept", ".glb,model/gltf-binary,model/*");
+  // Sem filtro: no celular o .glb vem sem tipo e ficaria cinza no seletor (o leitor confere depois).
+  expect(entrada).not.toHaveAttribute("accept");
+  expect(entrada).toHaveAttribute("data-formato", "GLB");
   fireEvent.change(entrada, { target: { files: [new File([escaneado], "prato.glb")] } });
 
   expect(await screen.findByText("Seu modelo mede 2,8 cm de diâmetro (maior lado).")).toBeVisible();

@@ -148,9 +148,11 @@ function Editor(props: PropsEditorModelo3D) {
 
   /** Input de arquivo escondido dentro de um rótulo que parece botão. */
   const entrada = (formato: "GLB" | "USDZ", descricao?: string) => (
-    // DECISÃO: além da extensão, aceita model/* (no celular o seletor esconde .glb sem tipo conhecido);
-    // o leitor continua exigindo a extensão certa.
-    <input type="file" accept={formato === "GLB" ? ".glb,model/gltf-binary,model/*" : ".usdz,model/vnd.usdz+zip,model/*"} className="sr-only" disabled={lendo}
+    // DECISÃO: sem accept. No iPhone e no Android o .glb/.usdz exportado pelo app de escaneamento
+    // costuma vir sem tipo ou como application/octet-stream, e qualquer filtro (extensão ou model/*)
+    // deixa o arquivo cinza no seletor. A conferência de verdade vem depois: o leitor exige a extensão
+    // e a assinatura (glTF 2.0 ou ZIP do USDZ), e o servidor valida de novo no envio.
+    <input type="file" data-formato={formato} className="sr-only" disabled={lendo}
       aria-describedby={descricao} onChange={(evento) => selecionar(evento, formato)} />
   );
 
