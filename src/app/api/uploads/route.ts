@@ -1,5 +1,6 @@
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
-import { interpretarTemporario, LIMITES_ENVIO, TIPOS_ENVIO } from "@/features/admin/models/envio";
+import { interpretarPayloadEnvio, interpretarTemporario, LIMITES_ENVIO, TIPOS_ENVIO } from "@/features/admin/models/envio";
+import { LimiteEnvioError, reservarEnvio } from "@/server/auth/limite-envios";
 import { exigirAdminDe } from "@/server/auth/sessao";
 
 /** Validade do token de envio emitido para o navegador. */
@@ -7,7 +8,8 @@ const VALIDADE_MS = 10 * 60 * 1000;
 
 /**
  * Emite o token do envio direto ao Vercel Blob, só para um admin do restaurante e só para
- * a pasta temporária dele, com tipo e tamanho fixos pela extensão do caminho.
+ * a pasta temporária dele, com o tipo fixo pela extensão do caminho e o tamanho exato declarado.
+ * Cada token conta no limite de envios do admin (quantidade por hora e bytes por dia).
  */
 export async function POST(request: Request) {
   const origem = request.headers.get("sec-fetch-site");
@@ -20,13 +22,18 @@ export async function POST(request: Request) {
     const resposta = await handleUpload({
       request,
       body: corpo,
-      async onBeforeGenerateToken(caminho, restaurante) {
+      async onBeforeGenerateToken(caminho, payload) {
         const partes = interpretarTemporario(caminho);
-        if (!partes || partes.slug !== restaurante) throw new Error("Envio recusado.");
-        await exigirAdminDe(partes.slug);
+        const declarado = interpretarPayloadEnvio(payload);
+        if (!partes || !declarado || partes.slug !== declarado.slug || declarado.bytes > LIMITES_ENVIO[partes.extensao]) {
+          throw new Error("Envio recusado.");
+        }
+        const { usuarioId } = await exigirAdminDe(partes.slug);
+        await reservarEnvio(usuarioId, declarado.bytes);
         return {
           allowedContentTypes: [TIPOS_ENVIO[partes.extensao]],
-          maximumSizeInBytes: LIMITES_ENVIO[partes.extensao],
+          // DECISÃO: o token vale só para o tamanho declarado, que é o que entra na conta do dia.
+          maximumSizeInBytes: declarado.bytes,
           addRandomSuffix: false,
           allowOverwrite: false,
           validUntil: Date.now() + VALIDADE_MS,
@@ -36,7 +43,8 @@ export async function POST(request: Request) {
       },
     });
     return Response.json(resposta);
-  } catch {
+  } catch (erro) {
+    if (erro instanceof LimiteEnvioError) return Response.json({ error: erro.message }, { status: 429 });
     return Response.json({ error: "Envio recusado." }, { status: 400 });
   }
 }

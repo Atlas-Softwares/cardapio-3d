@@ -2,10 +2,12 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const acoes = vi.hoisted(() => ({ editarPainel: vi.fn() }));
+const acoes = vi.hoisted(() => ({ editarPainel: vi.fn(), motivoDoEnvioRecusado: vi.fn() }));
 vi.mock("../services/acoes-painel", () => acoes);
 const envio = vi.hoisted(() => ({ enviarArquivosDaEdicao: vi.fn() }));
-vi.mock("../services/envio-direto", () => envio);
+vi.mock("../services/envio-direto", async (original) => ({
+  ...(await original<typeof import("../services/envio-direto")>()), ...envio,
+}));
 
 import type { DadosPainel, EdicaoPainel } from "../models/painel";
 import { PainelProvider, usePainel } from "./painel-store";
@@ -20,6 +22,7 @@ const montar = (envioDireto?: boolean) => renderHook(() => usePainel(), {
 
 beforeEach(() => {
   acoes.editarPainel.mockReset().mockResolvedValue({});
+  acoes.motivoDoEnvioRecusado.mockReset().mockResolvedValue(undefined);
   envio.enviarArquivosDaEdicao.mockReset().mockResolvedValue({ tipo: "identidade", valor: {}, logo: { temporario: "t" } });
 });
 
@@ -46,5 +49,16 @@ describe("PainelProvider: envio direto", () => {
     expect(erro).toBe("Não foi possível enviar o arquivo. Confira a conexão e tente de novo.");
     expect(acoes.editarPainel).not.toHaveBeenCalled();
     expect(result.current.salvando).toBe(false);
+  });
+
+  it("envio recusado pelo limite do admin mostra a mensagem do limite", async () => {
+    envio.enviarArquivosDaEdicao.mockRejectedValueOnce(new Error("Failed to retrieve the client token"));
+    acoes.motivoDoEnvioRecusado.mockResolvedValueOnce("Limite de envios: 120 arquivos por hora. Tente de novo em 5 minutos.");
+    const { result } = montar(true);
+    let erro: string | undefined;
+    await act(async () => { erro = await result.current.editar(edicao); });
+    expect(acoes.motivoDoEnvioRecusado).toHaveBeenCalledWith("casa-a", 1, 1);
+    expect(erro).toBe("Limite de envios: 120 arquivos por hora. Tente de novo em 5 minutos.");
+    expect(acoes.editarPainel).not.toHaveBeenCalled();
   });
 });

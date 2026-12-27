@@ -3,8 +3,8 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { limparArquivosSessao } from "@/features/admin-modelo-3d/services/arquivos-sessao";
 import type { DadosPainel, EdicaoPainel } from "../models/painel";
-import { editarPainel } from "../services/acoes-painel";
-import { enviarArquivosDaEdicao } from "../services/envio-direto";
+import { editarPainel, motivoDoEnvioRecusado } from "../services/acoes-painel";
+import { arquivosDaEdicao, enviarArquivosDaEdicao } from "../services/envio-direto";
 
 /** Dados carregados do banco e rascunhos temporários da aba. */
 type StorePainel = {
@@ -73,7 +73,11 @@ export function PainelProvider({ base, children, envioDireto = false }: PropsSto
       try {
         pedido = envioDireto ? await enviarArquivosDaEdicao(slug, edicao) : edicao;
       } catch {
-        return "Não foi possível enviar o arquivo. Confira a conexão e tente de novo.";
+        // O SDK do Blob esconde a resposta do servidor: pergunta se foi o limite de envios.
+        const anexos = arquivosDaEdicao(edicao);
+        const motivo = await motivoDoEnvioRecusado(slug, anexos.length, anexos.reduce((soma, { size }) => soma + size, 0))
+          .catch(() => undefined);
+        return motivo ?? "Não foi possível enviar o arquivo. Confira a conexão e tente de novo.";
       }
       const resultado = await editarPainel(slug, pedido);
       if (resultado.dados) setAtualizado(resultado.dados);

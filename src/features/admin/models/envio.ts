@@ -63,3 +63,22 @@ export function ehTemporario(valor: unknown): valor is ArquivoTemporario {
     typeof (valor as ArquivoTemporario).temporario === "string" &&
     typeof (valor as ArquivoTemporario).nome === "string" && typeof (valor as ArquivoTemporario).tipo === "string";
 }
+
+/** O que o navegador declara ao pedir o token do envio: o restaurante e o tamanho exato do arquivo. */
+export type PedidoEnvio = { slug: string; bytes: number };
+
+/** Monta o clientPayload do pedido de token. */
+export function payloadDoEnvio(slug: string, bytes: number) {
+  return JSON.stringify({ slug, bytes } satisfies PedidoEnvio);
+}
+
+/** Lê o clientPayload do pedido de token, ou null se vier fora do formato. */
+export function interpretarPayloadEnvio(texto: string | null): PedidoEnvio | null {
+  if (!texto || texto.length > 200) return null;
+  try {
+    const { slug, bytes } = JSON.parse(texto) as Partial<PedidoEnvio>;
+    return typeof slug === "string" && Number.isInteger(bytes) && (bytes as number) > 0 ? { slug, bytes: bytes as number } : null;
+  } catch {
+    return null;
+  }
+}

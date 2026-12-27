@@ -3,7 +3,7 @@
 import "server-only";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { resolve } from "node:path";
-import { eq } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import { updateTag } from "next/cache";
 import { NextRequest } from "next/server";
 import { NodeIO } from "@gltf-transform/core";
@@ -23,7 +23,8 @@ import { criarSessao, encerrarSessao, lerSessao } from "../auth/sessao";
 import { COOKIE_SESSAO } from "../auth/sessao";
 import { gerarHashSenha, verificarSenha } from "../auth/senha";
 import { fecharBanco, obterBanco } from "../db/cliente";
-import { categorias, membros, modelos3d, produtos, restaurantes, sessoes, usuarios } from "../db/schema";
+import { LIMITE_ENVIOS_HORA } from "../auth/limite-envios";
+import { categorias, membros, modelos3d, produtos, restaurantes, sessoes, tentativasLogin, usuarios } from "../db/schema";
 import { listarCategorias, listarProdutos, listarRestaurantes, obterProduto, obterRestaurante } from "./cardapio";
 import { confirmarEscalaNoAparelho, definirAr, excluirCategoria, excluirProduto, lerPainel, salvarCategoria, salvarIdentidade, salvarModelo, salvarProduto, salvarProdutoComArquivos } from "./painel";
 
@@ -330,6 +331,64 @@ describe("ações integradas do painel", () => {
     expect(removido.dados?.produtos.find((item) => item.id === id)?.modelo).toBeUndefined();
     await editarPainel("casa-a", { tipo: "excluir-produto", id });
     await expect(obterProduto("casa-a", "produto-integrado")).resolves.toBeNull();
+  });
+
+  it("conta os arquivos da ficha no limite de envios do admin e recusa com a mensagem do limite", async () => {
+    await criarSessao(adminA);
+    const banco = await obterBanco();
+    // Os testes anteriores também enviaram arquivos: começa do zero.
+    await banco.delete(tentativasLogin).where(like(tentativasLogin.chave, "envio:%"));
+    const foto = new File([Uint8Array.from(await sharp({
+      create: { width: 8, height: 8, channels: 3, background: "#446644" },
+    }).png().toBuffer())], "capa.png", { type: "image/png" });
+    const valor = {
+      restauranteSlug: "casa-a", categoriaSlug: "pratos", slug: "prato-limite", nome: "Prato do limite",
+      descricao: "Cadastro de teste", precoCentavos: 100, foto: { url: "", descricao: "", ilustrativa: false },
+      dimensoes: { larguraCm: 28, profundidadeCm: 28, alturaCm: 2.5 },
+    };
+    const salvo = await editarPainel("casa-a", { tipo: "produto", valor, foto });
+    expect(salvo.erro).toBeUndefined();
+    const [arquivos] = await banco.select().from(tentativasLogin).where(eq(tentativasLogin.chave, `envio:arquivos:${adminA}`));
+    const [bytes] = await banco.select().from(tentativasLogin).where(eq(tentativasLogin.chave, `envio:bytes:${adminA}`));
+    expect([arquivos?.total, bytes?.total]).toEqual([1, foto.size]);
+
+    await banco.update(tentativasLogin).set({ total: LIMITE_ENVIOS_HORA }).where(eq(tentativasLogin.chave, `envio:arquivos:${adminA}`));
+    const id = salvo.dados!.produtos.find(({ slug }) => slug === "prato-do-limite")!.id;
+    try {
+    const recusado = await editarPainel("casa-a", { tipo: "produto", id, valor: { ...valor, nome: "Outro nome" }, foto });
+    expect(recusado.erro).toMatch(/^Limite de envios: 120 arquivos por hora\. Tente de novo em \d+ minutos?\.$/);
+    await expect(obterProduto("casa-a", "prato-do-limite")).resolves.toMatchObject({ nome: "Prato do limite" });
+    // Sem arquivo novo, a edição não passa pelo limite.
+    expect((await editarPainel("casa-a", { tipo: "produto", id, valor: { ...valor, nome: "Sem arquivo" } })).erro).toBeUndefined();
+    } finally {
+      await banco.delete(tentativasLogin).where(like(tentativasLogin.chave, "envio:%"));
+      await editarPainel("casa-a", { tipo: "excluir-produto", id });
+    }
+  });
+
+  it("GLB comprimido na ficha devolve a mensagem do que fazer, não a genérica", async () => {
+    await criarSessao(adminA);
+    const json = new TextEncoder().encode(JSON.stringify({
+      asset: { version: "2.0" }, extensionsUsed: ["KHR_draco_mesh_compression"],
+    }).padEnd(80, " "));
+    const bytes = new Uint8Array(20 + json.length);
+    const dv = new DataView(bytes.buffer);
+    dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, bytes.length, true);
+    dv.setUint32(12, json.length, true); dv.setUint32(16, 0x4e4f534a, true);
+    bytes.set(json, 20);
+    const valor = {
+      restauranteSlug: "casa-a", categoriaSlug: "pratos", slug: "prato-draco", nome: "Prato Draco",
+      descricao: "Cadastro de teste", precoCentavos: 100, foto: { url: "", descricao: "", ilustrativa: false },
+      dimensoes: { larguraCm: 28, profundidadeCm: 28, alturaCm: 2.5 },
+    };
+    const foto = new File([Uint8Array.from(await sharp({
+      create: { width: 8, height: 8, channels: 3, background: "#446644" },
+    }).png().toBuffer())], "capa.png", { type: "image/png" });
+    const resultado = await editarPainel("casa-a", {
+      tipo: "produto", valor, foto, modelo: { presente: true, glb: new File([bytes], "scan.glb") },
+    });
+    expect(resultado.erro).toMatch(/^Este GLB veio comprimido \(Draco, meshopt ou KTX2\)/);
+    await (await obterBanco()).delete(tentativasLogin).where(like(tentativasLogin.chave, "envio:%"));
   });
 
   it("marca no painel o 3D criado a partir de uma foto, sem levar a marca ao cardápio público", async () => {

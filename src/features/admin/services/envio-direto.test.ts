@@ -24,7 +24,8 @@ describe("enviarArquivosDaEdicao", () => {
     expect(pedido.foto).toEqual({ temporario: expect.stringMatching(/^temporarios\/casa-a\/[a-f0-9-]{36}\.jpg$/), nome: "foto.jpg", tipo: "image/jpeg" });
     expect(pedido.modelo).toMatchObject({ presente: true, arHabilitado: true, glb: { nome: "prato.glb" }, usdz: { nome: "prato.usdz" } });
     expect(blob.upload).toHaveBeenCalledWith(expect.stringMatching(/\.glb$/), glb, {
-      access: "private", handleUploadUrl: "/api/uploads", clientPayload: "casa-a", contentType: "model/gltf-binary", multipart: true,
+      access: "private", handleUploadUrl: "/api/uploads", clientPayload: JSON.stringify({ slug: "casa-a", bytes: 5 * 1024 * 1024 }),
+      contentType: "model/gltf-binary", multipart: true,
     });
     expect(blob.upload).toHaveBeenCalledWith(expect.stringMatching(/\.usdz$/), usdz, expect.objectContaining({ multipart: false }));
   });

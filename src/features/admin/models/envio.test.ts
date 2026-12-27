@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { caminhoTemporario, ehTemporario, extensaoDoArquivo, interpretarTemporario } from "./envio";
+import { caminhoTemporario, ehTemporario, extensaoDoArquivo, interpretarPayloadEnvio, interpretarTemporario, payloadDoEnvio } from "./envio";
+
+describe("pedido do token de envio", () => {
+  it("leva o restaurante e o tamanho e recusa o resto", () => {
+    expect(interpretarPayloadEnvio(payloadDoEnvio("casa-a", 123))).toEqual({ slug: "casa-a", bytes: 123 });
+    for (const texto of [null, "", "casa-a", "{", "[]", "null", JSON.stringify({ slug: "casa-a" }), JSON.stringify({ slug: 1, bytes: 1 }),
+      JSON.stringify({ slug: "casa-a", bytes: 0 }), JSON.stringify({ slug: "casa-a", bytes: "9" }), "x".repeat(201)]) {
+      expect(interpretarPayloadEnvio(texto)).toBeNull();
+    }
+  });
+});
 
 const id = "11111111-1111-4111-8111-111111111111";
 

@@ -37,6 +37,17 @@ export function chaveHashDoIp(prefixo: string, ip: string, agora = new Date(), s
   return `${prefixo}${createHmac("sha256", segredo).update(`${diaUtc(agora)}:${origemDoIp(ip)}`).digest("hex")}`;
 }
 
+/**
+ * Espera em ms até caber mais `quantidade` no contador, sem somar nada; null quando cabe.
+ * Serve para explicar uma recusa que aconteceu em outro lugar (ex.: o token do envio direto).
+ */
+export async function consultarJanela(chave: string, limite: number, agora: Date, quantidade = 1): Promise<number | null> {
+  const banco = await obterBanco();
+  const [atual] = await banco.select().from(tentativasLogin).where(eq(tentativasLogin.chave, chave));
+  if (!atual || atual.expiraEm.getTime() <= agora.getTime() || atual.total + quantidade <= limite) return null;
+  return Math.max(1000, atual.expiraEm.getTime() - agora.getTime());
+}
+
 /** Tira os contadores vencidos (de login e dos limites públicos) em lotes pequenos. */
 export async function limparContadoresVencidos(agora: Date) {
   const banco = await obterBanco();
@@ -48,22 +59,27 @@ export async function limparContadoresVencidos(agora: Date) {
 }
 
 /**
- * Soma uma tentativa no contador da chave. Devolve null quando passou, ou a espera em ms
- * até a janela reabrir quando o limite já foi atingido (mínimo de 1 s).
+ * Soma `quantidade` (padrão 1) no contador da chave. Devolve null quando passou, ou a espera em ms
+ * até a janela reabrir quando a soma passaria do limite (mínimo de 1 s). Recusado, não soma nada.
  */
-export async function consumirJanela(chave: string, limite: number, agora: Date, janelaMs: number): Promise<number | null> {
+export async function consumirJanela(
+  chave: string, limite: number, agora: Date, janelaMs: number, quantidade = 1,
+): Promise<number | null> {
+  if (!Number.isInteger(quantidade) || quantidade < 1) throw new Error("Quantidade inválida no contador.");
+  if (quantidade > limite) return janelaMs;
   const banco = await obterBanco();
   const expiraEm = new Date(agora.getTime() + janelaMs);
   const venceu = lte(tentativasLogin.expiraEm, agora);
   const novaExpiracao = sql.param(expiraEm, tentativasLogin.expiraEm);
-  const [reserva] = await banco.insert(tentativasLogin).values({ chave, total: 1, expiraEm })
+  const [reserva] = await banco.insert(tentativasLogin).values({ chave, total: quantidade, expiraEm })
     .onConflictDoUpdate({
       target: tentativasLogin.chave,
       set: {
-        total: sql`case when ${venceu} then 1 else ${tentativasLogin.total} + 1 end`,
+        total: sql`case when ${venceu} then ${quantidade} else ${tentativasLogin.total} + ${quantidade} end`,
         expiraEm: sql`case when ${venceu} then cast(${novaExpiracao} as timestamptz) else ${tentativasLogin.expiraEm} end`,
       },
-      setWhere: or(venceu, lt(tentativasLogin.total, limite)),
+      // Com quantidade 1, é o mesmo que total < limite.
+      setWhere: or(venceu, lt(tentativasLogin.total, limite - quantidade + 1)),
     }).returning();
   if (reserva) return null;
   const [atual] = await banco.select({ expiraEm: tentativasLogin.expiraEm }).from(tentativasLogin)

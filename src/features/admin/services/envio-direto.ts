@@ -1,5 +1,5 @@
 import { upload } from "@vercel/blob/client";
-import { caminhoTemporario, extensaoDoArquivo, TIPOS_ENVIO, type ArquivoPainel, type ArquivoTemporario } from "../models/envio";
+import { caminhoTemporario, extensaoDoArquivo, payloadDoEnvio, TIPOS_ENVIO, type ArquivoPainel, type ArquivoTemporario } from "../models/envio";
 import type { EdicaoPainel } from "../models/painel";
 
 /** Acima disso o envio vai em partes paralelas, com nova tentativa por parte. */
@@ -13,7 +13,8 @@ async function enviarArquivo(slug: string, arquivo: File): Promise<ArquivoTempor
   const enviado = await upload(caminho, arquivo, {
     access: "private",
     handleUploadUrl: "/api/uploads",
-    clientPayload: slug,
+    // O servidor emite o token só para este tamanho e o soma no limite de envios do admin.
+    clientPayload: payloadDoEnvio(slug, arquivo.size),
     contentType: TIPOS_ENVIO[extensao],
     multipart: arquivo.size > ENVIO_EM_PARTES,
   });
@@ -34,4 +35,11 @@ export async function enviarArquivosDaEdicao(slug: string, edicao: EdicaoPainel)
     default:
       return edicao;
   }
+}
+
+/** Arquivos que a edição vai enviar (logo, foto, GLB e USDZ), para explicar uma recusa. */
+export function arquivosDaEdicao(edicao: EdicaoPainel): File[] {
+  const candidatos = edicao.tipo === "identidade" ? [edicao.logo]
+    : edicao.tipo === "produto" ? [edicao.foto, edicao.modelo?.glb, edicao.modelo?.usdz] : [];
+  return candidatos.filter((arquivo): arquivo is File => arquivo instanceof File);
 }
