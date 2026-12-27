@@ -62,6 +62,11 @@ function SecaoModelo({ nome, foto, modelo, contextoEvento }: SecaoModeloProps) {
           contextoEvento={contextoEvento}
         />
       </div>
+      {modelo.aproximado && (
+        <p className="rounded-controle border border-marca-borda p-3 text-sm">
+          {t.produto.aproximado}
+        </p>
+      )}
 
       <div className="flex flex-col gap-2">
         <h2 className="flex items-center gap-2 font-semibold">

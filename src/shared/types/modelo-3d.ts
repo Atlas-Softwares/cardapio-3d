@@ -52,6 +52,6 @@ export type Modelo3D = {
   credito?: string;
   /** Medidas do GLB salvo, lidas pelo servidor no envio. Só no painel (o cardápio não usa). */
   medidasArquivo?: LeituraArquivo;
-  /** O modelo veio do "Criar 3D com uma foto" (uma aproximação). Só no painel (o cardápio não usa). */
+  /** O modelo veio do "Criar 3D com uma foto" (uma aproximação). No cardápio, só vale com o selo ligado (selo-aproximado.ts). */
   pratoDaFoto?: boolean;
 };

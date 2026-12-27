@@ -86,6 +86,8 @@ async function consultarProdutos(restauranteSlug: string, produtoSlug?: string):
       arHabilitado: m.arHabilitado && m.validacaoEscala !== "reprovada",
       origem: m.origem,
       credito: m.credito ?? undefined,
+      // Marca do "Criar o 3D com uma foto" (selo "3D aproximado", ver selo-aproximado.ts).
+      ...(m.medidasArquivo?.pratoDaFoto ? { pratoDaFoto: true } : {}),
     } : undefined,
   }));
 }

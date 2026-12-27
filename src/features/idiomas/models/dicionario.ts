@@ -77,6 +77,8 @@ export type Dicionario = {
     escala: Record<ValidacaoEscala, string>;
     /** Aviso de modelo demonstrativo. */
     demonstrativo: string;
+    /** Selo do 3D feito de uma foto (aproximado). */
+    aproximado: string;
     /** Prefixo do crédito do arquivo 3D. */
     credito: string;
     /** Título da seção de dietas e alergênicos. */
@@ -259,6 +261,7 @@ const PT: Dicionario = {
       reprovada: "Escala reprovada",
     },
     demonstrativo: "Modelo demonstrativo: mostra como um alimento aparece na mesa, mas não reproduz o prato servido.",
+    aproximado: "3D aproximado, feito a partir de uma foto do prato: o volume da comida pode ser diferente do prato servido.",
     credito: "Crédito:",
     dietasEAlergenicos: "Dietas e alergênicos",
     dietas: "Dietas",
@@ -373,6 +376,7 @@ const EN: Dicionario = {
       reprovada: "Scale rejected",
     },
     demonstrativo: "Demo model: shows how a food item looks on the table, but it is not the dish served.",
+    aproximado: "Approximate 3D, made from a photo of the dish: the food volume may differ from the dish served.",
     credito: "Credit:",
     dietasEAlergenicos: "Diets and allergens",
     dietas: "Diets",
@@ -487,6 +491,7 @@ const ES: Dicionario = {
       reprovada: "Escala rechazada",
     },
     demonstrativo: "Modelo de demostración: muestra cómo se ve un alimento en la mesa, pero no reproduce el plato servido.",
+    aproximado: "3D aproximado, hecho a partir de una foto del plato: el volumen de la comida puede variar respecto al plato servido.",
     credito: "Crédito:",
     dietasEAlergenicos: "Dietas y alérgenos",
     dietas: "Dietas",

@@ -1,10 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { obterBanco } from "@/server/db/cliente";
-import { membros, restaurantes, usuarios } from "@/server/db/schema";
+import { membros, modelos3d, produtos, restaurantes, usuarios } from "@/server/db/schema";
 import { RESTAURANTE_EXTRA } from "@/test/restaurante-extra";
 import { removerRestauranteExtra, semearRestauranteExtra } from "@/test/semear-restaurante-extra";
 import { semearDemo } from "../../../../scripts/db/semear-demo";
@@ -170,5 +170,24 @@ describe("cardapio-service", () => {
 
   it("o link de avaliação do demo passa na validação", async () => {
     expect(validarLinkAvaliacao((await obterRestaurante("demo"))?.avaliacaoGoogleUrl)).not.toBeNull();
+  });
+
+  // Selo "3D aproximado" (selo-aproximado.ts): a marca do banco chega ao produto público.
+  it("o produto público traz pratoDaFoto só quando medidas_arquivo tem a marca", async () => {
+    await semearDemo();
+    const banco = await obterBanco();
+    const [linha] = await banco.select({ modelo: modelos3d }).from(modelos3d)
+      .innerJoin(produtos, eq(produtos.id, modelos3d.produtoId))
+      .innerJoin(restaurantes, eq(restaurantes.id, produtos.restauranteId))
+      .where(and(eq(produtos.slug, "prato-referencia-28cm"), eq(restaurantes.slug, "demo")));
+    const original = linha.modelo.medidasArquivo;
+    expect((await obterProduto("demo", "prato-referencia-28cm"))?.modelo).not.toHaveProperty("pratoDaFoto");
+    try {
+      await banco.update(modelos3d).set({ medidasArquivo: { ...original, pratoDaFoto: true } })
+        .where(eq(modelos3d.produtoId, linha.modelo.produtoId));
+      expect((await obterProduto("demo", "prato-referencia-28cm"))?.modelo?.pratoDaFoto).toBe(true);
+    } finally {
+      await banco.update(modelos3d).set({ medidasArquivo: original }).where(eq(modelos3d.produtoId, linha.modelo.produtoId));
+    }
   });
 });

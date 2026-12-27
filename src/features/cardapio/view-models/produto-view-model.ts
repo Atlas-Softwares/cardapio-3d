@@ -5,6 +5,7 @@ import type { Traducoes } from "@/features/idiomas/models/idiomas";
 import type { Alergeno, Dieta } from "../models/alimentacao";
 
 import { formatarPreco } from "../models/preco";
+import { mostrarSeloAproximado } from "../models/selo-aproximado";
 import {
   formatarCm,
   formatarMedidas,
@@ -39,6 +40,8 @@ export type ModeloProdutoViewModel = {
   arDisponivel: boolean;
   /** true quando é um modelo demonstrativo (não é o prato real). */
   demonstrativo: boolean;
+  /** true quando o 3D é aproximado (feito de uma foto) e o selo está ligado. */
+  aproximado: boolean;
   /** Crédito e licença do arquivo, quando houver. */
   credito: string | null;
 };
@@ -84,6 +87,7 @@ function montarModelo(produto: Produto & { modelo: Modelo3D }): ModeloProdutoVie
     situacaoEscala: TEXTO_VALIDACAO_ESCALA[modelo.validacaoEscala],
     arDisponivel: temArDisponivel(produto),
     demonstrativo: modelo.origem === "demonstrativo",
+    aproximado: mostrarSeloAproximado(modelo),
     credito: modelo.credito ?? null,
   };
 }
