@@ -15,6 +15,7 @@ describe("cabeçalhos de segurança", () => {
     expect(lerDiretivas("production")).toEqual({
       "default-src": ["'self'"],
       "script-src": ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'"],
+      "script-src-attr": ["'none'"],
       "style-src": ["'self'", "'unsafe-inline'"],
       "img-src": ["'self'", "blob:", "data:", "https://*.private.blob.vercel-storage.com"],
       "font-src": ["'self'"],
@@ -30,6 +31,12 @@ describe("cabeçalhos de segurança", () => {
     expect(montarCabecalhosSeguranca("production")).toContainEqual({
       key: "Strict-Transport-Security", value: "max-age=31536000",
     });
+  });
+
+  it.each(["production", "development", "test"])("bloqueia atributos de evento inline em %s (onerror=, onclick=)", (ambiente) => {
+    // unsafe-inline continua no script-src por causa dos dados do RSC no shell estático
+    // (ver DECISÃO em seguranca.ts); os atributos de evento ficam bloqueados à parte.
+    expect(lerDiretivas(ambiente)["script-src-attr"]).toEqual(["'none'"]);
   });
 
   it("permite eval em desenvolvimento e preserva o HTTP local", () => {

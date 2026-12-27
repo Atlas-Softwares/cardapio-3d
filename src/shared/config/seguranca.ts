@@ -5,8 +5,16 @@ export function montarCabecalhosSeguranca(ambiente: string | undefined) {
   const diretivas = [
     "default-src 'self'",
     // O Next injeta scripts de hidratação. O visualizador pode compilar WebAssembly.
+    // DECISÃO (onda 10, fix/csp-nonce): 'unsafe-inline' fica. Os dados do RSC saem em <script>
+    // inline (use-flight-response.js) e só um nonce os liberaria; nonce exige renderizar
+    // toda página por requisição, o que desliga o shell estático do Cache Components (PPR)
+    // e o cache do cardápio público. Hash não serve: o conteúdo muda a cada página.
     // unsafe-eval é exclusivo do modo de desenvolvimento para depuração do Next/React.
     `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${desenvolvimento ? " 'unsafe-eval'" : ""}`,
+    // Atributos de evento (onclick=, onerror=...) nunca são usados: React, Next e model-viewer
+    // ligam eventos por JavaScript. Bloqueá-los corta o XSS mais comum (<img onerror>) sem
+    // afetar o estático. Navegadores sem suporte a script-src-attr usam o script-src.
+    "script-src-attr 'none'",
     // O model-viewer e os temas por restaurante usam estilos inline.
     "style-src 'self' 'unsafe-inline'",
     // QR Codes, texturas embutidas e prévias de arquivos usam data: ou blob:.
