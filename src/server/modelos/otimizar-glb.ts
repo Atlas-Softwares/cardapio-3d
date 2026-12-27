@@ -35,9 +35,11 @@ export type GlbOtimizado = {
  * DECISÃO: as texturas mantêm o formato (sem converter para JPEG) para não mudar a aparência
  * da comida; a conversão continua disponível no script de preparo (scripts/modelos).
  * DECISÃO: se o arquivo já era publicável e a otimização não o deixou menor, publica o original.
+ * `limiteEntrada` só existe para medir entradas maiores (scripts/modelos/medir-ram.mjs); o envio
+ * do painel usa sempre o padrão de 15 MB.
  */
-export async function otimizarGlb(bytes: Uint8Array): Promise<GlbOtimizado> {
-  if (bytes.length > LIMITE_GLB_BYTES) throw new Error("GLB excede 15 MB.");
+export async function otimizarGlb(bytes: Uint8Array, limiteEntrada = LIMITE_GLB_BYTES): Promise<GlbOtimizado> {
+  if (bytes.length > limiteEntrada) throw new Error("GLB excede 15 MB.");
   const doc = await lerModelo(bytes);
 
   const texturas = doc.getRoot().listTextures();
